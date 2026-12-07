@@ -315,54 +315,12 @@ sealed class ZipLangInterpreter
         var body = new StringBuilder();
         foreach (var n in _nodes) RenderNode(n, body);
         if (_downloadButton && !_hasDownloadAction) body.Append("<button data-action='downloadzip'>Download ZIP</button>");
-        var html = $$"""
+        var html = $$$$"""
         <!doctype html>
-        <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{{E(_nameZip)}}}</title><style>
-        :root{color-scheme:{{{E(_uiProperties.GetValueOrDefault("theme", "dark"))}}};--bg:{{{E(_uiProperties.GetValueOrDefault("background", "#10131c"))}}};--panel:{{{E(_uiProperties.GetValueOrDefault("panel", "#1b2030"))}}};--accent:{{{E(_uiProperties.GetValueOrDefault("accent", "#7857ff"))}}};--text:{{{E(_uiProperties.GetValueOrDefault("color", "#f4f5fb"))}}};--muted:#aab0c0;--radius:{{{E(_uiProperties.GetValueOrDefault("radius", "14"))}}}px}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px {{E(_uiProperties.GetValueOrDefault("font", "Inter,system-ui,sans-serif"))};padding:32px}.app{max-width:{{{E(_uiProperties.GetValueOrDefault("maxwidth", "960"))}}}px;margin:auto}.panel{background:var(--panel);border:1px solid #30364a;border-radius:var(--radius);padding:20px;margin:12px 0}.muted{color:var(--muted)}button{background:var(--accent);color:white;border:0;border-radius:var(--radius);padding:11px 17px;font-weight:650;cursor:pointer}input{padding:11px;border-radius:9px;border:1px solid #48506a;background:#111522;color:white}h1{margin-top:0}
-        </style></head><body><main class="app">{{body}}</main><script>document.querySelectorAll('button[data-action]').forEach(b=>b.addEventListener('click',()=>{const action=b.dataset.action;if(action==='downloadzip'){const a=document.createElement('a');a.href='{{{E(_nameZip)}}}.zip';a.download='{{{E(_nameZip)}}}.zip';a.click();}else if(action==='alert'){alert(b.dataset.message||'ZipLang action');}else if(action==='openurl'&&b.dataset.url){window.open(b.dataset.url,'_blank','noopener');}}));</script></body></html>
+        <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{{{E(_nameZip)}}}}</title><style>
+        :root{color-scheme:{{{{E(_uiProperties.GetValueOrDefault("theme", "dark"))}}}};--bg:{{{{E(_uiProperties.GetValueOrDefault("background", "#10131c"))}}}};--panel:{{{{E(_uiProperties.GetValueOrDefault("panel", "#1b2030"))}}}};--accent:{{{{E(_uiProperties.GetValueOrDefault("accent", "#7857ff"))}}}};--text:{{{{E(_uiProperties.GetValueOrDefault("color", "#f4f5fb"))}}}};--muted:#aab0c0;--radius:{{{{E(_uiProperties.GetValueOrDefault("radius", "14"))}}}}px}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px {{{{E(_uiProperties.GetValueOrDefault("font", "Inter,system-ui,sans-serif"))}}}};padding:32px}.app{max-width:{{{{E(_uiProperties.GetValueOrDefault("maxwidth", "960"))}}}}px;margin:auto}.panel{background:var(--panel);border:1px solid #30364a;border-radius:var(--radius);padding:20px;margin:12px 0}.muted{color:var(--muted)}button{background:var(--accent);color:white;border:0;border-radius:var(--radius);padding:11px 17px;font-weight:650;cursor:pointer}input{padding:11px;border-radius:9px;border:1px solid #48506a;background:#111522;color:white}h1{margin-top:0}
+        </style></head><body><main class="app">{{{{body}}}}</main><script>document.querySelectorAll('button[data-action]').forEach(b=>b.addEventListener('click',()=>{const action=b.dataset.action;if(action==='downloadzip'){const a=document.createElement('a');a.href='{{{{E(_nameZip)}}}}.zip';a.download='{{{{E(_nameZip)}}}}.zip';a.click();}else if(action==='alert'){alert(b.dataset.message||'ZipLang action');}else if(action==='openurl'&&b.dataset.url){window.open(b.dataset.url,'_blank','noopener');}}));</script></body></html>
         """;
-        await File.WriteAllTextAsync(Path.Combine(folder, "index.html"), html, new UTF8Encoding(false));
-    }
-
-    void RenderNode(UiNode n, StringBuilder b)
-    {
-        string prop(string k, string fallback = "") => n.Properties.TryGetValue(k, out var v) ? v : fallback;
-        switch (n.Kind)
-        {
-            case "window": b.Append("<section class='panel' style='max-width:").Append(E(prop("width", "960"))).Append("px;min-height:").Append(E(prop("height", "auto"))).Append(prop("height").Length > 0 ? "px" : "").Append(";background:").Append(E(prop("background", "var(--panel)"))).Append("'><h1>").Append(E(n.Title)).Append("</h1>"); foreach (var c in n.Children) RenderNode(c, b); b.Append("</section>"); break;
-            case "text": b.Append("<p>").Append(E(n.Title)).Append("</p>"); break;
-            case "button": if (prop("action").Equals("downloadzip", StringComparison.OrdinalIgnoreCase)) _hasDownloadAction = true; b.Append("<button style='background:").Append(E(prop("color", "var(--accent)"))).Append(";color:").Append(E(prop("textcolor", "white"))).Append(";border-radius:").Append(E(prop("radius", "var(--radius)"))).Append("' data-action='").Append(E(prop("action"))).Append("' data-message='").Append(E(prop("message"))).Append("' data-url='").Append(E(prop("url"))).Append("'>"); if (prop("icon").Length > 0) b.Append("<span>").Append(E(prop("icon"))).Append(" </span>"); b.Append(E(n.Title)).Append("</button>"); break;
-            case "embed": b.Append("<article class='panel' style='border-left:4px solid ").Append(E(prop("color", "var(--accent)"))).Append("'>"); if (prop("image").Length > 0) b.Append("<img alt='' style='max-width:100%;border-radius:10px' src='").Append(E(prop("image"))).Append("'>"); b.Append("<h2>").Append(E(prop("title", n.Title))).Append("</h2><p class='muted'>").Append(E(prop("description"))).Append("</p>"); if (prop("url").Length > 0) b.Append("<a href='").Append(E(prop("url"))).Append("' target='_blank' rel='noopener'>Open link</a>"); b.Append("<small class='muted'>").Append(E(prop("footer"))).Append("</small></article>"); break;
-            case "card": b.Append("<article class='panel'><h2>").Append(E(n.Title)).Append("</h2>"); foreach (var c in n.Children) RenderNode(c, b); b.Append("</article>"); break;
-            case "input": b.Append("<label>").Append(E(n.Title)).Append(" <input placeholder='").Append(E(n.Title)).Append("'></label>"); break;
-        }
-    }
-    static string E(string s) => System.Net.WebUtility.HtmlEncode(s);
-
-    async Task WriteDesktopAsync(string folder)
-    {
-        Directory.CreateDirectory(folder);
-        var project = """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><Nullable>enable</Nullable></PropertyGroup><ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" /><Content Include="web\index.html" CopyToOutputDirectory="PreserveNewest" /></ItemGroup></Project>""";
-        await File.WriteAllTextAsync(Path.Combine(folder, "ZipLangDesktop.csproj"), project);
-        await File.WriteAllTextAsync(Path.Combine(folder, "App.xaml"), "<Application x:Class=\"ZipLangDesktop.App\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"><Application.StartupUri>MainWindow.xaml</Application.StartupUri></Application>");
-        await File.WriteAllTextAsync(Path.Combine(folder, "App.xaml.cs"), "namespace ZipLangDesktop; public partial class App : System.Windows.Application { }");
-        await File.WriteAllTextAsync(Path.Combine(folder, "MainWindow.xaml"), "<Window x:Class=\"ZipLangDesktop.MainWindow\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" xmlns:wv2=\"clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf\" Title=\"ZipLang App\" Width=\"1000\" Height=\"720\"><Grid><wv2:WebView2 x:Name=\"Browser\" /></Grid></Window>");
-        Directory.CreateDirectory(Path.Combine(folder, "web"));
-        var webIndex = Path.Combine(_root, "dist", "web", "index.html");
-        if (File.Exists(webIndex)) File.Copy(webIndex, Path.Combine(folder, "web", "index.html"), true);
-        await File.WriteAllTextAsync(Path.Combine(folder, "MainWindow.xaml.cs"), "using System; using System.IO; using System.Windows; namespace ZipLangDesktop; public partial class MainWindow : Window { public MainWindow(){ InitializeComponent(); Loaded += async (_,__) => { var p=Path.Combine(AppContext.BaseDirectory, \"web\", \"index.html\"); if(File.Exists(p)){ await Browser.EnsureCoreWebView2Async(); Browser.Source=new Uri(p); } }; } }");
-        await File.WriteAllTextAsync(Path.Combine(folder, "README.md"), "# ZipLang Desktop output\nBuild on Windows 10/11 with .NET 10 SDK: `dotnet build -c Release`. Requires WebView2 Runtime. Copy `dist/web` next to the desktop output as documented in the root README.\n");
-    }
-}
-
-sealed class UiNode(string kind, string title)
-{
-    public string Kind { get; } = kind;
-    public string Title { get; } = title;
-    public Dictionary<string, string> Properties { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public List<UiNode> Children { get; } = [];
-}
-record BuildResult(string NameZip);
         await File.WriteAllTextAsync(Path.Combine(folder, "index.html"), html, new UTF8Encoding(false));
     }
 
