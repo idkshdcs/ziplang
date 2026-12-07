@@ -54,6 +54,8 @@ jobs:
           }
       - name: Import this public repository (real GitHub URL)
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           $destination = Join-Path $env:RUNNER_TEMP "ziplang-import-smoke"
           dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- import https://github.com/idkshdcs/ziplang/tree/main $destination
@@ -63,6 +65,8 @@ jobs:
 
       - name: Import Python language branch using ziplang use
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           $destination = Join-Path $env:RUNNER_TEMP "ziplang-python-pack"
           dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- use https://github.com/idkshdcs/ziplang/tree/lang/python $destination --template
