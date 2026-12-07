@@ -28,3 +28,16 @@ The importer accepts HTTPS URLs on `github.com` only, limits the downloaded arch
 - `https://github.com/owner/repository/tree/branch-name`
 
 This feature imports a snapshot. It does not configure a Git remote or push changes back to GitHub. Use the separate `ziplang push` workflow when working in a Git checkout.
+
+
+## Visual workspace
+
+Start the local browser workspace:
+
+```powershell
+ziplang workspace
+```
+
+Then open http://127.0.0.1:4783 in your browser. You can import one repository into the workspace, browse and edit text files (up to 2 MB per file), refresh the file list, and export the saved project as a ZIP. Choose another port with `ziplang workspace --port 5001`.
+
+The workspace binds only to the loopback interface (127.0.0.1); it is intended for the local computer and is not a hosted multi-user website. The current workspace stores one project in the `ziplang-workspace` folder under the current working directory. Save changes before exporting; unsaved editor content is not included in the ZIP.
