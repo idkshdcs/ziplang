@@ -1,34 +1,48 @@
 name: Share a ZipLang project
-description: Submit a project to the public ZipLang Community gallery.
+description: Submit a public project to the ZipLang Community gallery.
 title: "Community: "
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for sharing! Submit a public GitHub repository or project page. Do not include passwords, API keys, or private information.
+        Share a public GitHub repository. Visitors can inspect it, download its ZIP, or import it into ZipLang. Never include secrets.
   - type: input
     id: project_url
     attributes:
       label: Project URL
-      description: Link to your public GitHub repository or project page.
+      description: Public GitHub repository URL (required).
       placeholder: https://github.com/username/project
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      description: Choose the main language used by this project.
+      options:
+        - Python
+        - JavaScript
+        - TypeScript
+        - HTML/CSS
+        - C#
+        - Java
+        - Go
+        - Rust
+        - PHP
+        - Ruby
+        - Kotlin
+        - Swift
+        - Other
     validations:
       required: true
   - type: textarea
     id: description
     attributes:
       label: Project description
-      description: What does your project do? What makes it useful?
+      description: What does your project do?
       placeholder: Describe your project...
     validations:
       required: true
-  - type: input
-    id: author
-    attributes:
-      label: Display name
-      description: Optional name to show in the community feed.
-    validations:
-      required: false
   - type: checkboxes
     id: confirmation
     attributes:
