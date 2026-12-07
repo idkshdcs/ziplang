@@ -26,6 +26,22 @@ jobs:
           dotnet-version: "10.0.x"
       - name: Build CLI
         run: dotnet build src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release
+      - name: Test ZipLang Vault encryption round-trip and wrong-password rejection
+        shell: pwsh
+        env:
+          ZIPLANG_VAULT_PASSWORD: "ZipLang-Test-Password-2026!"
+        run: |
+          $source = Join-Path $env:RUNNER_TEMP "vault-source.txt"
+          $vault = Join-Path $env:RUNNER_TEMP "vault-test.zlv"
+          $output = Join-Path $env:RUNNER_TEMP "vault-output.txt"
+          Set-Content -Path $source -Value "ZipLang Vault authenticated encryption test" -NoNewline
+          dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- vault encrypt $source $vault
+          if (!(Test-Path $vault)) { throw "Vault output was not created." }
+          dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- vault decrypt $vault $output
+          if ((Get-Content -Raw $output) -ne (Get-Content -Raw $source)) { throw "Vault round-trip content mismatch." }
+          $env:ZIPLANG_VAULT_PASSWORD = "Wrong-Password-2026!"
+          $bad = Start-Process dotnet -ArgumentList @("run", "--project", "src/ZipLang.Cli/ZipLang.Cli.csproj", "--configuration", "Release", "--no-build", "--", "vault", "decrypt", $vault, ($output + ".bad")) -Wait -PassThru -NoNewWindow
+          if ($bad.ExitCode -eq 0) { throw "Vault incorrectly accepted a wrong password." }
       - name: Verify CLI help
         run: dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- help
       - name: Smoke test local workspace HTTP server
