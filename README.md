@@ -103,7 +103,7 @@ ziplang use https://github.com/idkshdcs/ziplang/tree/lang/python MyPythonProject
 ziplang use https://github.com/idkshdcs/ziplang/tree/lang/javascript MyJsProject --template
 ```
 
-The `use` command is an alias for `import`. It downloads the selected branch into a new/empty destination folder. Add `--template` to extract that branch's `templates/<language>/` starter directly into the destination root. It does not install dependencies or execute imported code. To inspect the branch directly with Git, use `git clone -b lang/python https://github.com/idkshdcs/ziplang.git`.
+The `use` command is an alias for `import`. It downloads the selected branch into a new/empty destination folder. Add `--template` to extract that branch's `templates/<language>/` starter directly into the destination root. It does not install dependencies or execute imported code. Each language starter includes a `run.bat` launcher for Windows 10; install its runtime/toolchain first when required. To inspect the branch directly with Git, use `git clone -b lang/python https://github.com/idkshdcs/ziplang.git`.
 
 ## GitHub import and push
 
