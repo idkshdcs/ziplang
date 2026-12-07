@@ -95,11 +95,11 @@ Available branches:
 Import a language branch as a local project snapshot (no Git client or GitHub login needed for public repos):
 
 ```bash
-ziplang use https://github.com/idkshdcs/ziplang/tree/lang/python
-ziplang use https://github.com/idkshdcs/ziplang/tree/lang/javascript MyJsProject
+ziplang use https://github.com/idkshdcs/ziplang/tree/lang/python MyPythonProject --template
+ziplang use https://github.com/idkshdcs/ziplang/tree/lang/javascript MyJsProject --template
 ```
 
-The `use` command is an alias for `import`. It downloads the selected branch into a new/empty destination folder. It does not install dependencies or execute imported code. To inspect the branch directly with Git, use `git clone -b lang/python https://github.com/idkshdcs/ziplang.git`.
+The `use` command is an alias for `import`. It downloads the selected branch into a new/empty destination folder. Add `--template` to extract that branch's `templates/<language>/` starter directly into the destination root. It does not install dependencies or execute imported code. To inspect the branch directly with Git, use `git clone -b lang/python https://github.com/idkshdcs/ziplang.git`.
 
 ## GitHub import and push
 
