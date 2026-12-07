@@ -65,26 +65,41 @@ static class GitHubImporter
                 throw new InvalidOperationException($"Repository có quá nhiều file (tối đa {MaxEntries}).");
 
             long expanded = 0;
+            var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var prefix = archive.Entries.Select(e => e.FullName.Split('/')[0]).FirstOrDefault() + "/";
             foreach (var entry in archive.Entries)
             {
-                var relative = entry.FullName.StartsWith(prefix, StringComparison.Ordinal)
-                    ? entry.FullName[prefix.Length..] : entry.FullName;
+                var rawName = entry.FullName.Replace('\\\\', '/');
+                var relative = rawName.StartsWith(prefix, StringComparison.Ordinal)
+                    ? rawName[prefix.Length..] : rawName;
                 if (string.IsNullOrEmpty(relative)) continue;
-                relative = relative.Replace('/', Path.DirectorySeparatorChar);
-                var fullPath = Path.GetFullPath(Path.Combine(target, relative));
+                if (relative.StartsWith('/') || relative.Contains(':') || relative.Split('/').Any(part => part is "." or ".." || part.Length == 0 && !relative.EndsWith('/')))
+                    throw new InvalidDataException("Archive chứa tên entry không an toàn.");
+                // Unix file type bits: 0120000 denotes a symbolic link.
+                var unixMode = (entry.ExternalAttributes >> 16) & 0xF000;
+                if (unixMode == 0xA000)
+                    throw new InvalidDataException("Không chấp nhận symbolic link trong ZIP import.");
+                var normalized = relative.TrimEnd('/');
+                if (!seenPaths.Add(normalized))
+                    throw new InvalidDataException("Archive chứa entry trùng đường dẫn: " + normalized);
+                var fullPath = Path.GetFullPath(Path.Combine(target, normalized.Replace('/', Path.DirectorySeparatorChar)));
                 if (!fullPath.StartsWith(target + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
                     && !string.Equals(fullPath, target, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Archive chứa đường dẫn không an toàn.");
 
                 if (entry.Name.Length == 0) { Directory.CreateDirectory(fullPath); continue; }
-                expanded += entry.Length;
-                if (expanded > MaxExpandedBytes)
-                    throw new InvalidOperationException("Dung lượng giải nén vượt quá giới hạn 1 GB.");
                 Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
                 await using var source = entry.Open();
                 await using var dest = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                await source.CopyToAsync(dest);
+                var buffer = new byte[81920];
+                int read;
+                while ((read = await source.ReadAsync(buffer)) > 0)
+                {
+                    expanded += read;
+                    if (expanded > MaxExpandedBytes)
+                        throw new InvalidOperationException("Dung lượng giải nén thực tế vượt quá giới hạn 1 GB.");
+                    await dest.WriteAsync(buffer.AsMemory(0, read));
+                }
             }
             if (extractTemplate)
             {
