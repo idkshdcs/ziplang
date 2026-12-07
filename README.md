@@ -91,6 +91,10 @@ Available branches:
 | `lang/java` | Java |
 | `lang/go` | Go |
 | `lang/rust` | Rust |
+| `lang/php` | PHP |
+| `lang/ruby` | Ruby |
+| `lang/kotlin` | Kotlin |
+| `lang/swift` | Swift |
 
 Import a language branch as a local project snapshot (no Git client or GitHub login needed for public repos):
 
