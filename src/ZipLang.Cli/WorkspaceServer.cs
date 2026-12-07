@@ -114,6 +114,7 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/export" && request.HttpMethod == "POST")
             {
+                await LimitClient.CheckAsync();
                 var name = "ZipLang-Project.zip";
                 var temp = Path.Combine(Path.GetTempPath(), $"ziplang-workspace-{Guid.NewGuid():N}.zip");
                 using (var archive = ZipFile.Open(temp, ZipArchiveMode.Create))
