@@ -1,25 +1,26 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 static class CommunityService
 {
     private static readonly HttpClient Client = CreateClient();
     public const string SubmitUrl = "https://github.com/idkshdcs/ziplang/issues/new?template=share-project.yml";
+    public static readonly string[] Languages = { "Python", "JavaScript", "TypeScript", "HTML/CSS", "C#", "Java", "Go", "Rust", "PHP", "Ruby", "Kotlin", "Swift" };
+    public static double PythonLanguageSharePercent => 100d / Languages.Length;
 
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ZipLang-Workspace", "0.2"));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ZipLang-Workspace", "0.3"));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return client;
     }
 
     public static async Task<IReadOnlyList<CommunityProject>> GetProjectsAsync()
     {
-        using var response = await Client.GetAsync("https://api.github.com/repos/idkshdcs/ziplang/issues?state=open&per_page=50");
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException("GitHub Community feed is unavailable (HTTP " + (int)response.StatusCode + ").");
-
+        using var response = await Client.GetAsync("https://api.github.com/repos/idkshdcs/ziplang/issues?state=open&per_page=100");
+        if (!response.IsSuccessStatusCode) throw new InvalidOperationException("GitHub Community feed is unavailable (HTTP " + (int)response.StatusCode + ").");
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
         var projects = new List<CommunityProject>();
         foreach (var issue in json.RootElement.EnumerateArray())
@@ -28,25 +29,37 @@ static class CommunityService
             var title = issue.TryGetProperty("title", out var titleNode) ? titleNode.GetString() ?? "Community project" : "Community project";
             if (!title.StartsWith("Community:", StringComparison.OrdinalIgnoreCase)) continue;
             var body = issue.TryGetProperty("body", out var bodyNode) ? bodyNode.GetString() ?? "" : "";
-            var author = issue.TryGetProperty("user", out var userNode) && userNode.TryGetProperty("login", out var login)
-                ? login.GetString() ?? "community member" : "community member";
-            var url = issue.TryGetProperty("html_url", out var urlNode) ? urlNode.GetString() ?? "https://github.com/idkshdcs/ziplang/issues" : "https://github.com/idkshdcs/ziplang/issues";
-            var created = issue.TryGetProperty("created_at", out var createdNode) && DateTimeOffset.TryParse(createdNode.GetString(), out var date)
-                ? date : DateTimeOffset.UtcNow;
-            projects.Add(new CommunityProject(title, ExtractDescription(body), author, url, created));
+            var author = issue.TryGetProperty("user", out var userNode) && userNode.TryGetProperty("login", out var login) ? login.GetString() ?? "community member" : "community member";
+            var issueUrl = issue.TryGetProperty("html_url", out var urlNode) ? urlNode.GetString() ?? "https://github.com/idkshdcs/ziplang/issues" : "https://github.com/idkshdcs/ziplang/issues";
+            var created = issue.TryGetProperty("created_at", out var createdNode) && DateTimeOffset.TryParse(createdNode.GetString(), out var date) ? date : DateTimeOffset.UtcNow;
+            var projectUrl = ExtractField(body, "Project URL");
+            var language = ExtractField(body, "Language");
+            if (!IsPublicGitHubRepo(projectUrl)) projectUrl = "";
+            if (!Languages.Contains(language, StringComparer.OrdinalIgnoreCase) && !language.Equals("Other", StringComparison.OrdinalIgnoreCase)) language = "Other";
+            var cleanTitle = title["Community:".Length..].Trim();
+            projects.Add(new CommunityProject(cleanTitle.Length > 0 ? cleanTitle : "Community project", ExtractDescription(body), author, issueUrl, projectUrl, language, created));
         }
         return projects;
     }
 
-    private static string ExtractDescription(string body)
+    private static bool IsPublicGitHubRepo(string value)
     {
-        if (string.IsNullOrWhiteSpace(body)) return "Shared by the ZipLang community.";
-        var lines = body.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var useful = lines.FirstOrDefault(line => !line.StartsWith("###", StringComparison.Ordinal) &&
-            !line.StartsWith("http", StringComparison.OrdinalIgnoreCase) &&
-            !line.StartsWith("-", StringComparison.Ordinal));
-        return useful is null ? "Shared by the ZipLang community." : useful.Length > 220 ? useful[..220] + "…" : useful;
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || !uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)) return false;
+        var parts = uri.AbsolutePath.Trim((char)47).Split((char)47);
+        return parts.Length >= 2 && parts[0].Length > 0 && parts[1].Length > 0 && !parts[0].Equals("settings", StringComparison.OrdinalIgnoreCase);
     }
 
-    public sealed record CommunityProject(string Title, string Description, string Author, string Url, DateTimeOffset CreatedAt);
+    private static string ExtractField(string body, string heading)
+    {
+        var match = Regex.Match(body, @"###\s+" + Regex.Escape(heading) + @"\s*\r?\n(?<value>.*?)(?=\r?\n###|$)", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        return match.Success ? match.Groups["value"].Value.Trim().Trim('"') : "";
+    }
+
+    private static string ExtractDescription(string body)
+    {
+        var description = ExtractField(body, "Project description");
+        if (string.IsNullOrWhiteSpace(description)) return "Shared by the ZipLang community.";
+        return description.Length > 220 ? description[..220] + "…" : description;
+    }
+    public sealed record CommunityProject(string Title, string Description, string Author, string IssueUrl, string ProjectUrl, string Language, DateTimeOffset CreatedAt);
 }
