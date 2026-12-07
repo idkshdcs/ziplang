@@ -6,9 +6,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.ForwardLimit = 1;
-    var trustedProxy = Environment.GetEnvironmentVariable("ZIPLANG_TRUSTED_PROXY");
-    if (IPAddress.TryParse(trustedProxy, out var proxyIp)) options.KnownProxies.Add(proxyIp);
+    var forwardLimitText = Environment.GetEnvironmentVariable("ZIPLANG_FORWARD_LIMIT");
+    options.ForwardLimit = int.TryParse(forwardLimitText, out var forwardLimit) ? Math.Clamp(forwardLimit, 1, 5) : 1;
+    var trustedProxies = Environment.GetEnvironmentVariable("ZIPLANG_TRUSTED_PROXY");
+    if (!string.IsNullOrWhiteSpace(trustedProxies))
+    {
+        foreach (var value in trustedProxies.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (IPAddress.TryParse(value, out var proxyIp)) options.KnownProxies.Add(proxyIp);
+    }
 });
 var app = builder.Build();
 app.UseForwardedHeaders();
