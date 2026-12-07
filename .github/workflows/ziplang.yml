@@ -28,6 +28,26 @@ jobs:
         run: dotnet build src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release
       - name: Verify CLI help
         run: dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- help
+      - name: Smoke test local workspace HTTP server
+        shell: pwsh
+        run: |
+          $proc = Start-Process dotnet -ArgumentList @("run", "--project", "src/ZipLang.Cli/ZipLang.Cli.csproj", "--configuration", "Release", "--no-build", "--", "workspace", "--port", "4784") -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              Start-Sleep -Seconds 1
+              try {
+                $page = Invoke-WebRequest -Uri "http://127.0.0.1:4784/" -TimeoutSec 2
+                if ($page.StatusCode -eq 200 -and $page.Content.Contains("ZipLang Workspace")) { $ready = $true; break }
+              } catch {}
+            }
+            if (!$ready) { throw "Workspace server did not become ready." }
+            $files = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/files"
+            if ($null -eq $files.files) { throw "Workspace file API returned an invalid response." }
+            Write-Host "Workspace HTTP smoke test passed."
+          } finally {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          }
       - name: Import this public repository (real GitHub URL)
         shell: pwsh
         run: |
