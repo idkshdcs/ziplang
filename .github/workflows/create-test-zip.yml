@@ -1,0 +1,43 @@
+name: Create tiny ZipLang test ZIP
+
+on:
+  push:
+    paths:
+      - "examples/github-zip-test.zl"
+      - "src/ZipLang.Cli/**"
+      - ".github/workflows/create-test-zip.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  make-zip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build ZipLang CLI
+        run: dotnet build src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release
+
+      - name: Create a tiny sample project and ZIP it with ZipLang
+        shell: bash
+        run: |
+          mkdir -p /tmp/ziplang-test
+          cp examples/github-zip-test.zl /tmp/ziplang-test/main.zl
+          cd /tmp/ziplang-test
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-GitHub-Test.zip
+
+      - name: Upload generated ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZipLang-GitHub-Test
+          path: /tmp/ziplang-test/ZipLang-GitHub-Test.zip
+          if-no-files-found: error
+          retention-days: 7
