@@ -219,7 +219,7 @@ function renderCommunity(){
   const issue=document.createElement('a');issue.href=p.issueUrl;issue.target='_blank';issue.rel='noopener';issue.textContent='Submission details';actions.append(issue);
   if(p.projectUrl){
    const repo=document.createElement('a');repo.href=p.projectUrl;repo.target='_blank';repo.rel='noopener';repo.textContent='Open GitHub';actions.append(repo);
-   const zip=document.createElement('a');zip.href=p.projectUrl.replace(/\\/$/,'')+'/archive/refs/heads/main.zip';zip.target='_blank';zip.rel='noopener';zip.textContent='Download ZIP';actions.append(zip);
+   const zip=document.createElement('a');zip.href='https://api.github.com/repos/'+p.projectUrl.slice('https://github.com/'.length).replace(/\/$/,'')+'/zipball';zip.target='_blank';zip.rel='noopener';zip.textContent='Download ZIP';actions.append(zip);
    const imp=document.createElement('button');imp.textContent='Import to Workspace';imp.onclick=async()=>{if(!confirm('Import this project? Your current Workspace must be empty.'))return;try{await api('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:p.projectUrl})});showPanel('');selected=null;dirty=false;await refresh();status('Community project imported.','ok');}catch(e){alert(e.message);}};actions.append(imp);
   }
   card.append(title,tag,desc,meta,actions);root.appendChild(card);
