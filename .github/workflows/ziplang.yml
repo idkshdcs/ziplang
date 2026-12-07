@@ -3,9 +3,9 @@ name: ZipLang CI
 on:
   push:
     branches: [main]
-    paths: ["src/**", "examples/**", "tests/**", ".github/workflows/ziplang.yml"]
+    paths: ["src/**", "examples/**", "tests/**", ".github/ISSUE_TEMPLATE/**", ".github/workflows/ziplang.yml"]
   pull_request:
-    paths: ["src/**", "examples/**", "tests/**", ".github/workflows/ziplang.yml"]
+    paths: ["src/**", "examples/**", "tests/**", ".github/ISSUE_TEMPLATE/**", ".github/workflows/ziplang.yml"]
   workflow_dispatch:
 
 permissions:
@@ -44,7 +44,11 @@ jobs:
             if (!$ready) { throw "Workspace server did not become ready." }
             $files = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/files"
             if ($null -eq $files.files) { throw "Workspace file API returned an invalid response." }
-            Write-Host "Workspace HTTP smoke test passed."
+            $ai = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/ai/status"
+            if ($null -eq $ai.configured) { throw "AI status endpoint returned an invalid response." }
+            $chat = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/ai/chat" -Method Post -ContentType "application/json" -Body '{"message":"hello","filePath":null,"fileContent":null}' -SkipHttpErrorCheck
+            if ($chat.StatusCode -ne 400 -and $chat.StatusCode -ne 500) { throw "AI chat endpoint should reject an empty configuration with an explicit error." }
+            Write-Host "Workspace + AI HTTP smoke tests passed."
           } finally {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           }
