@@ -7,6 +7,13 @@ body:
       value: |
         Share a public GitHub repository. Visitors can inspect it, download its ZIP, or import it into ZipLang. Never include secrets.
   - type: input
+    id: project_name
+    attributes:
+      label: Project name
+      placeholder: My awesome project
+    validations:
+      required: true
+  - type: input
     id: project_url
     attributes:
       label: Project URL
