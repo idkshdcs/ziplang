@@ -4,6 +4,7 @@
 #   ziplang pack examples/github-zip-test.zl
 #
 # This program creates exactly one small text file in the project folder.
+# CI smoke test: this file is packed by the GitHub Actions workflow.
 
 namezip = "ZipLang-GitHub-Test"
 
