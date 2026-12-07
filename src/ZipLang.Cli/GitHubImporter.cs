@@ -69,7 +69,7 @@ static class GitHubImporter
             var prefix = archive.Entries.Select(e => e.FullName.Split('/')[0]).FirstOrDefault() + "/";
             foreach (var entry in archive.Entries)
             {
-                var rawName = entry.FullName.Replace('\\\\', '/');
+                var rawName = entry.FullName.Replace('\\', '/');
                 var relative = rawName.StartsWith(prefix, StringComparison.Ordinal)
                     ? rawName[prefix.Length..] : rawName;
                 if (string.IsNullOrEmpty(relative)) continue;
