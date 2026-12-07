@@ -61,6 +61,14 @@ jobs:
           if (!(Test-Path (Join-Path $destination "src/ZipLang.Cli/GitHubImporter.cs"))) { throw "Nested source file missing after import" }
           Write-Host "GitHub Import smoke test passed."
 
+      - name: Import Python language branch using ziplang use
+        shell: pwsh
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP "ziplang-python-pack"
+          dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- use https://github.com/idkshdcs/ziplang/tree/lang/python $destination
+          if (!(Test-Path (Join-Path $destination "templates/python/src/main.py"))) { throw "Python branch starter missing after use import" }
+          Write-Host "Language branch use smoke test passed."
+
   actions-runtime:
     name: GitHub Actions runtime pack test
     runs-on: ubuntu-latest
