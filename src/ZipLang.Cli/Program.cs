@@ -67,6 +67,20 @@ static class Cli
                     }
                     return 0;
                 }
+                case "vault":
+                {
+                    if (args.Length < 4 || args[1] is not ("encrypt" or "decrypt"))
+                        throw new ArgumentException("Usage: ziplang vault encrypt|decrypt <input> <output>");
+                    var password = Environment.GetEnvironmentVariable("ZIPLANG_VAULT_PASSWORD");
+                    if (string.IsNullOrEmpty(password))
+                        throw new ArgumentException("Hãy đặt ZIPLANG_VAULT_PASSWORD (ít nhất 12 ký tự) trước khi dùng Vault.");
+                    if (args[1] == "encrypt")
+                        await ZipLangVault.EncryptAsync(args[2], args[3], password);
+                    else
+                        await ZipLangVault.DecryptAsync(args[2], args[3], password);
+                    Console.WriteLine(args[1] == "encrypt" ? "✓ Đã mã hóa ZipLang Vault." : "✓ Đã giải mã ZipLang Vault.");
+                    return 0;
+                }
                 case "workspace":
                     await WorkspaceServer.RunAsync(args.Skip(1).ToArray());
                     return 0;
@@ -105,6 +119,7 @@ ZipLang 0.1.0 — Python-like project & UI language
   ziplang pack [file.zl] --name MyProject.zip
   ziplang use <github-url> [dir] [--template] Import a GitHub branch; extract language starter files
   ziplang import <github-url> [dir] Alias of use (no git required)
+  ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file
   ziplang workspace [--port 4783]   Open local GitHub Import + file editor + ZIP export
   ziplang push [commit message]     Commit và push repository hiện tại
   ziplang version
@@ -112,6 +127,7 @@ ZipLang 0.1.0 — Python-like project & UI language
 Environment:
   ZIPLANG_LIMIT_URL   URL dịch vụ giới hạn ZIP (ví dụ https://host/api/zip/consume)
   GITHUB_TOKEN        Token GitHub fine-grained để push qua HTTPS (không ghi vào source)
+  ZIPLANG_VAULT_PASSWORD  Mật khẩu Vault (>=12 ký tự; không truyền trên command line)
 """);
 }
 
