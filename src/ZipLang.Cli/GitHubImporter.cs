@@ -9,7 +9,7 @@ static class GitHubImporter
     private const long MaxExpandedBytes = 1024L * 1024 * 1024;
     private const int MaxEntries = 20_000;
 
-    public static async Task ImportAsync(string repositoryUrl, string? destination)
+    public static async Task ImportAsync(string repositoryUrl, string? destination, bool extractTemplate = false)
     {
         var (owner, repo, requestedBranch) = ParseUrl(repositoryUrl);
         var token = Environment.GetEnvironmentVariable("GITHUB_TOKEN");
@@ -86,6 +86,22 @@ static class GitHubImporter
                 await using var dest = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                 await source.CopyToAsync(dest);
             }
+            if (extractTemplate)
+            {
+                var templatesRoot = Path.Combine(target, "templates");
+                if (!Directory.Exists(templatesRoot)) throw new InvalidOperationException("Branch này không có thư mục templates/.");
+                var packs = Directory.GetDirectories(templatesRoot);
+                if (packs.Length != 1) throw new InvalidOperationException("Branch cần có đúng một bộ template trong templates/<language>/.");
+                var pack = packs[0];
+                foreach (var source in Directory.EnumerateFileSystemEntries(pack, "*", SearchOption.AllDirectories))
+                {
+                    var relative = Path.GetRelativePath(pack, source);
+                    var destinationPath = Path.Combine(target, relative);
+                    if (Directory.Exists(source)) Directory.CreateDirectory(destinationPath);
+                    else { Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!); File.Copy(source, destinationPath, true); }
+                }
+                Directory.Delete(templatesRoot, true);
+            }
         }
         catch
         {
@@ -100,6 +116,7 @@ static class GitHubImporter
         Console.WriteLine($"✓ Imported https://github.com/{owner}/{repo}");
         Console.WriteLine($"  Branch: {branch}");
         Console.WriteLine($"  Folder: {target}");
+        if (extractTemplate) Console.WriteLine("  Template: extracted to project root.");
         Console.WriteLine("  Public repository: không cần GitHub account hoặc token.");
     }
 
