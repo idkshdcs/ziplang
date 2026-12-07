@@ -36,7 +36,8 @@ static class CommunityService
             var language = ExtractField(body, "Language");
             if (!IsPublicGitHubRepo(projectUrl)) projectUrl = "";
             if (!Languages.Contains(language, StringComparer.OrdinalIgnoreCase) && !language.Equals("Other", StringComparison.OrdinalIgnoreCase)) language = "Other";
-            var cleanTitle = title["Community:".Length..].Trim();
+            var cleanTitle = ExtractField(body, "Project name");
+            if (string.IsNullOrWhiteSpace(cleanTitle)) cleanTitle = title["Community:".Length..].Trim();
             projects.Add(new CommunityProject(cleanTitle.Length > 0 ? cleanTitle : "Community project", ExtractDescription(body), author, issueUrl, projectUrl, language, created));
         }
         return projects;
