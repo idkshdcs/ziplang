@@ -75,6 +75,32 @@ Global UI theme can be customized with a `ui = { ... }` block (background, panel
 
 Supported in v0.1.0: `namezip`, `createfolder`, `createfile`, `addfile` (single or triple-quoted content), `window`, `text`, `card`, `input`, `button`, `embed`, `buttondownloadzip`, `codezip` file-map blocks, `github` metadata assignment, comments, and nested UI properties. UI properties are currently rendered as a starter set; more styling and event behavior will be added in later releases.
 
+## Language branches
+
+ZipLang keeps language starter packs on separate Git branches so users can choose only the ecosystem they want. The shared CLI/runtime stays on `main`; language branches add examples and starter files under `templates/<language>/`.
+
+Available branches:
+
+| Branch | Language / project type |
+| --- | --- |
+| `lang/python` | Python |
+| `lang/javascript` | JavaScript / Node.js |
+| `lang/typescript` | TypeScript / Node.js |
+| `lang/html-css` | HTML, CSS and browser JavaScript |
+| `lang/csharp` | C# / .NET |
+| `lang/java` | Java |
+| `lang/go` | Go |
+| `lang/rust` | Rust |
+
+Import a language branch as a local project snapshot (no Git client or GitHub login needed for public repos):
+
+```bash
+ziplang use https://github.com/idkshdcs/ziplang/tree/lang/python
+ziplang use https://github.com/idkshdcs/ziplang/tree/lang/javascript MyJsProject
+```
+
+The `use` command is an alias for `import`. It downloads the selected branch into a new/empty destination folder. It does not install dependencies or execute imported code. To inspect the branch directly with Git, use `git clone -b lang/python https://github.com/idkshdcs/ziplang.git`.
+
 ## GitHub import and push
 
 Import a public repository:
