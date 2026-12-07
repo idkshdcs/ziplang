@@ -42,6 +42,22 @@ jobs:
           $env:ZIPLANG_VAULT_PASSWORD = "Wrong-Password-2026!"
           $bad = Start-Process dotnet -ArgumentList @("run", "--project", "src/ZipLang.Cli/ZipLang.Cli.csproj", "--configuration", "Release", "--no-build", "--", "vault", "decrypt", $vault, ($output + ".bad")) -Wait -PassThru -NoNewWindow
           if ($bad.ExitCode -eq 0) { throw "Vault incorrectly accepted a wrong password." }
+      - name: Generate and compile real WPF desktop output
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $projectRoot = Join-Path $env:RUNNER_TEMP "ziplang-desktop-smoke"
+          New-Item -ItemType Directory -Force -Path $projectRoot | Out-Null
+          Copy-Item "examples/hello.zl" (Join-Path $projectRoot "main.zl")
+          Push-Location $projectRoot
+          try {
+            dotnet run --project (Join-Path $env:GITHUB_WORKSPACE "src/ZipLang.Cli/ZipLang.Cli.csproj") --configuration Release --no-build -- build main.zl --target desktop
+            $desktopProject = Get-ChildItem "dist/desktop" -Filter "*.csproj" | Select-Object -First 1
+            if ($null -eq $desktopProject) { throw "Desktop generator did not produce a WPF project." }
+            dotnet build $desktopProject.FullName --configuration Release
+          } finally {
+            Pop-Location
+          }
       - name: Verify CLI help
         run: dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- help
       - name: Smoke test local workspace HTTP server
