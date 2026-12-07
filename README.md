@@ -197,8 +197,7 @@ docs/                     language and roadmap documentation
 - [ ] Real button event bindings and interactive embed components
 - [x] Public GitHub URL import and branch selection via `/tree/branch`
 - [x] Local visual workspace: import, file list/editor, save, ZIP export
-- [x] Optional AI coding assistant with user-supplied OpenAI-compatible API key
-- [x] GitHub-backed community project gallery and public submission form
+- [x] Community ZIP Hub MVP: project submissions, language catalog, search/filter, repository ZIP download, and direct import
 - [ ] GitHub API import for private repos, PR workflow
 - [ ] Automated tests, signed releases, and Windows CI validation
 
