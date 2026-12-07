@@ -44,6 +44,10 @@ jobs:
             if (!$ready) { throw "Workspace server did not become ready." }
             $files = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/files"
             if ($null -eq $files.files) { throw "Workspace file API returned an invalid response." }
+            $community = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/community"
+            if ($community.languages -notcontains "Python") { throw "Python must be present in the Community language catalog." }
+            if ($community.languages.Count -lt 1 -or $community.pythonLanguageSharePercent -lt 2) { throw "Python language share must be at least 2%." }
+            if (!$page.Content.Contains("communitySearch") -or !$page.Content.Contains("communityLanguage")) { throw "Community search and language filters are missing." }
             $ai = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/ai/status"
             if ($null -eq $ai.configured) { throw "AI status endpoint returned an invalid response." }
             $chat = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/ai/chat" -Method Post -ContentType "application/json" -Body '{"message":"hello","filePath":null,"fileContent":null}' -SkipHttpErrorCheck
