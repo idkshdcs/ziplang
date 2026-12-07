@@ -83,6 +83,15 @@ Import a public repository:
 ziplang import https://github.com/owner/repository MyImportedProject
 ```
 
+Open the visual local workspace (GitHub Import, file browser/editor, ZIP export):
+
+```bash
+ziplang workspace
+# Open http://127.0.0.1:4783 in your browser
+```
+
+The workspace binds to localhost only and stores its current project in `ziplang-workspace/` under the current directory. It is a local developer tool, not a hosted multi-user service.
+
 Push the current local repository:
 
 ```bash
@@ -152,7 +161,9 @@ docs/                     language and roadmap documentation
 - [ ] richer data types
 - [ ] Theme/component/plugin package system
 - [ ] Real button event bindings and interactive embed components
-- [ ] GitHub API import for private repos, branch selection, PR workflow
+- [x] Public GitHub URL import and branch selection via `/tree/branch`
+- [x] Local visual workspace: import, file list/editor, save, ZIP export
+- [ ] GitHub API import for private repos, PR workflow
 - [ ] Automated tests, signed releases, and Windows CI validation
 
 ## License
