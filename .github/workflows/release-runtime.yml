@@ -1,0 +1,63 @@
+name: ZipLang Runtime Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (for example 0.2.0)"
+        required: true
+        default: "0.2.0"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Publish ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            runner: windows-latest
+          - rid: linux-x64
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Publish self-contained CLI
+        run: dotnet publish src/ZipLang.Cli/ZipLang.Cli.csproj -c Release -r ${{ matrix.rid }} --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/${{ matrix.rid }}
+      - name: Package Windows runtime
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          @'
+          @echo off
+          setlocal
+          "%~dp0ziplang.exe" %*
+          '@ | Set-Content -Encoding ascii publish/win-x64/ziplang.bat
+          Compress-Archive -Path publish/win-x64/* -DestinationPath ZipLang-win-x64.zip -Force
+      - name: Package Linux runtime
+        if: matrix.rid == 'linux-x64'
+        run: tar -czf ZipLang-linux-x64.tar.gz -C publish/linux-x64 .
+      - name: Attach assets to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ZipLang-win-x64.zip
+            ZipLang-linux-x64.tar.gz
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZipLang-${{ matrix.rid }}
+          path: |
+            ZipLang-win-x64.zip
+            ZipLang-linux-x64.tar.gz
+          if-no-files-found: ignore
+          retention-days: 14
