@@ -67,6 +67,9 @@ static class Cli
                     }
                     return 0;
                 }
+                case "workspace":
+                    await WorkspaceServer.RunAsync(args.Skip(1).ToArray());
+                    return 0;
                 case "import":
                     if (args.Length < 2) throw new ArgumentException("Usage: ziplang import <github-url> [destination]");
                     await GitHubImporter.ImportAsync(args[1], args.Length > 2 ? args[2] : null);
@@ -98,6 +101,7 @@ ZipLang 0.1.0 — Python-like project & UI language
   ziplang build main.zl --target web|desktop|both
   ziplang pack [file.zl] --name MyProject.zip
   ziplang import <github-url> [dir] Import GitHub repo as ZIP (no git required)
+  ziplang workspace [--port 4783]   Open local GitHub Import + file editor + ZIP export
   ziplang push [commit message]     Commit và push repository hiện tại
   ziplang version
 
