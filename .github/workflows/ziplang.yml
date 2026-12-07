@@ -65,8 +65,9 @@ jobs:
         shell: pwsh
         run: |
           $destination = Join-Path $env:RUNNER_TEMP "ziplang-python-pack"
-          dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- use https://github.com/idkshdcs/ziplang/tree/lang/python $destination
-          if (!(Test-Path (Join-Path $destination "templates/python/src/main.py"))) { throw "Python branch starter missing after use import" }
+          dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- use https://github.com/idkshdcs/ziplang/tree/lang/python $destination --template
+          if (!(Test-Path (Join-Path $destination "src/main.py"))) { throw "Python starter was not extracted to the project root" }
+          if (Test-Path (Join-Path $destination "templates")) { throw "Template source folder should not remain after extraction" }
           Write-Host "Language branch use smoke test passed."
 
   actions-runtime:
