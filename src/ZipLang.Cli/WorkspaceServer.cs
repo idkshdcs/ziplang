@@ -235,6 +235,9 @@ async function loadCommunity(){
   $('shareProject').href=data.submitUrl;renderCommunity();
  }catch(e){root.textContent='Could not load community projects: '+e.message;}
 }
+function showPanel(id){$('communityPanel').hidden=id!=='communityPanel';}
+$('community').onclick=async()=>{showPanel('communityPanel');await loadCommunity();};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>showPanel(''));
 $('communitySearch').addEventListener('input',renderCommunity);
 $('communityLanguage').addEventListener('change',renderCommunity);
 $('refresh').onclick=()=>refresh().catch(e=>status(e.message,'error'));refresh().catch(e=>status(e.message,'error'));
