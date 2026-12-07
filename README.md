@@ -122,34 +122,9 @@ ziplang workspace
 
 The workspace binds to localhost only and stores its current project in `ziplang-workspace/` under the current directory. It is a local developer tool, not a hosted multi-user service.
 
-### ZipLang AI
-
-The Workspace includes an optional AI coding assistant. It uses an OpenAI-compatible Chat Completions endpoint; the API key is read by the local runtime and is never written into the project.
-
-PowerShell:
-
-```powershell
-$env:ZIPLANG_AI_API_KEY = "your-api-key"
-# Optional: defaults to OpenAI's Chat Completions endpoint and gpt-4o-mini
-$env:ZIPLANG_AI_MODEL = "gpt-4o-mini"
-# For an OpenAI-compatible provider, set its full HTTPS Chat Completions URL:
-# $env:ZIPLANG_AI_ENDPOINT = "https://your-provider.example/v1/chat/completions"
-dotnet run --project src/ZipLang.Cli -- workspace
-```
-
-Linux/macOS:
-
-```bash
-export ZIPLANG_AI_API_KEY="your-api-key"
-export ZIPLANG_AI_MODEL="gpt-4o-mini"
-dotnet run --project src/ZipLang.Cli -- workspace
-```
-
-The assistant can use the currently open editor file as context (up to 12 KB). Do not place secrets in project files before asking AI to review them. AI usage is billed by the configured provider and subject to that provider's limits.
-
 ### ZipLang Community
 
-Choose **Community** in Workspace to browse public submissions. The gallery reads public issues in this repository whose titles start with `Community:`. Choose **Share your project** to open the GitHub submission form. Submissions are public and require a GitHub account to post. A maintainer may review or close inappropriate submissions. This is a GitHub-backed community MVP, not yet a separate hosted social network with user accounts, likes, or comments.
+Choose **Community** in Workspace to browse public project submissions. Each submission includes a project name, public GitHub repository URL, main language, and description. The gallery supports search, language filtering, opening the source repository, downloading its ZIP through GitHub, and importing the project directly into an empty local Workspace. Submissions are public and require a GitHub account to post; a maintainer may review or close inappropriate entries. This first Community Hub uses GitHub Issues as its public catalog rather than a separate hosted social network. The supported catalog contains 12 language families; Python is 1 of 12 (8.3%), exceeding the 2% minimum.
 
 Push the current local repository:
 
