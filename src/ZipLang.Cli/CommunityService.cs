@@ -25,13 +25,8 @@ static class CommunityService
         foreach (var issue in json.RootElement.EnumerateArray())
         {
             if (issue.TryGetProperty("pull_request", out _)) continue;
-            var hasLabel = issue.TryGetProperty("labels", out var labels) &&
-                labels.EnumerateArray().Any(label =>
-                    label.TryGetProperty("name", out var name) &&
-                    string.Equals(name.GetString(), "community-share", StringComparison.OrdinalIgnoreCase));
-            if (!hasLabel) continue;
-
             var title = issue.TryGetProperty("title", out var titleNode) ? titleNode.GetString() ?? "Community project" : "Community project";
+            if (!title.StartsWith("Community:", StringComparison.OrdinalIgnoreCase)) continue;
             var body = issue.TryGetProperty("body", out var bodyNode) ? bodyNode.GetString() ?? "" : "";
             var author = issue.TryGetProperty("user", out var userNode) && userNode.TryGetProperty("login", out var login)
                 ? login.GetString() ?? "community member" : "community member";
