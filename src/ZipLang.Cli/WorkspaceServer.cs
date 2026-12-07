@@ -7,6 +7,7 @@ static class WorkspaceServer
 {
     private static readonly string Root = Path.Combine(Environment.CurrentDirectory, "ziplang-workspace");
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly SemaphoreSlim MutationGate = new(1, 1);
 
     public static async Task RunAsync(string[] args)
     {
@@ -91,10 +92,15 @@ static class WorkspaceServer
                 var body = await JsonSerializer.DeserializeAsync<SaveRequest>(request.InputStream, JsonOptions);
                 if (body is null || string.IsNullOrWhiteSpace(body.Path)) { await JsonAsync(response, 400, new { error = "Path is required." }); return; }
                 if (body.Content.Length > 2 * 1024 * 1024) { await JsonAsync(response, 413, new { error = "File exceeds 2 MB." }); return; }
-                var path = SafePath(body.Path);
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                await File.WriteAllTextAsync(path, body.Content, new UTF8Encoding(false));
-                await JsonAsync(response, 200, new { saved = true, path = body.Path });
+                await MutationGate.WaitAsync();
+                try
+                {
+                    var path = SafePath(body.Path);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    await File.WriteAllTextAsync(path, body.Content, new UTF8Encoding(false));
+                    await JsonAsync(response, 200, new { saved = true, path = body.Path });
+                }
+                finally { MutationGate.Release(); }
                 return;
             }
 
@@ -102,36 +108,48 @@ static class WorkspaceServer
             {
                 var body = await JsonSerializer.DeserializeAsync<ImportRequest>(request.InputStream, JsonOptions);
                 if (body is null || string.IsNullOrWhiteSpace(body.Url)) { await JsonAsync(response, 400, new { error = "GitHub URL is required." }); return; }
-                if (Directory.EnumerateFileSystemEntries(Root).Any())
+                await MutationGate.WaitAsync();
+                try
                 {
-                    await JsonAsync(response, 409, new { error = "Workspace is not empty. Export or move the current project before importing another." });
-                    return;
+                    if (Directory.EnumerateFileSystemEntries(Root).Any())
+                    {
+                        await JsonAsync(response, 409, new { error = "Workspace is not empty. Export or move the current project before importing another." });
+                        return;
+                    }
+                    await GitHubImporter.ImportAsync(body.Url, Root);
+                    await JsonAsync(response, 200, new { imported = true, root = Root });
                 }
-                await GitHubImporter.ImportAsync(body.Url, Root);
-                await JsonAsync(response, 200, new { imported = true, root = Root });
+                finally { MutationGate.Release(); }
                 return;
             }
 
             if (request.Url?.AbsolutePath == "/api/export" && request.HttpMethod == "POST")
             {
-                await LimitClient.CheckAsync();
-                var name = "ZipLang-Project.zip";
+                await MutationGate.WaitAsync();
                 var temp = Path.Combine(Path.GetTempPath(), $"ziplang-workspace-{Guid.NewGuid():N}.zip");
-                using (var archive = ZipFile.Open(temp, ZipArchiveMode.Create))
+                try
                 {
-                    foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+                    await LimitClient.CheckAsync();
+                    using (var archive = ZipFile.Open(temp, ZipArchiveMode.Create))
                     {
-                        var relative = Path.GetRelativePath(Root, file);
-                        if (relative.Split(Path.DirectorySeparatorChar).Any(x => x is ".git" or "bin" or "obj" or ".vs")) continue;
-                        archive.CreateEntryFromFile(file, relative.Replace('\\', '/'), CompressionLevel.Optimal);
+                        foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+                        {
+                            var relative = Path.GetRelativePath(Root, file);
+                            if (relative.Split(Path.DirectorySeparatorChar).Any(x => x is ".git" or "bin" or "obj" or ".vs")) continue;
+                            archive.CreateEntryFromFile(file, relative.Replace('\\', '/'), CompressionLevel.Optimal);
+                        }
                     }
+                    response.StatusCode = 200;
+                    response.ContentType = "application/zip";
+                    response.AddHeader("Content-Disposition", "attachment; filename=\"ZipLang-Project.zip\"");
+                    await using (var stream = File.OpenRead(temp)) await stream.CopyToAsync(response.OutputStream);
+                    response.Close();
                 }
-                response.StatusCode = 200;
-                response.ContentType = "application/zip";
-                response.AddHeader("Content-Disposition", $"attachment; filename=\"{name}\"");
-                await using (var stream = File.OpenRead(temp)) await stream.CopyToAsync(response.OutputStream);
-                response.Close();
-                File.Delete(temp);
+                finally
+                {
+                    if (File.Exists(temp)) File.Delete(temp);
+                    MutationGate.Release();
+                }
                 return;
             }
 
