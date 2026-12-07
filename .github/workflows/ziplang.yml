@@ -72,7 +72,9 @@ jobs:
           dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- use https://github.com/idkshdcs/ziplang/tree/lang/python $destination --template
           if (!(Test-Path (Join-Path $destination "src/main.py"))) { throw "Python starter was not extracted to the project root" }
           if (Test-Path (Join-Path $destination "templates")) { throw "Template source folder should not remain after extraction" }
-          Write-Host "Language branch use smoke test passed."
+          if (Test-Path (Join-Path $destination "src/ZipLang.Cli")) { throw "ZipLang repository source leaked into the starter project" }
+          if (Test-Path (Join-Path $destination ".github")) { throw "ZipLang repository metadata leaked into the starter project" }
+          Write-Host "Clean language starter extraction smoke test passed."
 
   actions-runtime:
     name: GitHub Actions runtime pack test
