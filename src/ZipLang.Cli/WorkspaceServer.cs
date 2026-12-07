@@ -59,6 +59,32 @@ static class WorkspaceServer
                 return;
             }
 
+            if (request.Url?.AbsolutePath == "/api/ai/status" && request.HttpMethod == "GET")
+            {
+                await JsonAsync(response, 200, WorkspaceAi.GetStatus());
+                return;
+            }
+
+            if (request.Url?.AbsolutePath == "/api/ai/chat" && request.HttpMethod == "POST")
+            {
+                var body = await JsonSerializer.DeserializeAsync<AiChatRequest>(request.InputStream, JsonOptions);
+                if (body is null || string.IsNullOrWhiteSpace(body.Message))
+                {
+                    await JsonAsync(response, 400, new { error = "Message is required." });
+                    return;
+                }
+                var answer = await WorkspaceAi.AskAsync(body.Message, body.FilePath, body.FileContent);
+                await JsonAsync(response, 200, new { answer });
+                return;
+            }
+
+            if (request.Url?.AbsolutePath == "/api/community" && request.HttpMethod == "GET")
+            {
+                var projects = await CommunityService.GetProjectsAsync();
+                await JsonAsync(response, 200, new { projects, submitUrl = CommunityService.SubmitUrl });
+                return;
+            }
+
             if (request.Url?.AbsolutePath == "/api/files" && request.HttpMethod == "GET")
             {
                 var files = Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories)
@@ -161,6 +187,7 @@ static class WorkspaceServer
     }
 
     private sealed record SaveRequest(string Path, string Content);
+    private sealed record AiChatRequest(string Message, string? FilePath, string? FileContent);
     private sealed record ImportRequest(string Url);
 
     private const string WorkspaceHtml = """
@@ -176,12 +203,17 @@ main{height:calc(100vh - 64px);display:grid;grid-template-columns:290px 1fr;gap:
 .import{background:var(--panel);border:1px solid var(--line);padding:14px;border-radius:12px;margin-bottom:22px}.import input{width:100%;background:#0c101a;color:var(--text);border:1px solid var(--line);padding:11px;border-radius:8px;margin:8px 0}
 .import button{width:100%}.file{padding:9px 10px;border-radius:7px;color:#c7cee0;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.file:hover,.file.active{background:#25213c;color:white}.empty{color:var(--muted);font-size:13px;line-height:1.6}
 .editor{display:flex;flex-direction:column;min-width:0}.toolbar{height:49px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 18px;color:var(--muted)}.editor textarea{flex:1;resize:none;background:#0e111a;color:#e4e9f5;border:0;outline:0;padding:22px;font:13px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:4}.welcome{margin:auto;text-align:center;max-width:540px;padding:30px}.welcome h1{font-size:30px;margin:0 0 10px}.welcome p{color:var(--muted);line-height:1.7}.status{padding:10px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}.status.error{color:#ff9292}.status.ok{color:var(--green)}
+.drawer{position:fixed;z-index:20;right:16px;top:78px;bottom:16px;width:min(390px,calc(100vw - 32px));background:#151a27;border:1px solid #343e55;border-radius:14px;box-shadow:0 20px 70px #0009;display:flex;flex-direction:column;padding:14px;gap:12px}
+.drawer[hidden]{display:none}.drawerHead{display:flex;justify-content:space-between;align-items:center;font-size:16px}.close{font-size:22px;padding:3px 10px}.hint{color:var(--muted);font-size:12px;line-height:1.5}.messages{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px}.bubble{padding:11px 13px;border-radius:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.bubble.bot{background:#20283a}.bubble.user{background:#392b70;align-self:flex-end;max-width:92%}.composer{display:flex;flex-direction:column;gap:8px}.composer textarea{resize:vertical;min-height:70px;background:#0c101a;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px;font:13px/1.5 inherit}.communityList{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px}.projectCard{border:1px solid var(--line);background:#1c2332;border-radius:10px;padding:12px}.projectCard a{color:#c6b8ff;font-weight:700;text-decoration:none}.projectCard p{color:#b5bfd1;line-height:1.5;font-size:12px}.projectMeta{font-size:11px;color:var(--muted)}.shareLink{display:block;text-align:center;padding:12px;background:var(--accent);border-radius:9px;color:white;text-decoration:none;font-weight:700}
+@media(max-width:760px){.actions button{font-size:11px;padding:7px}.drawer{top:72px;right:8px;bottom:8px;width:calc(100vw - 16px)}}
 @media(max-width:760px){main{grid-template-columns:210px 1fr}.sidebar{padding:12px}.actions button{padding:8px}.brand{font-size:15px}}
 </style></head><body>
-<header><div class="brand">ZIP<span>LANG</span> <small style="color:#8792a8;font-weight:500">WORKSPACE</small></div><div class="actions"><button id="refresh">Refresh</button><button id="export" class="primary">↓ Export ZIP</button></div></header>
+<header><div class="brand">ZIP<span>LANG</span> <small style="color:#8792a8;font-weight:500">WORKSPACE</small></div><div class="actions"><button id="community">Community</button><button id="ai">✦ AI Assistant</button><button id="refresh">Refresh</button><button id="export" class="primary">↓ Export ZIP</button></div></header>
 <main><aside class="sidebar"><div class="import"><div class="label">Import from GitHub</div><input id="repo" placeholder="https://github.com/owner/repo"><button class="primary" id="import">Import Project ↗</button><p style="font-size:11px;color:var(--muted);line-height:1.5;margin:10px 0 0">Public repositories need no GitHub login. Private repositories require GITHUB_TOKEN in the runtime environment.</p></div>
 <div class="label">Project files</div><div id="files" class="empty">No project imported yet. Paste a GitHub URL above.</div></aside>
 <section class="editor"><div class="toolbar"><span id="filename">No file selected</span><button id="save" disabled>Save file</button></div><div id="welcome" class="welcome"><h1>Build something with ZipLang.</h1><p>Import a public GitHub repository, edit its files, and export your project as a ZIP. Everything runs locally on your computer.</p></div><textarea id="content" spellcheck="false" hidden></textarea><div id="status" class="status">Local workspace · 127.0.0.1 only</div></section></main>
+<div id="aiPanel" class="drawer" hidden><div class="drawerHead"><strong>✦ ZipLang AI</strong><button class="close" data-close="aiPanel">×</button></div><div id="aiConfig" class="hint">Checking AI configuration…</div><div id="aiMessages" class="messages"><div class="bubble bot">Hi! I can explain ZipLang, draft code, debug errors, and help design your project. Configure an AI API key in your environment to begin.</div></div><div class="composer"><textarea id="aiPrompt" rows="3" placeholder="Ask ZipLang AI…"></textarea><button class="primary" id="aiSend">Send</button></div><div class="hint">AI requests are sent to your configured provider. API keys stay in your local environment.</div></div>
+<div id="communityPanel" class="drawer communityDrawer" hidden><div class="drawerHead"><strong>🌐 ZipLang Community</strong><button class="close" data-close="communityPanel">×</button></div><p class="hint">Discover projects shared publicly by the community. Share yours through GitHub.</p><div id="communityList" class="communityList">Loading community projects…</div><a id="shareProject" class="shareLink" href="https://github.com/idkshdcs/ziplang/issues/new?template=share-project.yml" target="_blank" rel="noopener">＋ Share your project on GitHub</a></div>
 <script>
 const $=id=>document.getElementById(id);let selected=null,dirty=false;
 function status(message,type=''){ $('status').textContent=message;$('status').className='status '+type; }
@@ -192,7 +224,16 @@ $('content').addEventListener('input',()=>{dirty=true;status('Unsaved changes','
 $('save').onclick=async()=>{if(!selected)return;try{await api('/api/file',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:selected,content:$('content').value})});dirty=false;status('Saved '+selected,'ok');}catch(e){status(e.message,'error');}};
 $('import').onclick=async()=>{const url=$('repo').value.trim();if(!url)return status('Paste a GitHub repository URL first.','error');if(!confirm('Import this repository into the local workspace?'))return;try{$('import').disabled=true;status('Downloading repository archive…');await api('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});selected=null;dirty=false;$('content').hidden=true;$('welcome').hidden=false;$('filename').textContent='No file selected';$('save').disabled=true;await refresh();status('Repository imported successfully.','ok');}catch(e){status(e.message,'error');}finally{$('import').disabled=false;}};
 $('export').onclick=async()=>{try{if(dirty&&!confirm('There are unsaved changes. Export the last saved version?'))return;const r=await api('/api/export',{method:'POST'});const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ZipLang-Project.zip';a.click();URL.revokeObjectURL(a.href);status('ZIP exported successfully.','ok');}catch(e){status(e.message,'error');}};
-$('refresh').onclick=()=>refresh().catch(e=>status(e.message,'error'));refresh().catch(e=>status(e.message,'error'));
+async function loadAiStatus(){try{const s=await(await api('/api/ai/status')).json();$('aiConfig').textContent=s.configured?'Ready · '+s.model+' · '+s.provider:'AI is not configured. Set ZIPLANG_AI_API_KEY (and optionally ZIPLANG_AI_MODEL / ZIPLANG_AI_ENDPOINT), then restart Workspace.';}catch(e){$('aiConfig').textContent=e.message;}}
+function showPanel(id){$('aiPanel').hidden=id!=='aiPanel';$('communityPanel').hidden=id!=='communityPanel';}
+$('ai').onclick=()=>{showPanel('aiPanel');loadAiStatus();};
+$('community').onclick=async()=>{showPanel('communityPanel');await loadCommunity();};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>showPanel(''));
+function addBubble(text,kind){const el=document.createElement('div');el.className='bubble '+kind;el.textContent=text;$('aiMessages').appendChild(el);$('aiMessages').scrollTop=$('aiMessages').scrollHeight;return el;}
+async function sendAi(){const message=$('aiPrompt').value.trim();if(!message)return;addBubble(message,'user');$('aiPrompt').value='';$('aiSend').disabled=true;const pending=addBubble('Thinking…','bot');try{const r=await api('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,filePath:selected,fileContent:selected?$('content').value:null})});const data=await r.json();pending.textContent=data.answer;}catch(e){pending.textContent='AI error: '+e.message;}finally{$('aiSend').disabled=false;$('aiMessages').scrollTop=$('aiMessages').scrollHeight;}}
+$('aiSend').onclick=sendAi;$('aiPrompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAi();}});
+async function loadCommunity(){const root=$('communityList');root.textContent='Loading community projects…';try{const data=await(await api('/api/community')).json();root.innerHTML='';if(!data.projects.length){root.textContent='No shared projects yet. Be the first to share one!';}for(const p of data.projects){const card=document.createElement('article');card.className='projectCard';const a=document.createElement('a');a.href=p.url;a.target='_blank';a.rel='noopener';a.textContent=p.title;const desc=document.createElement('p');desc.textContent=p.description||'Community project';const meta=document.createElement('div');meta.className='projectMeta';meta.textContent='by '+p.author+' · '+new Date(p.createdAt).toLocaleDateString();card.append(a,desc,meta);root.appendChild(card);}$('shareProject').href=data.submitUrl;}catch(e){root.textContent='Could not load community projects: '+e.message;}}
+$('refresh').onclick=()=>refresh().catch(e=>status(e.message,'error'));refresh().catch(e=>status(e.message,'error'));loadAiStatus();
 </script></body></html>
 """;
 }
