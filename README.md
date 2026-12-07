@@ -134,6 +134,20 @@ ziplang push "Update project"
 
 For HTTPS push authentication, set `GITHUB_TOKEN` as an environment variable using a fine-grained token with the minimum repository permissions required. Never put tokens in `.zl` files, source code, commits, or workflow logs. The CLI does not create a remote repository automatically; initialize a repository and configure its `origin` first.
 
+## ZipLang Vault (.zlv)
+
+ZipLang includes a versioned encrypted-file container. It uses **AES-256-GCM** for authenticated encryption, a fresh random 16-byte salt and 12-byte nonce per file, **PBKDF2-HMAC-SHA256** (600,000 iterations) for password-based key derivation, and a Base64URL text envelope prefixed with `ZLV1.`. The versioned header and parameters are authenticated as AES-GCM additional data, so tampering is detected.
+
+Set a strong password in the environment (at least 12 characters; prefer a long unique passphrase) and encrypt/decrypt files:
+
+```powershell
+$env:ZIPLANG_VAULT_PASSWORD = "a-long-unique-passphrase"
+ziplang vault encrypt MyProject.zip MyProject.zlv
+ziplang vault decrypt MyProject.zlv MyProject-restored.zip
+```
+
+The password is never accepted as a command-line argument, so it is less likely to appear in shell history or process listings. Keep it safe: there is no password recovery, and losing it means losing access to the encrypted data. Base64URL is an encoding layer, not encryption. The Vault format is ZipLang-specific; its cryptography uses established .NET primitives rather than a home-made cipher. This initial version encrypts one file as a whole and does not yet encrypt individual files inside a ZIP or provide key rotation.
+
 ## ZIP export quota: 10 per public IP per hour
 
 The optional `ZipLang.LimitServer` project provides a persistent JSON-backed endpoint:
