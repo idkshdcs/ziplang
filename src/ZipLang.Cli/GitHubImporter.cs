@@ -92,15 +92,21 @@ static class GitHubImporter
                 if (!Directory.Exists(templatesRoot)) throw new InvalidOperationException("Branch này không có thư mục templates/.");
                 var packs = Directory.GetDirectories(templatesRoot);
                 if (packs.Length != 1) throw new InvalidOperationException("Branch cần có đúng một bộ template trong templates/<language>/.");
-                var pack = packs[0];
-                foreach (var source in Directory.EnumerateFileSystemEntries(pack, "*", SearchOption.AllDirectories))
+
+                // Stage the selected pack outside the imported tree, then replace the
+                // repository contents so --template produces a clean starter project.
+                var stage = Path.Combine(Path.GetTempPath(), $"ziplang-template-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(stage);
+                CopyDirectoryContents(packs[0], stage);
+
+                foreach (var entry in Directory.EnumerateFileSystemEntries(target))
                 {
-                    var relative = Path.GetRelativePath(pack, source);
-                    var destinationPath = Path.Combine(target, relative);
-                    if (Directory.Exists(source)) Directory.CreateDirectory(destinationPath);
-                    else { Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!); File.Copy(source, destinationPath, true); }
+                    if (Directory.Exists(entry)) Directory.Delete(entry, true);
+                    else File.Delete(entry);
                 }
-                Directory.Delete(templatesRoot, true);
+
+                CopyDirectoryContents(stage, target);
+                Directory.Delete(stage, true);
             }
         }
         catch
@@ -118,6 +124,24 @@ static class GitHubImporter
         Console.WriteLine($"  Folder: {target}");
         if (extractTemplate) Console.WriteLine("  Template: extracted to project root.");
         Console.WriteLine("  Public repository: không cần GitHub account hoặc token.");
+    }
+
+    private static void CopyDirectoryContents(string source, string destination)
+    {
+        Directory.CreateDirectory(destination);
+        foreach (var directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(source, directory);
+            Directory.CreateDirectory(Path.Combine(destination, relative));
+        }
+
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(source, file);
+            var destinationFile = Path.Combine(destination, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(destinationFile)!);
+            File.Copy(file, destinationFile, true);
+        }
     }
 
     private static (string Owner, string Repo, string? Branch) ParseUrl(string value)
