@@ -26,6 +26,11 @@ The CLI project uses SDK-style recursive source inclusion; files are grouped by 
 
 This is a structural grouping step. It does not yet claim that each area has an independent public API or that the interpreter is a full general-purpose language.
 
+## Brand assets
+
+- `assets/brand/ziplang-avatar.svg` is the source-of-truth monochrome avatar. The same SVG is embedded into the CLI so the portable Workspace does not depend on an external asset path.
+- `Brand/ZipLangIcons.cs` provides the Workspace's reusable inline SVG icon set. Workspace HTML uses named icon placeholders that are resolved before the page is served; UI icons must use this set rather than emoji glyphs.
+
 ## Runtime modes
 
 - **CLI**: local .NET runtime; primary supported workflow.
