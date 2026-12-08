@@ -206,7 +206,7 @@ public sealed class ZipLangLexer
                     return;
                 }
 
-                Advance();
+                AdvanceMultilineCharacter();
                 continue;
             }
 
@@ -318,6 +318,29 @@ public sealed class ZipLangLexer
         _line++;
         _column = 1;
         _atLineStart = true;
+    }
+
+    private void AdvanceMultilineCharacter()
+    {
+        if (Current == '\r')
+        {
+            _index++;
+            if (!AtEnd && Current == '\n')
+                _index++;
+            _line++;
+            _column = 1;
+            return;
+        }
+
+        if (Current == '\n')
+        {
+            _index++;
+            _line++;
+            _column = 1;
+            return;
+        }
+
+        Advance();
     }
 
     private void Advance()
