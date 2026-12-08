@@ -58,8 +58,8 @@ Create a starter project with one command from the ZipLang repository folder:
 ```cmd
 new-project.bat HelloWorld
 cd HelloWorld
-..\\ziplang.bat check main.zl
-..\\ziplang.bat preview main.zl
+..\ziplang.bat check main.zl
+..\ziplang.bat preview main.zl
 ```
 
 The generated project is local. To publish or share it through GitHub, configure your own repository and credentials; ZipLang does not upload projects without your action. The launchers do not install the .NET SDK automatically.
