@@ -59,7 +59,7 @@ internal static class ZipLangPathGuard
 
                 if ((attributes & FileAttributes.Directory) != 0)
                 {
-                    var relativeDirectory = Path.GetRelativePath(fullRoot, entry).Replace('\\\\', '/');
+                    var relativeDirectory = Path.GetRelativePath(fullRoot, entry).Replace('\\', '/');
                     if (shouldSkipDirectory?.Invoke(relativeDirectory) == true)
                         continue;
                     pending.Push(entry);
