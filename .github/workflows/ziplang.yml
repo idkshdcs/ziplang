@@ -171,6 +171,7 @@ jobs:
               '        url = "https://example.com"'
               '    badge "BETA"'
               '    divider'
+              'divider'
             ) | Set-Content -Path "media.zl" -Encoding utf8
             dotnet run --project $cli --configuration Release --no-build -- check media.zl
             if ($LASTEXITCODE -ne 0) { throw "Media component syntax check failed" }
