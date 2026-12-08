@@ -41,6 +41,29 @@ dotnet ../src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll build main.zl --target
 dotnet ../src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll pack main.zl
 ```
 
+## Windows 10: beginner-friendly launchers
+
+You can start the local visual Workspace with three commands after installing the free .NET 10 SDK:
+
+```cmd
+git clone https://github.com/idkshdcs/ziplang.git
+cd ziplang
+ziplang-start.bat
+```
+
+The launcher checks for .NET 10, builds the CLI when needed, starts the Workspace in a separate CMD window, and opens `http://127.0.0.1:4783`. Keep the server window open while using Workspace. No GitHub sign-in is required to browse or import public repositories.
+
+Create a starter project with one command from the ZipLang repository folder:
+
+```cmd
+new-project.bat HelloWorld
+cd HelloWorld
+..\\ziplang.bat check main.zl
+..\\ziplang.bat preview main.zl
+```
+
+The generated project is local. To publish or share it through GitHub, configure your own repository and credentials; ZipLang does not upload projects without your action. The launchers do not install the .NET SDK automatically.
+
 ## Language quick reference
 
 ```python
