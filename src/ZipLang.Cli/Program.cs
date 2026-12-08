@@ -174,6 +174,7 @@ ZipLang 0.1.0 — Python-like project & UI language
   ziplang import <github-url> [dir] Alias of use (no git required)
   ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file
   ziplang workspace [--port 4783]   Open local GitHub Import + file editor + ZIP export
+  ziplang preview [file.zl]         Build web UI and serve it on localhost
   ziplang push [commit message]     Commit và push repository hiện tại
   ziplang version
 
