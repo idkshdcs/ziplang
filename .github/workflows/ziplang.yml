@@ -26,6 +26,30 @@ jobs:
           dotnet-version: "10.0.x"
       - name: Build CLI
         run: dotnet build src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release
+      - name: Test registry multi-branch sync and randomized encrypted package
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $project = Join-Path $env:RUNNER_TEMP "ziplang-registry-smoke"
+          New-Item -ItemType Directory -Force -Path $project | Out-Null
+          Push-Location $project
+          try {
+            $cli = (Resolve-Path (Join-Path $env:GITHUB_WORKSPACE "src/ZipLang.Cli/ZipLang.Cli.csproj")).Path
+            dotnet run --project $cli --configuration Release --no-build -- "https://github.com/idkshdcs/ziplang"
+            dotnet run --project $cli --configuration Release --no-build -- branch add src/main.py lang/python templates/python/src/main.py
+            dotnet run --project $cli --configuration Release --no-build -- branch add web/app.js lang/javascript templates/javascript/src/index.js
+            dotnet run --project $cli --configuration Release --no-build -- sync
+            if (!(Test-Path "src/main.py") -or !(Test-Path "web/app.js")) { throw "Files from multiple language branches were not synced." }
+            if (!(Test-Path ".ziplang/secret.key")) { throw "Random project secret key was not generated." }
+            Set-Content -Path "plain.zip" -Value "ZipLang registry secure package test" -NoNewline
+            dotnet run --project $cli --configuration Release --no-build -- secure-pack plain.zip package.zlp
+            if (!(Test-Path "package.zlp")) { throw "Encrypted .zlp package was not created." }
+            dotnet run --project $cli --configuration Release --no-build -- secure-unpack package.zlp restored.zip
+            if ((Get-Content -Raw restored.zip) -ne (Get-Content -Raw plain.zip)) { throw "Secure package round-trip failed." }
+          } finally {
+            Pop-Location
+          }
       - name: Test ZipLang Vault encryption round-trip and wrong-password rejection
         shell: pwsh
         env:
