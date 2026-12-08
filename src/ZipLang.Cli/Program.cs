@@ -18,6 +18,14 @@ static class Cli
             switch (args[0].ToLowerInvariant())
             {
                 case "version": Console.WriteLine("ZipLang 0.1.0"); return 0;
+                case "check":
+                {
+                    var source = args.Length > 1 ? args[1] : "main.zl";
+                    if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
+                    await ZipLangSyntax.CheckAsync(Path.GetFullPath(source));
+                    Console.WriteLine($"✓ Syntax OK: {Path.GetFullPath(source)}");
+                    return 0;
+                }
                 case "registry":
                     if (args.Length == 3 && args[1] == "set") await ZipLangRegistry.SetRegistryAsync(args[2]);
                     else throw new ArgumentException("Usage: ziplang registry set <github-repository-url>");
@@ -45,6 +53,7 @@ static class Cli
                     var file = args.Length > 1 ? args[1] : "main.zl";
                     if (!File.Exists(file)) throw new FileNotFoundException($"Không tìm thấy file: {file}");
                     var target = ArgValue(args, "--target") ?? "both";
+                    await ZipLangSyntax.CheckAsync(Path.GetFullPath(file));
                     var result = await new ZipLangInterpreter().ExecuteAsync(Path.GetFullPath(file), target);
                     if (args[0] == "run") Console.WriteLine("✓ Đã chạy ZipLang và tạo output.");
                     if (args[0] == "build") Console.WriteLine("✓ Build hoàn tất trong thư mục dist/.");
@@ -104,6 +113,15 @@ static class Cli
                 case "workspace":
                     await WorkspaceServer.RunAsync(args.Skip(1).ToArray());
                     return 0;
+                case "preview":
+                {
+                    var file = args.Skip(1).FirstOrDefault(x => !x.StartsWith("--", StringComparison.Ordinal)) ?? "main.zl";
+                    if (!File.Exists(file)) throw new FileNotFoundException($"Không tìm thấy file: {file}");
+                    await ZipLangSyntax.CheckAsync(Path.GetFullPath(file));
+                    await new ZipLangInterpreter().ExecuteAsync(Path.GetFullPath(file), "web");
+                    await PreviewServer.RunAsync(args.Skip(1).ToArray());
+                    return 0;
+                }
                 case "import":
                 case "use":
                     if (args.Length < 2) throw new ArgumentException("Usage: ziplang use <github-url> [destination] [--template]");
@@ -147,6 +165,7 @@ ZipLang 0.1.0 — Python-like project & UI language
   ziplang secure-pack <zip> <zlp>   Mã hóa ZIP thành gói .zlp
   ziplang secure-unpack <zlp> <zip> Giải mã gói .zlp
   ziplang init [folder]             Tạo project mẫu
+  ziplang check [file.zl]           Kiểm tra cú pháp ZipLang
   ziplang run [file.zl]             Chạy và sinh file/UI
   ziplang build [file.zl]           Build output (mặc định both)
   ziplang build main.zl --target web|desktop|both
@@ -155,6 +174,8 @@ ZipLang 0.1.0 — Python-like project & UI language
   ziplang import <github-url> [dir] Alias of use (no git required)
   ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file
   ziplang workspace [--port 4783]   Open local GitHub Import + file editor + ZIP export
+  ziplang preview [file.zl]         Build web UI and serve it on localhost
+    Add --lan to share the preview with devices on the same trusted Wi-Fi.
   ziplang push [commit message]     Commit và push repository hiện tại
   ziplang version
 
