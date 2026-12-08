@@ -18,6 +18,14 @@ static class Cli
             switch (args[0].ToLowerInvariant())
             {
                 case "version": Console.WriteLine("ZipLang 0.1.0"); return 0;
+                case "check":
+                {
+                    var source = args.Length > 1 ? args[1] : "main.zl";
+                    if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
+                    await ZipLangSyntax.CheckAsync(Path.GetFullPath(source));
+                    Console.WriteLine($"✓ Syntax OK: {Path.GetFullPath(source)}");
+                    return 0;
+                }
                 case "registry":
                     if (args.Length == 3 && args[1] == "set") await ZipLangRegistry.SetRegistryAsync(args[2]);
                     else throw new ArgumentException("Usage: ziplang registry set <github-repository-url>");
@@ -45,6 +53,7 @@ static class Cli
                     var file = args.Length > 1 ? args[1] : "main.zl";
                     if (!File.Exists(file)) throw new FileNotFoundException($"Không tìm thấy file: {file}");
                     var target = ArgValue(args, "--target") ?? "both";
+                    await ZipLangSyntax.CheckAsync(Path.GetFullPath(file));
                     var result = await new ZipLangInterpreter().ExecuteAsync(Path.GetFullPath(file), target);
                     if (args[0] == "run") Console.WriteLine("✓ Đã chạy ZipLang và tạo output.");
                     if (args[0] == "build") Console.WriteLine("✓ Build hoàn tất trong thư mục dist/.");
@@ -147,6 +156,7 @@ ZipLang 0.1.0 — Python-like project & UI language
   ziplang secure-pack <zip> <zlp>   Mã hóa ZIP thành gói .zlp
   ziplang secure-unpack <zlp> <zip> Giải mã gói .zlp
   ziplang init [folder]             Tạo project mẫu
+  ziplang check [file.zl]           Kiểm tra cú pháp ZipLang
   ziplang run [file.zl]             Chạy và sinh file/UI
   ziplang build [file.zl]           Build output (mặc định both)
   ziplang build main.zl --target web|desktop|both
