@@ -95,6 +95,8 @@ jobs:
           if (!$launcher.Contains("workspace") -or !$launcher.Contains("http://127.0.0.1:4783")) { throw "Workspace launcher is missing its server or localhost URL." }
       - name: Test community package manifest commands
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $project = Join-Path $env:RUNNER_TEMP "ziplang-package-smoke"
           New-Item -ItemType Directory -Force -Path $project | Out-Null
