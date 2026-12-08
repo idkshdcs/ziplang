@@ -1,0 +1,64 @@
+using System.IO.Compression;
+using Xunit;
+
+public sealed class ZipLangPackerTests
+{
+    [Fact]
+    public async Task CreatesVerifiableArchiveThatRoundTripsNestedUnicodeAndBinaryFiles()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-pack-test-" + Guid.NewGuid().ToString("N"));
+        var source = Path.Combine(root, "source");
+        var output = Path.Combine(root, "result.zip");
+        var extracted = Path.Combine(root, "extracted");
+        var binary = new byte[] { 0, 1, 2, 127, 128, 254, 255 };
+
+        Directory.CreateDirectory(Path.Combine(source, "資料", "nested"));
+        await File.WriteAllTextAsync(Path.Combine(source, "資料", "nested", "你好.txt"), "Xin chào 👋");
+        await File.WriteAllBytesAsync(Path.Combine(source, "binary.dat"), binary);
+        await File.WriteAllBytesAsync(Path.Combine(source, "empty.bin"), []);
+
+        try
+        {
+            await ZipLangPacker.PackDirectoryAsync(source, output);
+
+            var verification = ZipLangArchiveVerifier.Verify(output);
+            Assert.Equal(3, verification.EntryCount);
+            Assert.Equal(
+                System.Text.Encoding.UTF8.GetByteCount("Xin chào 👋") + binary.Length,
+                verification.UncompressedBytes);
+
+            ZipFile.ExtractToDirectory(output, extracted);
+            Assert.Equal("Xin chào 👋", await File.ReadAllTextAsync(Path.Combine(extracted, "資料", "nested", "你好.txt")));
+            Assert.Equal(binary, await File.ReadAllBytesAsync(Path.Combine(extracted, "binary.dat")));
+            Assert.Empty(await File.ReadAllBytesAsync(Path.Combine(extracted, "empty.bin")));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task RefusesToOverwriteExistingArchiveWithoutForceAndPreservesIt()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-pack-test-" + Guid.NewGuid().ToString("N"));
+        var source = Path.Combine(root, "source");
+        var output = Path.Combine(root, "result.zip");
+        Directory.CreateDirectory(source);
+        await File.WriteAllTextAsync(Path.Combine(source, "hello.txt"), "hello");
+        var original = new byte[] { 7, 8, 9 };
+        await File.WriteAllBytesAsync(output, original);
+
+        try
+        {
+            await Assert.ThrowsAsync<IOException>(() => ZipLangPacker.PackDirectoryAsync(source, output));
+            Assert.Equal(original, await File.ReadAllBytesAsync(output));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+}
