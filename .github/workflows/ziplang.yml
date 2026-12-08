@@ -3,7 +3,7 @@ name: ZipLang CI
 on:
   push:
     branches: [main]
-    paths: ["src/**", "examples/**", "tests/**", ".github/ISSUE_TEMPLATE/**", ".github/workflows/ziplang.yml"]
+    paths: ["src/**", "examples/**", "tests/**", "*.bat", "README.md", ".github/ISSUE_TEMPLATE/**", ".github/workflows/ziplang.yml"]
   pull_request:
     paths: ["src/**", "examples/**", "tests/**", ".github/ISSUE_TEMPLATE/**", ".github/workflows/ziplang.yml"]
   workflow_dispatch:
@@ -82,6 +82,17 @@ jobs:
           } finally {
             Pop-Location
           }
+      - name: Smoke test Windows beginner project launcher
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $project = Join-Path $env:RUNNER_TEMP "ziplang-new-project-smoke"
+          & cmd.exe /c "new-project.bat `"$project`""
+          if ($LASTEXITCODE -ne 0) { throw "new-project.bat failed with exit code $LASTEXITCODE" }
+          if (!(Test-Path (Join-Path $project "main.zl"))) { throw "new-project.bat did not create main.zl." }
+          dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- check (Join-Path $project "main.zl")
+          $launcher = Get-Content "ziplang-start.bat" -Raw
+          if (!$launcher.Contains("workspace") -or !$launcher.Contains("http://127.0.0.1:4783")) { throw "Workspace launcher is missing its server or localhost URL." }
       - name: Verify CLI help
         run: dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- help
       - name: Test ZipLang syntax checker
