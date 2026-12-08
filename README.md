@@ -78,6 +78,15 @@ Packages are installed under `packages/<name>/`. The manifest is stored in `.zip
 
 Package repositories are downloaded as source files only. ZipLang does not execute package install scripts or automatically run downloaded code. Review community source before using it. Private GitHub repositories require a suitable `GITHUB_TOKEN`.
 
+Verify packages before using them:
+
+```cmd
+ziplang pkg verify ui-kit
+ziplang pkg list
+```
+
+`NOT VERIFIED` means no verification has been run. `VERIFYING` is shown while checks are in progress. `VERIFIED` means the repository archive passed ZipLang import/path-integrity checks, contains files, and has a recorded SHA-256 content fingerprint. `VERIFICATION FAILED` means the checks could not complete; the reason is shown in `pkg list`. Verification also flags common executable/script file extensions for manual review. This is a structural integrity check, **not** a malware scan, code audit, or guarantee that a package is safe. Re-run verification after changing the repository version.
+
 ## Language quick reference
 
 ```python
