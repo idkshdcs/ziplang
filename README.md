@@ -159,6 +159,16 @@ ziplang workspace
 # Open http://127.0.0.1:4783 in your browser
 ```
 
+Build and preview the generated web UI locally:
+
+```bash
+ziplang preview main.zl
+# Opens the generated dist/web site at http://127.0.0.1:4784
+# Optional custom port: ziplang preview main.zl --port 8080
+```
+
+The preview command builds the web target, then serves only `127.0.0.1`. It does not expose the project to other devices on Wi-Fi or the public internet. Press Ctrl+C to stop it.
+
 The workspace binds to localhost only and stores its current project in `ziplang-workspace/` under the current directory. It is a local developer tool, not a hosted multi-user service.
 
 ### ZipLang Community
