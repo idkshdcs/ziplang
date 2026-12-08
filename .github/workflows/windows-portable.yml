@@ -1,0 +1,73 @@
+name: Windows Portable CLI
+
+on:
+  push:
+    branches: [main, "build/windows-portable-release"]
+    paths:
+      - "src/ZipLang.Cli/**"
+      - ".github/workflows/windows-portable.yml"
+      - "docs/WINDOWS_PORTABLE.md"
+  pull_request:
+    paths:
+      - "src/ZipLang.Cli/**"
+      - ".github/workflows/windows-portable.yml"
+      - "docs/WINDOWS_PORTABLE.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish-portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Publish self-contained Windows x64 CLI
+        run: >-
+          dotnet publish src/ZipLang.Cli/ZipLang.Cli.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          --output artifacts/ziplang-win-x64
+      - name: Add portable quick-start files
+        shell: pwsh
+        run: |
+          @'
+          ZipLang Windows Portable (x64)
+
+          No .NET SDK or runtime installation is required.
+          Open CMD in this folder and run:
+            ziplang.exe help
+            ziplang.exe zip "C:\Path\To\Project" --output "C:\Path\To\Project.zip"
+            ziplang.exe verify "C:\Path\To\Project.zip"
+
+          This build is for 64-bit Windows. Keep the executable in a trusted folder.
+          '@ | Set-Content artifacts/ziplang-win-x64/QUICKSTART.txt -Encoding utf8
+          Compress-Archive -Path artifacts/ziplang-win-x64/* -DestinationPath artifacts/ziplang-windows-x64-portable.zip -Force
+      - name: Smoke test portable executable
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:GITHUB_WORKSPACE "artifacts/ziplang-win-x64/ziplang.exe"
+          if (!(Test-Path $exe)) { throw "Portable executable missing." }
+          & $exe version
+          if ($LASTEXITCODE -ne 0) { throw "Portable executable failed to start." }
+          $source = Join-Path $env:RUNNER_TEMP "portable-source"
+          New-Item -ItemType Directory -Force -Path $source | Out-Null
+          Set-Content (Join-Path $source "hello.txt") "ZipLang portable smoke test"
+          $archive = Join-Path $env:RUNNER_TEMP "portable-test.zip"
+          & $exe zip $source --output $archive
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path $archive)) { throw "Portable ZIP creation failed." }
+          & $exe verify $archive
+          if ($LASTEXITCODE -ne 0) { throw "Portable ZIP verification failed." }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ziplang-windows-x64-portable
+          path: artifacts/ziplang-windows-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 14
