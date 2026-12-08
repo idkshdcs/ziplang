@@ -77,6 +77,12 @@ cd HelloWorld
 
 The generated project is local. To publish or share it through GitHub, configure your own repository and credentials; ZipLang does not upload projects without your action. The launchers do not install the .NET SDK automatically.
 
+## Workspace Dashboard
+
+The local Workspace also includes a beginner-friendly **Dashboard**. Start it with `ziplang-start.bat`, open `http://127.0.0.1:4783`, then select **Dashboard** in the top bar. It summarizes file count, total project size, registered packages, recently changed files, file types, and the local project folder. Use **Refresh data** after making changes. The dashboard is read-only and keeps project information on the local machine.
+
+See [Workspace Dashboard guide](docs/WORKSPACE_DASHBOARD.md) for the full walkthrough and current limitations.
+
 ## Community packages
 
 ZipLang includes a lightweight, project-local package registry. Package sources are public GitHub repositories; installing a package does not require a GitHub account for public repositories.
