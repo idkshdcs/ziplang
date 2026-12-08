@@ -2,11 +2,6 @@ name: ZipLang Runtime Release
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Release version (for example 0.2.2)"
-        required: true
-        default: "0.2.2"
   push:
     tags: ["v*"]
 
