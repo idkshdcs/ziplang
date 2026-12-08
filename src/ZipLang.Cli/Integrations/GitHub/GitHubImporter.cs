@@ -29,9 +29,10 @@ static class GitHubImporter
             throw new InvalidOperationException("Không xác định được branch của repository.");
 
         var target = Path.GetFullPath(string.IsNullOrWhiteSpace(destination) ? repo : destination);
-        if (Directory.Exists(target) && (File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
+        var targetAlreadyExisted = Directory.Exists(target);
+        if (targetAlreadyExisted && (File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
             throw new IOException("Refusing to import into a symbolic-link/reparse-point destination.");
-        if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+        if (targetAlreadyExisted && Directory.EnumerateFileSystemEntries(target).Any())
             throw new IOException($"Thư mục đích đã tồn tại và không trống: {target}");
         Directory.CreateDirectory(target);
         if ((File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
@@ -130,7 +131,13 @@ static class GitHubImporter
         }
         catch
         {
-            if (Directory.Exists(target)) Directory.Delete(target, true);
+            if (Directory.Exists(target))
+            {
+                if (targetAlreadyExisted)
+                    ClearImportEntries(target);
+                else
+                    Directory.Delete(target, true);
+            }
             throw;
         }
         finally
@@ -143,6 +150,27 @@ static class GitHubImporter
         Console.WriteLine($"  Folder: {target}");
         if (extractTemplate) Console.WriteLine("  Template: extracted to project root.");
         Console.WriteLine("  Public repository: không cần GitHub account hoặc token.");
+    }
+
+    private static void ClearImportEntries(string target)
+    {
+        // Preserve a caller-owned empty destination directory when an import fails.
+        // Remove only entries created during this import; never traverse linked directories.
+        foreach (var entry in Directory.EnumerateFileSystemEntries(target))
+        {
+            var attributes = File.GetAttributes(entry);
+            if ((attributes & FileAttributes.Directory) != 0)
+            {
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    Directory.Delete(entry);
+                else
+                    Directory.Delete(entry, recursive: true);
+            }
+            else
+            {
+                File.Delete(entry);
+            }
+        }
     }
 
     private static void CopyDirectoryContents(string source, string destination)
