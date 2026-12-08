@@ -111,10 +111,17 @@ jobs:
             if ($manifest.packages.sample.verificationStatus -ne "VERIFIED" -or !$manifest.packages.sample.verifiedFingerprint) { throw "Package verification result was not saved." }
             dotnet run --project $cli --configuration Release --no-build -- pkg list
             if ($LASTEXITCODE -ne 0) { throw "pkg list failed" }
-            dotnet run --project $cli --configuration Release --no-build -- pkg remove sample
-            if ($LASTEXITCODE -ne 0) { throw "pkg remove failed" }
+            Set-Content -Path "user-project.zip" -Value "must survive uninstall" -NoNewline
+            Set-Content -Path "user-source.txt" -Value "must survive uninstall" -NoNewline
+            dotnet run --project $cli --configuration Release --no-build -- pkg install sample
+            if ($LASTEXITCODE -ne 0) { throw "pkg install failed" }
+            if (!(Test-Path "packages/sample/README.md")) { throw "Package files were not installed." }
+            dotnet run --project $cli --configuration Release --no-build -- pkg uninstall sample --yes
+            if ($LASTEXITCODE -ne 0) { throw "pkg uninstall failed" }
+            if (Test-Path "packages/sample") { throw "pkg uninstall left the installed package directory behind." }
+            if (!(Test-Path "user-project.zip") -or !(Test-Path "user-source.txt")) { throw "pkg uninstall deleted user project data." }
             $manifest = Get-Content ".ziplang/packages.json" -Raw | ConvertFrom-Json
-            if ($manifest.packages.sample) { throw "pkg remove did not remove the package registration." }
+            if ($manifest.packages.sample) { throw "pkg uninstall did not remove the package registration." }
           } finally {
             Pop-Location
           }

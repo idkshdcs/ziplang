@@ -2,7 +2,7 @@
 
 **ZipLang** is an open-source, Python-inspired project language for creating files, building custom UI, importing/pushing GitHub repositories, and packaging projects as ZIP files.
 
-> Current status: **v0.2.0 Phase 9 implementation**. The CLI, file directives, basic UI renderer, desktop project generator, Git helpers, and optional IP quota service are included. This is an early foundation, not yet a production-complete language or a hosted SaaS service.
+> Current status: **v0.2.1 Phase 9.1 implementation**. The CLI, file directives, basic UI renderer, desktop project generator, Git helpers, and optional IP quota service are included. This is an early foundation, not yet a production-complete language or a hosted SaaS service.
 
 ## Runtime modes
 
@@ -74,7 +74,7 @@ ziplang pkg install ui-kit
 ziplang pkg list
 ```
 
-Packages are installed under `packages/<name>/`. The manifest is stored in `.ziplang/packages.json`, so package registrations travel with the project. To install every registered package, run `ziplang pkg install`. To remove a registration, run `ziplang pkg remove ui-kit`; this intentionally keeps already-installed files so no project source is silently deleted.
+Packages are installed under `packages/<name>/`. The manifest is stored in `.ziplang/packages.json`, so package registrations travel with the project. To install every registered package, run `ziplang pkg install`. To remove a registration while keeping its installed files, run `ziplang pkg remove ui-kit`. To fully uninstall an installed package, run `ziplang pkg uninstall ui-kit`; ZipLang asks for confirmation and displays a 0–100% progress bar while removing only the package-owned `packages/ui-kit/` directory. For AI/automation, use `ziplang pkg uninstall ui-kit --yes`. The package manifest entry is removed only after file cleanup succeeds. Project ZIP files, source code outside that package directory, `.ziplang` settings, and other packages are preserved. Symbolic-link/reparse-point package roots are rejected, and nested links are removed as links without traversing their targets.
 
 Package repositories are downloaded as source files only. ZipLang does not execute package install scripts or automatically run downloaded code. Review community source before using it. Private GitHub repositories require a suitable `GITHUB_TOKEN`.
 
