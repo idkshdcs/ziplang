@@ -359,6 +359,7 @@ src/ZipLang.Cli/
     Community/             community service client
     Quota/                optional quota client
   Packages/               package install, verify, remove, uninstall
+  Packaging/               ZIP creation and archive output
   Workspace/              local Workspace and preview servers
   Security/                Vault and path/reparse-point guards
 src/ZipLang.LimitServer/  optional experimental quota API

@@ -16,6 +16,7 @@ The CLI project uses SDK-style recursive source inclusion; files are grouped by 
 - `Project/` — starter project examples.
 - `Generators/UI/` — UI theme and component catalog.
 - `Packages/` — source-only package install, verify, remove, and uninstall.
+- `Packaging/` — ZIP creation, safe archive enumeration, and generated-web ZIP delivery.
 - `Integrations/GitHub/` — Git operations, repository import, and project registry sync.
 - `Integrations/Registry/` and `Integrations/Community/` — community catalog and service integration.
 - `Integrations/Quota/` — optional quota client.

@@ -82,39 +82,7 @@ static class Cli
                     if (args[0] == "pack")
                     {
                         var zipName = ArgValue(args, "--name") ?? result.NameZip;
-                        var zipPath = Path.GetFullPath(zipName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? zipName : zipName + ".zip");
-                        await LimitClient.CheckAsync();
-                        var tempZip = Path.Combine(Path.GetTempPath(), $"ziplang-{Guid.NewGuid():N}.zip");
-                        if (File.Exists(zipPath)) File.Delete(zipPath);
-                        using (var archive = ZipFile.Open(tempZip, ZipArchiveMode.Create))
-                        {
-                            var root = Directory.GetCurrentDirectory();
-                            foreach (var source in ZipLangPathGuard.EnumerateFilesWithoutLinks(root))
-                            {
-                                var relative = Path.GetRelativePath(root, source);
-                                var parts = relative.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.None);
-                                if (parts.Any(x => x is ".git" or "bin" or "obj" or ".vs")) continue;
-                                if (relative.Replace('\\', '/').Equals(".ziplang/secret.key", StringComparison.OrdinalIgnoreCase)) continue;
-                                if (Path.GetExtension(source).Equals(".zip", StringComparison.OrdinalIgnoreCase)) continue;
-                                if (Path.GetFullPath(source).Equals(zipPath, StringComparison.OrdinalIgnoreCase)) continue;
-                                archive.CreateEntryFromFile(source, relative.Replace(Path.DirectorySeparatorChar, '/'), CompressionLevel.Optimal);
-                            }
-                        }
-                        Directory.CreateDirectory(Path.GetDirectoryName(zipPath)!);
-                        File.Move(tempZip, zipPath, true);
-                        var webOut = Path.Combine(Directory.GetCurrentDirectory(), "dist", "web");
-                        if (Directory.Exists(webOut))
-                        {
-                            File.Copy(zipPath, Path.Combine(webOut, Path.GetFileName(zipPath)), true);
-                            var indexPath = Path.Combine(webOut, "index.html");
-                            if (File.Exists(indexPath))
-                            {
-                                var html = await File.ReadAllTextAsync(indexPath);
-                                html = html.Replace(result.NameZip + ".zip", Path.GetFileName(zipPath), StringComparison.Ordinal);
-                                await File.WriteAllTextAsync(indexPath, html, new UTF8Encoding(false));
-                            }
-                        }
-                        Console.WriteLine($"✓ ZIP created: {zipPath}");
+                        await ZipLangPacker.PackAsync(zipName, result.NameZip);
                     }
                     return 0;
                 }

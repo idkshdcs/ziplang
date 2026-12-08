@@ -341,8 +341,20 @@ jobs:
           cp examples/github-zip-test.zl "$RUNNER_TEMP/ziplang-actions-project/main.zl"
           cd "$RUNNER_TEMP/ziplang-actions-project"
           dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" build main.zl --target both
+          mkdir -p .ziplang
+          printf 'must not be packaged' > .ziplang/secret.key
+          printf 'outside project' > "$RUNNER_TEMP/ziplang-outside-secret.txt"
+          ln -s "$RUNNER_TEMP/ziplang-outside-secret.txt" linked-secret.txt
           dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-Actions-Test.zip
           test -s ZipLang-Actions-Test.zip
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("ZipLang-Actions-Test.zip") as archive:
+              names = set(archive.namelist())
+              assert "main.zl" in names, "Project source missing from ZIP."
+              assert ".ziplang/secret.key" not in names, "ZipLang secret key leaked into ZIP."
+              assert "linked-secret.txt" not in names, "Symbolic link was followed into ZIP."
+          PY
       - name: Upload Actions runtime output
         uses: actions/upload-artifact@v4
         with:
