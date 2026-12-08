@@ -349,13 +349,13 @@ public sealed class ZipLangLexer
         _column++;
     }
 
-    private void Emit(ZipLangTokenKind kind, Mark start, string lexeme, string? value = null) =>
+    private void Emit(ZipLangTokenKind kind, SourceMark start, string lexeme, string? value = null) =>
         _tokens.Add(new ZipLangToken(kind, lexeme, value ?? lexeme, start.Line, start.Column, _line, _column));
 
     private void EmitPoint(ZipLangTokenKind kind, string value) =>
         _tokens.Add(new ZipLangToken(kind, value, value, _line, _column, _line, _column));
 
-    private Mark Mark() => new(_index, _line, _column);
+    private SourceMark Mark() => new(_index, _line, _column);
     private string Slice(int start, int end) => _source[start..end];
     private char Current => _source[_index];
     private char Peek(int offset) => _index + offset < _source.Length ? _source[_index + offset] : '\0';
@@ -365,5 +365,5 @@ public sealed class ZipLangLexer
 
     private void Throw(string message) => throw Error(message);
     private ZipLangLexException Error(string message) => new(_fileName, _line, _column, message);
-    private readonly record struct Mark(int Index, int Line, int Column);
+    private readonly record struct SourceMark(int Index, int Line, int Column);
 }
