@@ -3,7 +3,7 @@ using System.Text;
 
 internal static class ZipLangPacker
 {
-    private static StringComparison PathComparison =>
+    private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     public static Task<string> PackAsync(string zipName, string projectName) =>
@@ -54,7 +54,7 @@ internal static class ZipLangPacker
             {
                 foreach (var source in ZipLangPathGuard.EnumerateFilesWithoutLinks(root, ignoreRules.ShouldExclude))
                 {
-                    var fullSourcePath = Path.GetFullPath(source);
+                    var fullSourcePath = source;
                     var relative = Path.GetRelativePath(root, fullSourcePath);
                     var normalized = relative.Replace('\\', '/');
 
