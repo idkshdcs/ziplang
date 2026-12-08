@@ -10,7 +10,7 @@ internal static class ZipLangPacker
         PackDirectoryCoreAsync(Directory.GetCurrentDirectory(), zipName, projectName, syncWebOutput: true, overwrite: true);
 
     public static Task<string> PackDirectoryAsync(string sourceDirectory, string zipName, bool overwrite = false) =>
-        PackDirectoryCoreAsync(sourceDirectory, zipName, projectName: null, syncWebOutput: false, overwrite);
+        PackDirectoryCoreAsync(sourceDirectory, zipName, projectName: null, syncWebOutput: false, overwrite: overwrite);
 
     private static async Task<string> PackDirectoryCoreAsync(
         string sourceDirectory,
