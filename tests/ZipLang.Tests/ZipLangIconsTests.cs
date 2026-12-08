@@ -34,6 +34,17 @@ public sealed class ZipLangIconsTests
     }
 
     [Fact]
+    public void WorkspaceHtmlIsLoadedFromEmbeddedAsset()
+    {
+        var html = WorkspaceAssets.Html;
+
+        Assert.Contains("<!doctype html>", html, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("{{avatar}}", html);
+        Assert.Contains("{{icon:dashboard}}", html);
+        Assert.Contains("id=\"files\"", html);
+    }
+
+    [Fact]
     public void WorkspaceBrandingRejectsNullHtml()
     {
         Assert.Throws<ArgumentNullException>(() => ZipLangIcons.ApplyToWorkspace(null!));
