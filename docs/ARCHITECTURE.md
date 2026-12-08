@@ -20,7 +20,7 @@ The CLI project uses SDK-style recursive source inclusion; files are grouped by 
 - `Integrations/Registry/` and `Integrations/Community/` — community catalog and service integration.
 - `Integrations/Quota/` — optional quota client.
 - `Workspace/` — local Workspace and generated-site preview servers.
-- `Security/` — ZipLang Vault encryption.
+- `Security/` — ZipLang Vault encryption and shared path/reparse-point guards.
 - `ZipLang.LimitServer` — optional standalone quota API, not required for local ZipLang use.
 
 This is a structural grouping step. It does not yet claim that each area has an independent public API or that the interpreter is a full general-purpose language.
