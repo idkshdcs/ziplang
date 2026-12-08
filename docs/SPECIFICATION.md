@@ -158,17 +158,19 @@ The v0.3 work is staged. The intended pipeline is:
 
 Planned implementation order:
 
-1. Token types with file, line, column, and source-span information. The first source-aware lexer is now implemented as groundwork; the production checker/interpreter still use the legacy path until parser migration is complete.
-2. Lexer with deterministic string/comment/indentation handling.
-3. AST nodes for existing directives and UI declarations.
-4. Parser for the existing 0.2.2 syntax before adding new syntax.
-5. Structured diagnostics with source locations.
+1. [x] Token types with file, line, column, and source-span information.
+2. [x] Initial lexer for identifiers, literals, operators, comments, indentation, and dedentation.
+3. [x] AST nodes for the existing project directives, assignments, UI declarations, and codezip entries.
+4. [x] Parser for the documented 0.2.2 syntax; `ziplang check` now validates through this parser.
+5. [x] Structured lexical and parser diagnostics with source locations.
 6. Expression grammar and typed literal values.
 7. Variables and assignment semantics.
 8. Arithmetic, comparison, and boolean operators.
 9. Scoped conditionals and bounded loops.
 10. Functions and parameters.
 11. Explicit imports with project-root confinement and cycle detection.
+
+The parser milestone does not replace the legacy interpreter. Build/run still executes through the existing interpreter after the parser-backed syntax check; execution migration is a separate step.
 
 Each stage must add unit tests and update this specification before the feature is considered supported. The implementation must not silently reinterpret existing valid 0.2.2 files.
 
