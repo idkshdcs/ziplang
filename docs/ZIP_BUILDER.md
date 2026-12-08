@@ -40,7 +40,7 @@ dotnet src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll zip ./my-project --output
 
 - If `--output` is omitted, ZipLang writes `<folder-name>.zip` in the current working directory.
 - ZipLang refuses to overwrite an existing archive by default. Use `--force` to explicitly replace it.
-- The source folder is never deleted or modified by the ZIP operation.
+- Source files are not changed or deleted; ZipLang only creates the requested output archive.
 - User-owned nested `.zip` files, empty files, Unicode names, and nested folders are preserved.
 - Symbolic links and Windows reparse points are not followed.
 - `.git`, `bin`, `obj`, `.vs`, and `.ziplang/secret.key` are excluded.

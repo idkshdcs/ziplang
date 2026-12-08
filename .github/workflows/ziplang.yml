@@ -396,11 +396,6 @@ jobs:
           mkdir -p "$source_dir/nested" "$output_dir"
           printf 'ordinary folder content' > "$source_dir/nested/readme.txt"
           : > "$source_dir/empty.txt"
-          python3 - <<'PY'
-          import zipfile
-          with zipfile.ZipFile("$RUNNER_TEMP/placeholder.zip", "w") as archive:
-              archive.writestr("placeholder.txt", "not used")
-          PY
           python3 - "$source_dir" <<'PY'
           import sys, zipfile
           root = sys.argv[1]
