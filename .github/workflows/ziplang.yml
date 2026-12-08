@@ -26,6 +26,8 @@ jobs:
           dotnet-version: "10.0.x"
       - name: Build CLI
         run: dotnet build src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release
+      - name: Run ZipLang unit tests
+        run: dotnet test tests/ZipLang.Tests/ZipLang.Tests.csproj --configuration Release
       - name: Test registry multi-branch sync and randomized encrypted package
         shell: pwsh
         env:

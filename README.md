@@ -363,7 +363,7 @@ src/ZipLang.Cli/
   Workspace/              local Workspace and preview servers
   Security/                Vault and path/reparse-point guards
 src/ZipLang.LimitServer/  optional experimental quota API
-tests/                    smoke test scripts
+tests/                    dedicated unit tests and integration smoke scripts
 examples/                 sample .zl programs
 docs/                     architecture, language, and project plan
 .github/workflows/        CI and runtime release workflows

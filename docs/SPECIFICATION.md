@@ -158,7 +158,7 @@ The v0.3 work is staged. The intended pipeline is:
 
 Planned implementation order:
 
-1. Token types with file, line, column, and source-span information.
+1. Token types with file, line, column, and source-span information. The first source-aware lexer is now implemented as groundwork; the production checker/interpreter still use the legacy path until parser migration is complete.
 2. Lexer with deterministic string/comment/indentation handling.
 3. AST nodes for existing directives and UI declarations.
 4. Parser for the existing 0.2.2 syntax before adding new syntax.

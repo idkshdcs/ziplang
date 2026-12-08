@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="src/ZipLang.Cli/ZipLang.Cli.csproj" />
   <Project Path="src/ZipLang.LimitServer/ZipLang.LimitServer.csproj" />
+  <Project Path="tests/ZipLang.Tests/ZipLang.Tests.csproj" />
 </Solution>
