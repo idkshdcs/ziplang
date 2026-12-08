@@ -113,6 +113,15 @@ static class Cli
                 case "workspace":
                     await WorkspaceServer.RunAsync(args.Skip(1).ToArray());
                     return 0;
+                case "preview":
+                {
+                    var file = args.Skip(1).FirstOrDefault(x => !x.StartsWith("--", StringComparison.Ordinal)) ?? "main.zl";
+                    if (!File.Exists(file)) throw new FileNotFoundException($"Không tìm thấy file: {file}");
+                    await ZipLangSyntax.CheckAsync(Path.GetFullPath(file));
+                    await new ZipLangInterpreter().ExecuteAsync(Path.GetFullPath(file), "web");
+                    await PreviewServer.RunAsync(args.Skip(1).ToArray());
+                    return 0;
+                }
                 case "import":
                 case "use":
                     if (args.Length < 2) throw new ArgumentException("Usage: ziplang use <github-url> [destination] [--template]");
