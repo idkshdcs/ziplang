@@ -17,6 +17,33 @@ public sealed class ZipLangArchiveVerifierTests
         finally { File.Delete(path); }
     }
 
+    [Fact]
+    public void VerifiesUnicodeNamesEmptyFilesAndDirectoryEntries()
+    {
+        var path = CreateArchive(("資料/你好.txt", "Xin chào 👋"), ("empty.txt", ""), ("empty-folder/", ""));
+        try
+        {
+            var result = ZipLangArchiveVerifier.Verify(path);
+            Assert.Equal(3, result.EntryCount);
+            Assert.Equal(Encoding.UTF8.GetByteCount("Xin chào 👋"), result.UncompressedBytes);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void ReadsEntriesLargerThanItsInternalBuffer()
+    {
+        var content = string.Concat(Enumerable.Repeat("ZipLang-đóng-gói-🚀\n", 20_000));
+        var path = CreateArchive(("large/data.txt", content));
+        try
+        {
+            var result = ZipLangArchiveVerifier.Verify(path);
+            Assert.Equal(1, result.EntryCount);
+            Assert.Equal(Encoding.UTF8.GetByteCount(content), result.UncompressedBytes);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Theory]
     [InlineData("../outside.txt")]
     [InlineData("/rooted.txt")]
