@@ -55,3 +55,24 @@ ziplang zip "D:\Work\Demo" --output "D:\Share\Demo.zip" --force
 ```
 
 The output is a regular ZIP archive and can be opened by Windows File Explorer, 7-Zip, Python's `zipfile`, and other standard ZIP tools.
+
+## Safe defaults and `.ziplangignore`
+
+ZipLang automatically skips common generated folders (`.git`, `.vs`, `bin`, `obj`, `node_modules`, Python virtual environments/caches) and common credential material such as `.env`, private-key files, and local package-manager credential files. Example environment files `.env.example`, `.env.sample`, and `.env.template` remain packageable. These defaults cannot be overridden by `.ziplangignore`.
+
+Add a `.ziplangignore` file at the source folder root to exclude additional paths. It supports blank lines, comments beginning with `#`, `*` and `?` wildcards, and directory/path patterns. Patterns match case-insensitively for cross-platform consistency. Negation (`!`) is deliberately unsupported so ignore rules cannot accidentally re-include sensitive files.
+
+Example:
+
+```gitignore
+# Generated logs and caches
+logs/
+*.log
+*.cache
+
+# Local test output
+test-results/
+coverage/
+```
+
+The ignore file itself is included in the ZIP so collaborators can see the project's packaging rules.

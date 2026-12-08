@@ -70,7 +70,7 @@ ziplang zip . --output MyProject.zip
 
 If `--output` is omitted, ZipLang creates `<folder-name>.zip` in the current working directory. Existing output files are protected; add `--force` only when you intend to replace one. User-owned ZIP assets are included, while symbolic links, common build metadata folders, and ZipLang's project secret key are excluded.
 
-See [the ZIP Builder guide](docs/ZIP_BUILDER.md) for Windows and cross-platform examples.
+See [the ZIP Builder guide](docs/ZIP_BUILDER.md) for Windows and cross-platform examples. The builder also applies safe credential exclusions and supports a project-level `.ziplangignore` file.
 
 ## Windows 10: beginner-friendly launchers
 
