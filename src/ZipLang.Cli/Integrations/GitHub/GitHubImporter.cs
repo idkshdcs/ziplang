@@ -70,7 +70,7 @@ static class GitHubImporter
                 throw new InvalidOperationException($"Repository có quá nhiều file (tối đa {MaxEntries}).");
 
             long expanded = 0;
-            var buffer = new byte[81920];
+            var extractionBuffer = new byte[81920];
             var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var prefix = archive.Entries.Select(e => e.FullName.Split('/')[0]).FirstOrDefault() + "/";
             foreach (var entry in archive.Entries)
@@ -98,12 +98,12 @@ static class GitHubImporter
                 await using var source = entry.Open();
                 await using var dest = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                 int read;
-                while ((read = await source.ReadAsync(buffer)) > 0)
+                while ((read = await source.ReadAsync(extractionBuffer)) > 0)
                 {
                     expanded += read;
                     if (expanded > MaxExpandedBytes)
                         throw new InvalidOperationException("Dung lượng giải nén thực tế vượt quá giới hạn 1 GB.");
-                    await dest.WriteAsync(buffer.AsMemory(0, read));
+                    await dest.WriteAsync(extractionBuffer.AsMemory(0, read));
                 }
             }
             if (extractTemplate)
