@@ -1,6 +1,11 @@
 name: ZipLang Runtime Release
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/release-runtime.yml'
+      - 'src/ZipLang.Cli/**'
+      - 'examples/**'
   workflow_dispatch:
   push:
     tags: ["v*"]
