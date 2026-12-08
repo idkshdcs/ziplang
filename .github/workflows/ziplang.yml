@@ -84,6 +84,14 @@ jobs:
           }
       - name: Verify CLI help
         run: dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- help
+      - name: Test ZipLang syntax checker
+        shell: pwsh
+        run: |
+          dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- check examples/hello.zl
+          $invalid = Join-Path $env:RUNNER_TEMP "ziplang-invalid-syntax.zl"
+          Set-Content -Path $invalid -Value 'mystery_command "not supported"' -NoNewline
+          $bad = Start-Process dotnet -ArgumentList @("run", "--project", "src/ZipLang.Cli/ZipLang.Cli.csproj", "--configuration", "Release", "--no-build", "--", "check", $invalid) -Wait -PassThru -NoNewWindow
+          if ($bad.ExitCode -eq 0) { throw "Syntax checker accepted an unsupported command." }
       - name: Smoke test local workspace HTTP server
         shell: pwsh
         env:
