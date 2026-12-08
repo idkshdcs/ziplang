@@ -107,7 +107,13 @@ static class ZipLangThemes
         Console.WriteLine("  card    — content panel");
         Console.WriteLine("  input   — text input");
         Console.WriteLine("  embed   — titled content/embed panel (title, description, color, footer, image, url)");
-        Console.WriteLine("\nComponents are declarative and rendered by the ZipLang runtime.");
+        Console.WriteLine("  image   — responsive image (src, alt)");
+        Console.WriteLine("  video   — native video player (src, poster, controls)");
+        Console.WriteLine("  link    — safe external link (url)");
+        Console.WriteLine("  badge   — compact status/label");
+        Console.WriteLine("  divider — visual section separator");
+        Console.WriteLine("\nMedia and link URLs must use http:// or https://.");
+        Console.WriteLine("Components are declarative and rendered by the ZipLang runtime.");
         Console.WriteLine("Usage examples: see examples/hello.zl and the Language Guide in the Wiki.");
         return Task.CompletedTask;
     }
