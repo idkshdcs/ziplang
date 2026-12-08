@@ -101,6 +101,7 @@ static class ZipLangSyntax
                 continue;
             }
 
+            if (code == "divider") continue;
             if (IsUiHeader(code)) { uiIndent = indent; continue; }
             if (FileCommand.IsMatch(code) || code.StartsWith("text ", StringComparison.Ordinal) ||
                 code.StartsWith("input ", StringComparison.Ordinal))
