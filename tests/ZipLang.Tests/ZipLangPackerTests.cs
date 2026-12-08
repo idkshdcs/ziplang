@@ -61,4 +61,34 @@ public sealed class ZipLangPackerTests
                 Directory.Delete(root, recursive: true);
         }
     }
+    [Fact]
+    public async Task SkipsIgnoredDirectoriesBeforeAddingTheirFilesToArchive()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-pack-test-" + Guid.NewGuid().ToString("N"));
+        var source = Path.Combine(root, "source");
+        var output = Path.Combine(root, "result.zip");
+        Directory.CreateDirectory(Path.Combine(source, "node_modules", "large", "nested"));
+        Directory.CreateDirectory(Path.Combine(source, "generated", "cache"));
+        await File.WriteAllTextAsync(Path.Combine(source, "node_modules", "large", "nested", "dependency.js"), "dependency");
+        await File.WriteAllTextAsync(Path.Combine(source, "generated", "cache", "output.txt"), "generated");
+        await File.WriteAllTextAsync(Path.Combine(source, "src.txt"), "keep");
+        await File.WriteAllTextAsync(Path.Combine(source, ".ziplangignore"), "generated/");
+
+        try
+        {
+            await ZipLangPacker.PackDirectoryAsync(source, output);
+
+            using var archive = ZipFile.OpenRead(output);
+            var names = archive.Entries.Select(entry => entry.FullName).ToArray();
+            Assert.Contains("src.txt", names);
+            Assert.DoesNotContain(names, name => name.StartsWith("node_modules/", StringComparison.Ordinal));
+            Assert.DoesNotContain(names, name => name.StartsWith("generated/", StringComparison.Ordinal));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
 }
