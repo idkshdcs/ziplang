@@ -32,13 +32,14 @@ public sealed class ZipLangParser
 
     private readonly string _fileName;
     private readonly List<SourceLine> _lines;
+    private readonly IReadOnlyList<ZipLangToken> _tokens;
     private int _position;
 
     private ZipLangParser(string source, string fileName)
     {
         _fileName = string.IsNullOrWhiteSpace(fileName) ? "<memory>" : fileName;
-        var tokens = ZipLangLexer.Tokenize(source, _fileName);
-        _lines = BuildLines(tokens);
+        _tokens = ZipLangLexer.Tokenize(source, _fileName);
+        _lines = BuildLines(_tokens);
     }
 
     public static ZipLangParseResult Parse(string source, string fileName = "<memory>")
@@ -51,8 +52,7 @@ public sealed class ZipLangParser
             parser.Throw(line.Tokens[0], "Unexpected indentation or closing brace.");
         }
 
-        var tokenList = ZipLangLexer.Tokenize(source, fileName);
-        return new ZipLangParseResult(new ZipLangProgramSyntax(statements, CountLines(source)), tokenList);
+        return new ZipLangParseResult(new ZipLangProgramSyntax(statements, CountLines(source)), parser._tokens);
     }
 
     private List<ZipLangStatementSyntax> ParseStatements(int indent, bool uiContext)
@@ -160,10 +160,12 @@ public sealed class ZipLangParser
         if (name == "window" && !hasColon)
             Throw(tokens[0], "window declarations must end with ':'.");
 
+        var hasIndentedBody = _position < _lines.Count && _lines[_position].Indent > line.Indent;
+        var hasBody = hasColon || hasIndentedBody;
         var children = new List<ZipLangStatementSyntax>();
-        if (hasColon)
+        if (hasBody)
         {
-            if (_position >= _lines.Count || _lines[_position].Indent <= line.Indent)
+            if (!hasIndentedBody)
                 Throw(tokens[0], $"{name} block requires an indented body.");
             var childIndent = _lines[_position].Indent;
             children = ParseStatements(childIndent, uiContext: true);
