@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ["src/**", "examples/**", "tests/**", "*.bat", "README.md", ".github/ISSUE_TEMPLATE/**", ".github/workflows/ziplang.yml"]
   pull_request:
-    paths: ["src/**", "examples/**", "tests/**", ".github/ISSUE_TEMPLATE/**", ".github/workflows/ziplang.yml"]
+    paths: ["src/**", "examples/**", "tests/**", "*.bat", "README.md", ".github/ISSUE_TEMPLATE/**", ".github/workflows/ziplang.yml"]
   workflow_dispatch:
 
 permissions:
