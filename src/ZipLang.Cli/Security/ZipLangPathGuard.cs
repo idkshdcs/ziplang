@@ -33,7 +33,7 @@ internal static class ZipLangPathGuard
         }
     }
 
-    public static IEnumerable<string> EnumerateFilesWithoutLinks(string root)
+    public static IEnumerable<string> EnumerateFilesWithoutLinks(string root, Func<string, bool>? shouldSkipDirectory = null)
     {
         var fullRoot = Path.GetFullPath(root);
         if (!Directory.Exists(fullRoot))
@@ -58,7 +58,12 @@ internal static class ZipLangPathGuard
                     continue;
 
                 if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    var relativeDirectory = Path.GetRelativePath(fullRoot, entry).Replace('\\', '/');
+                    if (shouldSkipDirectory?.Invoke(relativeDirectory) == true)
+                        continue;
                     pending.Push(entry);
+                }
                 else
                     yield return entry;
             }
