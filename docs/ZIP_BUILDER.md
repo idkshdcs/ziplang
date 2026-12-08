@@ -1,0 +1,57 @@
+# ZipLang ZIP Builder
+
+ZipLang can create a standard `.zip` archive from any existing folder. This command is independent of the ZipLang language runtime: the source folder does not need a `main.zl` file, generated UI, or a GitHub repository.
+
+## Windows CMD
+
+Build the CLI once from the ZipLang repository:
+
+```cmd
+dotnet build src\ZipLang.Cli\ZipLang.Cli.csproj -c Release
+```
+
+Then create an archive:
+
+```cmd
+ziplang zip "C:\Projects\My Project" --output "C:\Exports\My Project.zip"
+```
+
+If using the repository's batch wrapper:
+
+```cmd
+ziplang.bat zip "C:\Projects\My Project" --output "C:\Exports\My Project.zip"
+```
+
+From inside the folder you want to package:
+
+```cmd
+ziplang zip . --output MyProject.zip
+```
+
+## Cross-platform
+
+After building the CLI:
+
+```bash
+dotnet src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll zip ./my-project --output ./artifacts/my-project.zip
+```
+
+## Output behavior
+
+- If `--output` is omitted, ZipLang writes `<folder-name>.zip` in the current working directory.
+- ZipLang refuses to overwrite an existing archive by default. Use `--force` to explicitly replace it.
+- The source folder is never deleted or modified by the ZIP operation.
+- User-owned nested `.zip` files, empty files, Unicode names, and nested folders are preserved.
+- Symbolic links and Windows reparse points are not followed.
+- `.git`, `bin`, `obj`, `.vs`, and `.ziplang/secret.key` are excluded.
+- Temporary output is created beside the destination and moved into place only after the archive is complete.
+
+## Examples
+
+```cmd
+ziplang zip . 
+ziplang zip "D:\Work\Demo" --output "D:\Share\Demo.zip"
+ziplang zip "D:\Work\Demo" --output "D:\Share\Demo.zip" --force
+```
+
+The output is a regular ZIP archive and can be opened by Windows File Explorer, 7-Zip, Python's `zipfile`, and other standard ZIP tools.

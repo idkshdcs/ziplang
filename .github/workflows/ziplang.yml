@@ -388,6 +388,47 @@ jobs:
           with open("round-trip/assets/nested.txt", encoding="utf-8") as nested:
               assert nested.read() == "nested project asset"
           PY
+      - name: Test direct folder-to-ZIP command without a .zl project
+        shell: bash
+        run: |
+          source_dir="$RUNNER_TEMP/ziplang-folder-source"
+          output_dir="$RUNNER_TEMP/ziplang-folder-output"
+          mkdir -p "$source_dir/nested" "$output_dir"
+          printf 'ordinary folder content' > "$source_dir/nested/readme.txt"
+          : > "$source_dir/empty.txt"
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("$RUNNER_TEMP/placeholder.zip", "w") as archive:
+              archive.writestr("placeholder.txt", "not used")
+          PY
+          python3 - "$source_dir" <<'PY'
+          import sys, zipfile
+          root = sys.argv[1]
+          with zipfile.ZipFile(root + "/user-asset.zip", "w", compression=zipfile.ZIP_DEFLATED) as nested:
+              nested.writestr("inside.txt", "nested archive asset")
+          PY
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" zip "$source_dir" --output "$output_dir/project.zip"
+          test -s "$output_dir/project.zip"
+          before="$(sha256sum "$output_dir/project.zip" | cut -d' ' -f1)"
+          if dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" zip "$source_dir" --output "$output_dir/project.zip"; then
+            echo "zip unexpectedly overwrote an existing archive without --force"
+            exit 1
+          fi
+          after="$(sha256sum "$output_dir/project.zip" | cut -d' ' -f1)"
+          test "$before" = "$after"
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" zip "$source_dir" --output "$output_dir/project.zip" --force
+          python3 - "$output_dir/project.zip" <<'PY'
+          import sys, zipfile, io
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              names = set(archive.namelist())
+              assert archive.testzip() is None
+              assert "nested/readme.txt" in names
+              assert "empty.txt" in names
+              assert "user-asset.zip" in names
+              assert archive.read("nested/readme.txt") == b"ordinary folder content"
+              with zipfile.ZipFile(io.BytesIO(archive.read("user-asset.zip"))) as nested:
+                  assert nested.read("inside.txt") == b"nested archive asset"
+          PY
       - name: Upload Actions runtime output
         uses: actions/upload-artifact@v4
         with:

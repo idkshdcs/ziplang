@@ -54,6 +54,24 @@ dotnet ../src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll build main.zl --target
 dotnet ../src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll pack main.zl
 ```
 
+## Create a ZIP from any folder
+
+You do **not** need a `.zl` file or an AI-generated archive. ZipLang can package an ordinary folder directly:
+
+```cmd
+ziplang zip "C:\Projects\MyProject" --output "C:\Exports\MyProject.zip"
+```
+
+From inside the folder, the short form is:
+
+```cmd
+ziplang zip . --output MyProject.zip
+```
+
+If `--output` is omitted, ZipLang creates `<folder-name>.zip` in the current working directory. Existing output files are protected; add `--force` only when you intend to replace one. User-owned ZIP assets are included, while symbolic links, common build metadata folders, and ZipLang's project secret key are excluded.
+
+See [the ZIP Builder guide](docs/ZIP_BUILDER.md) for Windows and cross-platform examples.
+
 ## Windows 10: beginner-friendly launchers
 
 You can start the local visual Workspace with three commands after installing the free .NET 10 SDK:
