@@ -404,7 +404,7 @@ jobs:
           printf 'ignored log' > "$source_dir/logs/build.log"
           printf 'ignored dependency' > "$source_dir/node_modules/sample/index.js"
           printf 'ignored cache' > "$source_dir/output.cache"
-          printf 'logs/\\n*.cache\\n' > "$source_dir/.ziplangignore"
+          printf 'logs/\n*.cache\n' > "$source_dir/.ziplangignore"
           python3 - "$source_dir" <<'PY'
           import sys, zipfile
           root = sys.argv[1]
