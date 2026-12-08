@@ -1,5 +1,7 @@
 # ZipLang language reference (v0.1.0)
 
+> **Current scope:** `.zl` is a declarative project-description syntax, not a general-purpose programming language. It supports the documented project directives, literal configuration assignments, and indented UI blocks. General expressions, runtime variables, user-defined functions, conditionals, loops, and source-level import statements are not implemented yet. GitHub repository import is a CLI operation, not a `.zl` language statement. The `check` command validates the supported ZipLang syntax; it does not parse Python.
+
 ZipLang source files use the `.zl` extension. Syntax is intentionally Python-like: indentation groups UI blocks and `#` starts a comment.
 
 ## Project directives
