@@ -36,6 +36,15 @@ jobs:
         run: |
           & "$PWD/publish/win-x64/ziplang.exe" version
           & "$PWD/publish/win-x64/ziplang.exe" check examples/hello.zl
+          if ($LASTEXITCODE -ne 0) { throw "Syntax smoke test failed" }
+          $sample = Join-Path $env:RUNNER_TEMP "ziplang-release-smoke"
+          New-Item -ItemType Directory -Force -Path $sample | Out-Null
+          Set-Content -Encoding utf8 (Join-Path $sample "hello.txt") "ZipLang release smoke test"
+          $archive = Join-Path $env:RUNNER_TEMP "ziplang-release-smoke.zip"
+          & "$PWD/publish/win-x64/ziplang.exe" zip $sample --output $archive
+          if ($LASTEXITCODE -ne 0) { throw "ZIP creation smoke test failed" }
+          & "$PWD/publish/win-x64/ziplang.exe" verify $archive
+          if ($LASTEXITCODE -ne 0) { throw "ZIP verification smoke test failed" }
 
       - name: Smoke test Linux runtime
         if: matrix.rid == 'linux-x64'
@@ -43,6 +52,11 @@ jobs:
         run: |
           ./publish/linux-x64/ziplang version
           ./publish/linux-x64/ziplang check examples/hello.zl
+          sample="$RUNNER_TEMP/ziplang-release-smoke"
+          mkdir -p "$sample"
+          printf 'ZipLang release smoke test\\n' > "$sample/hello.txt"
+          ./publish/linux-x64/ziplang zip "$sample" --output "$RUNNER_TEMP/ziplang-release-smoke.zip"
+          ./publish/linux-x64/ziplang verify "$RUNNER_TEMP/ziplang-release-smoke.zip"
 
       - name: Package Windows runtime
         if: matrix.rid == 'win-x64'
