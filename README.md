@@ -433,3 +433,7 @@ docs/                     architecture, language, and project plan
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Windows Portable CLI
+
+Want to use ZipLang without installing the .NET SDK? See [Windows Portable CLI](docs/WINDOWS_PORTABLE.md) for the self-contained Windows x64 build and download instructions.
