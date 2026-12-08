@@ -12,7 +12,7 @@ The CLI project uses SDK-style recursive source inclusion; files are grouped by 
 
 - `Program.cs` — minimal process entry point.
 - `Commands/Cli.cs` — command dispatch and user-facing CLI behavior.
-- `Runtime/` — legacy syntax checker/interpreter plus the new source-aware v0.3 lexer foundation (not yet the production parser path).
+- `Runtime/` — source-aware lexer, AST node model, parser for the documented 0.2.2 syntax, and the legacy interpreter. The `check` command now validates through the parser; build execution still uses the legacy interpreter.
 - `Project/` — starter project examples.
 - `Generators/UI/` — UI theme and component catalog.
 - `Packages/` — source-only package install, verify, remove, and uninstall.
