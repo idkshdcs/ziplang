@@ -17,7 +17,7 @@ static class Cli
         {
             switch (args[0].ToLowerInvariant())
             {
-                case "version": Console.WriteLine("ZipLang 0.2.0"); return 0;
+                case "version": Console.WriteLine("ZipLang 0.2.1"); return 0;
                 case "check":
                 {
                     var source = args.Length > 1 ? args[1] : "main.zl";
@@ -46,7 +46,9 @@ static class Cli
                     else if (args.Length == 3 && args[1] == "install") await ZipLangPackages.InstallAsync(args[2]);
                     else if (args.Length == 2 && args[1] == "install") await ZipLangPackages.InstallAsync(null);
                     else if (args.Length == 3 && args[1] == "remove") await ZipLangPackages.RemoveAsync(args[2]);
-                    else throw new ArgumentException("Usage: ziplang pkg search [query] | pkg info <name> | pkg add <name> <github-url> | pkg install [name] | pkg list | pkg verify [name] | pkg remove <name>");
+                    else if (args.Length == 3 && args[1] == "uninstall") await ZipLangPackages.UninstallAsync(args[2], false);
+                    else if (args.Length == 4 && args[1] == "uninstall" && args[3] == "--yes") await ZipLangPackages.UninstallAsync(args[2], true);
+                    else throw new ArgumentException("Usage: ziplang pkg search [query] | pkg info <name> | pkg add <name> <github-url> | pkg install [name] | pkg list | pkg verify [name] | pkg remove <name> | pkg uninstall <name> [--yes]");
                     return 0;
                 case "registry":
                     if (args.Length == 3 && args[1] == "set") await ZipLangRegistry.SetRegistryAsync(args[2]);
@@ -176,7 +178,7 @@ static class Cli
     }
 
     static void Help() => Console.WriteLine("""
-ZipLang 0.1.0 — Python-like project & UI language
+ZipLang 0.2.1 — Python-like project & UI language
 
   ziplang "<github-repository-url>" Khởi tạo registry, Project ID và secret key ngẫu nhiên
   ziplang branch add <file> <branch> <source-path>  Gán một file vào branch riêng
@@ -193,7 +195,7 @@ ZipLang 0.1.0 — Python-like project & UI language
   ziplang pkg install [name]        Cài package vào packages/ (không tên = cài tất cả)
   ziplang pkg list                  Liệt kê package và trạng thái xác minh
   ziplang pkg verify [name]         Kiểm tra repository package; bỏ tên = kiểm tra tất cả
-  ziplang pkg remove <name>         Bỏ đăng ký package (giữ lại file đã cài)
+  ziplang pkg remove <name>         Bỏ đăng ký package (giữ lại file đã cài)\n  ziplang pkg uninstall <name>      Gỡ file package đã cài, xác nhận trước khi xóa\n  ziplang pkg uninstall <name> --yes  Gỡ package không hỏi (dành cho AI/automation)
   ziplang key                       Hiển thị secret key để chia sẻ riêng
   ziplang secure-pack <zip> <zlp>   Mã hóa ZIP thành gói .zlp
   ziplang secure-unpack <zlp> <zip> Giải mã gói .zlp
