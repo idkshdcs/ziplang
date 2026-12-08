@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -94,7 +95,7 @@ static class ZipLangPackages
                     System.Security.Cryptography.HashAlgorithmName.SHA256);
                 foreach (var file in files.OrderBy(x => Path.GetRelativePath(temp, x), StringComparer.Ordinal))
                 {
-                    var relative = Path.GetRelativePath(temp, file).Replace('\\\\', '/');
+                    var relative = Path.GetRelativePath(temp, file).Replace('\\', '/');
                     hash.AppendData(Encoding.UTF8.GetBytes(relative + "\\0"));
                     await using var stream = File.OpenRead(file);
                     var buffer = new byte[81920];
