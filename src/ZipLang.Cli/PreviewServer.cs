@@ -155,6 +155,11 @@ static class PreviewServer
                     await RespondAsync(stream, 403, "Forbidden", "text/plain; charset=utf-8", "Forbidden");
                     return;
                 }
+                if (!IsSafeFilePath(root, full))
+                {
+                    await RespondAsync(stream, 403, "Forbidden", "text/plain; charset=utf-8", "Symbolic links are not served");
+                    return;
+                }
                 if (!File.Exists(full))
                 {
                     await RespondAsync(stream, 404, "Not Found", "text/plain; charset=utf-8", "Not found");
@@ -177,6 +182,21 @@ static class PreviewServer
             catch (SocketException) { }
             catch (UriFormatException) { }
         }
+    }
+
+    private static bool IsSafeFilePath(string root, string full)
+    {
+        var current = full;
+        while (current.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            if (File.Exists(current) || Directory.Exists(current))
+            {
+                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) return false;
+            }
+            if (string.Equals(current, root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) break;
+            current = Path.GetDirectoryName(current) ?? break;
+        }
+        return true;
     }
 
     private static string? QueryValue(string query, string name)
