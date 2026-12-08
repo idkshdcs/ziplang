@@ -20,7 +20,7 @@ The CLI project uses SDK-style recursive source inclusion; files are grouped by 
 - `Integrations/GitHub/` — Git operations, repository import, and project registry sync.
 - `Integrations/Registry/` and `Integrations/Community/` — community catalog and service integration.
 - `Integrations/Quota/` — optional quota client.
-- `Workspace/` — local Workspace and generated-site preview servers.
+- `Workspace/` — local Workspace and generated-site preview servers; the HTML/CSS/JS presentation lives in `assets/workspace/index.html` and is embedded as a resource, separate from HTTP routing.
 - `Security/` — ZipLang Vault encryption and shared path/reparse-point guards.
 - `ZipLang.LimitServer` — optional standalone quota API, not required for local ZipLang use.
 
@@ -29,7 +29,18 @@ This is a structural grouping step. It does not yet claim that each area has an 
 ## Brand assets
 
 - `assets/brand/ziplang-avatar.svg` is the source-of-truth monochrome avatar. The same SVG is embedded into the CLI so the portable Workspace does not depend on an external asset path.
-- `Brand/ZipLangIcons.cs` provides the Workspace's reusable inline SVG icon set. Workspace HTML uses named icon placeholders that are resolved before the page is served; UI icons must use this set rather than emoji glyphs.
+- `Brand/ZipLangIcons.cs` provides the Workspace's reusable inline SVG icon set. Workspace HTML uses named icon placeholders that are resolved once and cached before the page is served; UI icons must use this set rather than emoji glyphs.
+- Workspace presentation is maintained in `assets/workspace/index.html`, embedded in the CLI assembly so portable builds remain self-contained. The HTTP server does not need a working-directory asset path.
+
+## Access and delivery modes
+
+ZipLang is designed around three distinct ways to use its capabilities:
+
+1. **Full runtime install** — download a self-contained Windows or Linux release. This is the complete local CLI and continues to work offline.
+2. **GitHub project import** — import a repository snapshot into a local folder or Workspace. This is project content, not a ZipLang installation.
+3. **On-demand GitHub command access** — planned for the next CLI architecture increment. A small bootstrap command will resolve a requested capability, fetch only that capability's versioned module, verify its published SHA-256 digest, and cache it locally. It must not silently download the full runtime or execute untrusted repository scripts. Until the module boundary and checksummed manifests exist, this mode is a design target, not a shipped command.
+
+The three modes must remain separate in naming and help output: installing ZipLang, importing a project, and resolving a command module are different operations.
 
 ## Runtime modes
 
