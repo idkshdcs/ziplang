@@ -105,6 +105,45 @@ ziplang use https://github.com/idkshdcs/ziplang/tree/lang/javascript MyJsProject
 
 The `use` command is an alias for `import`. It downloads the selected branch into a new/empty destination folder. Add `--template` to extract that branch's `templates/<language>/` starter directly into the destination root. It does not install dependencies or execute imported code. Each language starter includes a `run.bat` launcher for Windows 10; install its runtime/toolchain first when required. To inspect the branch directly with Git, use `git clone -b lang/python https://github.com/idkshdcs/ziplang.git`.
 
+## ZipLang Registry: one file can use a different language branch
+
+The CLI can use the official ZipLang repository (or another public GitHub repository) as a free source registry. This does not require a Git client, GitHub account, paid server, or cloud hosting for public repositories. Run commands from your project folder:
+
+```powershell
+cd MyProject
+ziplang "https://github.com/idkshdcs/ziplang"
+
+# Map each local file to a different language branch and source file
+ziplang branch add src/main.py lang/python templates/python/src/main.py
+ziplang branch add web/app.js lang/javascript templates/javascript/src/index.js
+ziplang branch add desktop/Program.cs lang/csharp templates/csharp/Program.cs
+
+# Download/update all mapped files from their own branches
+ziplang branch list
+ziplang sync
+```
+
+The command creates `.ziplang/manifest.json` with a random public Project ID (for example `ZL-A1B2C3D4E5`) and a separate random 256-bit project secret in `.ziplang/secret.key`. The secret file is automatically added to `.gitignore`. The ID identifies the project; it is not an encryption key. Each mapped file has its own `lang/<language>` branch and source path, so one project can combine Python, JavaScript, C#, HTML/CSS, and other starter packs. Public GitHub source files can be downloaded without logging in. Private repositories need a suitable `GITHUB_TOKEN`.
+
+### Encrypted project packages
+
+Create a ZIP first, then encrypt it into the ZipLang `.zlp` container:
+
+```powershell
+ziplang pack main.zl --name MyProject.zip
+ziplang secure-pack MyProject.zip MyProject.zlp
+ziplang key
+```
+
+Send `MyProject.zlp` and the secret key through separate channels. On the receiving computer, set the key and decrypt:
+
+```powershell
+$env:ZIPLANG_PROJECT_KEY = "paste-the-secret-key-here"
+ziplang secure-unpack MyProject.zlp MyProject.zip
+```
+
+The package uses the existing ZipLang Vault envelope (AES-256-GCM, PBKDF2-HMAC-SHA256, fresh random salt and nonce per encryption). Re-running secure-pack produces a new randomized encrypted payload. Keep the secret key private: anyone who has both the encrypted package and key can decrypt it; losing the key means the package cannot be recovered. The Project ID is public metadata and does not replace the secret key.
+
 ## GitHub import and push
 
 Import a public repository:
