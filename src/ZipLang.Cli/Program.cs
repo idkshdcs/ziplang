@@ -18,6 +18,25 @@ static class Cli
             switch (args[0].ToLowerInvariant())
             {
                 case "version": Console.WriteLine("ZipLang 0.1.0"); return 0;
+                case "registry":
+                    if (args.Length == 3 && args[1] == "set") await ZipLangRegistry.SetRegistryAsync(args[2]);
+                    else throw new ArgumentException("Usage: ziplang registry set <github-repository-url>");
+                    return 0;
+                case "branch":
+                    if (args.Length >= 2 && args[1] == "add") await ZipLangRegistry.AddFileAsync(args);
+                    else if (args.Length == 2 && args[1] == "list") await ZipLangRegistry.ListAsync();
+                    else throw new ArgumentException("Usage: ziplang branch add <file> <lang-branch> <source-path> | ziplang branch list");
+                    return 0;
+                case "sync":
+                    await ZipLangRegistry.SyncAsync(); return 0;
+                case "key":
+                    await ZipLangRegistry.ShowKeyAsync(); return 0;
+                case "secure-pack":
+                    if (args.Length != 3) throw new ArgumentException("Usage: ziplang secure-pack <input.zip> <output.zlp>");
+                    await ZipLangRegistry.SecurePackAsync(args[1], args[2]); return 0;
+                case "secure-unpack":
+                    if (args.Length != 3) throw new ArgumentException("Usage: ziplang secure-unpack <input.zlp> <output.zip>");
+                    await ZipLangRegistry.SecureUnpackAsync(args[1], args[2]); return 0;
                 case "init": Init(args.Length > 1 ? args[1] : "ZipLangProject"); return 0;
                 case "run":
                 case "build":
@@ -93,7 +112,13 @@ static class Cli
                     return 0;
                 case "push":
                     await Git.PushAsync(args.Length > 1 ? string.Join(' ', args.Skip(1)) : "Update from ZipLang"); return 0;
-                default: throw new ArgumentException($"Lệnh không được hỗ trợ: {args[0]}");
+                default:
+                    if (Uri.TryCreate(args[0], UriKind.Absolute, out var registryUri) && registryUri.Scheme == Uri.UriSchemeHttps && registryUri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
+                    {
+                        await ZipLangRegistry.InitializeAsync(args[0]);
+                        return 0;
+                    }
+                    throw new ArgumentException($"Lệnh không được hỗ trợ: {args[0]}");
             }
         }
         catch (Exception ex) { Console.Error.WriteLine("[ZipLang Error] " + ex.Message); return 1; }
@@ -112,6 +137,14 @@ static class Cli
     static void Help() => Console.WriteLine("""
 ZipLang 0.1.0 — Python-like project & UI language
 
+  ziplang "<github-repository-url>" Khởi tạo registry, Project ID và secret key ngẫu nhiên
+  ziplang branch add <file> <branch> <source-path>  Gán một file vào branch riêng
+  ziplang branch list               Liệt kê mapping file/branch
+  ziplang sync                      Tải từng file từ branch đã chọn
+  ziplang registry set <url>        Đổi GitHub registry
+  ziplang key                       Hiển thị secret key để chia sẻ riêng
+  ziplang secure-pack <zip> <zlp>   Mã hóa ZIP thành gói .zlp
+  ziplang secure-unpack <zlp> <zip> Giải mã gói .zlp
   ziplang init [folder]             Tạo project mẫu
   ziplang run [file.zl]             Chạy và sinh file/UI
   ziplang build [file.zl]           Build output (mặc định both)
