@@ -63,6 +63,7 @@ static class Cli
                                 var relative = Path.GetRelativePath(root, source);
                                 var parts = relative.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.None);
                                 if (parts.Any(x => x is ".git" or "bin" or "obj" or ".vs")) continue;
+                                if (relative.Replace('\\\\', '/').Equals(".ziplang/secret.key", StringComparison.OrdinalIgnoreCase)) continue;
                                 if (Path.GetExtension(source).Equals(".zip", StringComparison.OrdinalIgnoreCase)) continue;
                                 if (Path.GetFullPath(source).Equals(zipPath, StringComparison.OrdinalIgnoreCase)) continue;
                                 archive.CreateEntryFromFile(source, relative.Replace(Path.DirectorySeparatorChar, '/'), CompressionLevel.Optimal);
