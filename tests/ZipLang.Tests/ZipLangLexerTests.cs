@@ -158,7 +158,7 @@ public sealed class ZipLangLexerTests
         var error = Assert.Throws<ZipLangLexException>(() => ZipLangLexer.Tokenize("namezip = @", "sample.zl"));
         Assert.Equal("sample.zl", error.FileName);
         Assert.Equal(1, error.Line);
-        Assert.Equal(10, error.Column);
+        Assert.Equal(11, error.Column);
     }
 
     [Fact]
