@@ -135,20 +135,21 @@ jobs:
           Push-Location $project
           try {
             $cli = (Resolve-Path (Join-Path $env:GITHUB_WORKSPACE "src/ZipLang.Cli/ZipLang.Cli.csproj")).Path
-            @'
-namezip = "ThemeSmoke"
-ui = {
-    theme = "dark"
-    background = "#071b2c"
-    panel = "#102b42"
-    accent = "#22b8cf"
-    color = "#e8f7ff"
-    font = "Inter,system-ui,sans-serif"
-    radius = "16"
-    maxwidth = "1040"
-}
-text "Theme smoke test"
-'@ | Set-Content -Path "main.zl" -Encoding utf8
+            $source = @(
+              'namezip = "ThemeSmoke"'
+              'ui = {'
+              '    theme = "dark"'
+              '    background = "#071b2c"'
+              '    panel = "#102b42"'
+              '    accent = "#22b8cf"'
+              '    color = "#e8f7ff"'
+              '    font = "Inter,system-ui,sans-serif"'
+              '    radius = "16"'
+              '    maxwidth = "1040"'
+              '}'
+              'text "Theme smoke test"'
+            )
+            Set-Content -Path "main.zl" -Value $source -Encoding utf8
             dotnet run --project $cli --configuration Release --no-build -- ui theme list
             if ($LASTEXITCODE -ne 0) { throw "ui theme list failed" }
             dotnet run --project $cli --configuration Release --no-build -- ui theme use ocean
