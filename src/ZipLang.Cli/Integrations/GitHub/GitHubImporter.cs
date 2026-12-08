@@ -70,6 +70,7 @@ static class GitHubImporter
                 throw new InvalidOperationException($"Repository có quá nhiều file (tối đa {MaxEntries}).");
 
             long expanded = 0;
+            var buffer = new byte[81920];
             var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var prefix = archive.Entries.Select(e => e.FullName.Split('/')[0]).FirstOrDefault() + "/";
             foreach (var entry in archive.Entries)
@@ -96,7 +97,6 @@ static class GitHubImporter
                 Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
                 await using var source = entry.Open();
                 await using var dest = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                var buffer = new byte[81920];
                 int read;
                 while ((read = await source.ReadAsync(buffer)) > 0)
                 {
