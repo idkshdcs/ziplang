@@ -105,6 +105,10 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "pkg add failed" }
             $manifest = Get-Content ".ziplang/packages.json" -Raw | ConvertFrom-Json
             if ($manifest.packages.sample.repository -ne "https://github.com/idkshdcs/ziplang") { throw "Package source was not stored correctly." }
+            dotnet run --project $cli --configuration Release --no-build -- pkg verify sample
+            if ($LASTEXITCODE -ne 0) { throw "pkg verify failed" }
+            $manifest = Get-Content ".ziplang/packages.json" -Raw | ConvertFrom-Json
+            if ($manifest.packages.sample.verificationStatus -ne "VERIFIED" -or !$manifest.packages.sample.verifiedFingerprint) { throw "Package verification result was not saved." }
             dotnet run --project $cli --configuration Release --no-build -- pkg list
             if ($LASTEXITCODE -ne 0) { throw "pkg list failed" }
             dotnet run --project $cli --configuration Release --no-build -- pkg remove sample
