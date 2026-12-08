@@ -393,6 +393,14 @@ docs/                     architecture, language, and project plan
 - [ ] Authenticode code signing for Windows binaries (requires a signing certificate)
 - [ ] Exercise the release workflow on a tagged version before declaring public release publishing verified
 
+## Documentation
+
+- [Roadmap and release gates](docs/ROADMAP.md)
+- [Current language specification](docs/SPECIFICATION.md)
+- [Language guide and examples](docs/LANGUAGE.md)
+- [Architecture and trust boundaries](docs/ARCHITECTURE.md)
+- [Implementation plan](docs/PROJECT_PLAN.md)
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
