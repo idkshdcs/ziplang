@@ -4,32 +4,33 @@
 
 ZipLang is a **local-first project builder and ZIP packaging language**. The CLI is the core product. Workspace and Preview are local interfaces over the same project; GitHub, Registry, Vault, Community, and quota are optional integrations.
 
-See [PROJECT_PLAN.md](PROJECT_PLAN.md) for scope, priorities, target layout, and the staged refactor plan.
+See [PROJECT_PLAN.md](PROJECT_PLAN.md) for scope, priorities, target layout, and staged refactor milestones.
 
-## Current implementation (repository snapshot)
+## Current source layout
 
-The current code is intentionally compact and has not yet been split into all target modules:
+The CLI project uses SDK-style recursive source inclusion; files are grouped by responsibility without changing the global type names or public command surface:
 
-- **ZipLang.Cli**: command dispatcher in `Program.cs`; syntax checking/interpreter and UI generation in `ZipLangSyntax.cs`; package, registry, GitHub import, workspace, preview, theme, and vault helpers in separate source files.
-- **ZipLang.LimitServer**: optional ASP.NET Core endpoint. It stores timestamps by observed client IP in a local JSON file and serializes requests only within one process.
-- **GitHub Actions**: builds CLI and sample projects on hosted runners. Workflow coverage is not a substitute for a dedicated unit/integration test suite.
+- `Program.cs` — minimal process entry point.
+- `Commands/Cli.cs` — command dispatch and user-facing CLI behavior.
+- `Runtime/` — syntax checker and interpreter.
+- `Project/` — starter project examples.
+- `Generators/UI/` — UI theme and component catalog.
+- `Packages/` — source-only package install, verify, remove, and uninstall.
+- `Integrations/GitHub/` — Git operations, repository import, and project registry sync.
+- `Integrations/Registry/` and `Integrations/Community/` — community catalog and service integration.
+- `Integrations/Quota/` — optional quota client.
+- `Workspace/` — local Workspace and generated-site preview servers.
+- `Security/` — ZipLang Vault encryption.
+- `ZipLang.LimitServer` — optional standalone quota API, not required for local ZipLang use.
 
-## Target module boundaries
+This is a structural grouping step. It does not yet claim that each area has an independent public API or that the interpreter is a full general-purpose language.
 
-The gradual target structure is:
+## Runtime modes
 
-- **Commands** — CLI argument parsing and command handlers only.
-- **Runtime** — tokenizer, parser, syntax tree, interpreter and diagnostics.
-- **Project** — project model, path-safe file creation and project configuration.
-- **Generators** — web and desktop output.
-- **Packaging** — ZIP creation, archive validation and package contents.
-- **Integrations** — GitHub import/push and remote registry access.
-- **Packages** — source-only install, verify, remove and uninstall.
-- **Workspace** — loopback workspace and preview server.
-- **Security** — shared path/archive validation and Vault cryptography.
-- **LimitServer** — optional standalone service, not required for local ZipLang use.
-
-Do not move all files in one large change. Extract one boundary at a time while preserving CLI behavior and adding tests.
+- **CLI**: local .NET runtime; primary supported workflow.
+- **GitHub Actions**: CI/build integration; not a hosted execution service.
+- **Workspace**: local developer UI; loopback only by default.
+- **Preview**: local generated web output; LAN access is opt-in and token-protected.
 
 ## Trust boundaries
 
@@ -40,15 +41,8 @@ Do not move all files in one large change. Extract one boundary at a time while 
 - Secrets such as `.ziplang/secret.key` and Vault passwords must not be packaged or logged.
 - Workspace must bind to loopback by default. LAN preview is a separate explicit opt-in and must remain read-only and token-protected.
 - Forwarded client IP headers are untrusted unless the immediate proxy is explicitly configured as trusted.
-- The quota JSON store is single-process development infrastructure. It is not safe to describe as a production multi-instance rate limiter.
-
-## Runtime modes
-
-- **CLI**: local .NET runtime; primary supported workflow.
-- **GitHub Actions**: CI/build integration; not a hosted execution service.
-- **Workspace**: local developer UI; not a multi-user hosted IDE.
-- **Preview**: local generated web output; LAN access is opt-in.
+- The quota JSON store is single-process development infrastructure. It is not a production multi-instance rate limiter.
 
 ## Compatibility policy
 
-Keep command names and project file formats stable during structural refactoring. Any breaking syntax or manifest change requires a versioned migration note and tests.
+The folder move preserves global type names, command names, and project file formats. Any later syntax or manifest change requires a versioned migration note and tests.
