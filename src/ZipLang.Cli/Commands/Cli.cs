@@ -68,6 +68,16 @@ static class Cli
                     if (args.Length != 3) throw new ArgumentException("Usage: ziplang secure-unpack <input.zlp> <output.zip>");
                     await ZipLangRegistry.SecureUnpackAsync(args[1], args[2]); return 0;
                 case "init": Init(args.Length > 1 ? args[1] : "ZipLangProject"); return 0;
+                case "verify":
+                {
+                    if (args.Length != 2)
+                        throw new ArgumentException("Usage: ziplang verify <archive.zip>");
+                    var result = ZipLangArchiveVerifier.Verify(args[1]);
+                    Console.WriteLine($"✓ ZIP verified: {Path.GetFullPath(args[1])}");
+                    Console.WriteLine($"  Entries: {result.EntryCount}");
+                    Console.WriteLine($"  Uncompressed size: {FormatBytes(result.UncompressedBytes)}");
+                    return 0;
+                }
                 case "zip":
                 {
                     if (args.Length < 2)
@@ -166,6 +176,8 @@ static class Cli
         Console.WriteLine($"✓ Đã tạo {name}/main.zl");
     }
 
+    static string FormatBytes(long bytes) => bytes < 1024 ? $"{bytes} B" : bytes < 1024 * 1024 ? $"{bytes / 1024d:0.##} KB" : $"{bytes / (1024d * 1024):0.##} MB";
+
     static void Help() => Console.WriteLine("""
 ZipLang 0.2.2 — local-first project builder and ZIP packaging tool
 
@@ -197,6 +209,7 @@ ZipLang 0.2.2 — local-first project builder and ZIP packaging tool
   ziplang build main.zl --target web|desktop|both
   ziplang pack [file.zl] --name MyProject.zip
   ziplang zip <folder> [--output file.zip] [--force]  Create a ZIP without a .zl file
+  ziplang verify <archive.zip>        Validate ZIP structure, entry paths, and readable contents
   ziplang use <github-url> [dir] [--template] Import a GitHub branch; extract language starter files
   ziplang import <github-url> [dir] Alias of use (no git required)
   ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file
