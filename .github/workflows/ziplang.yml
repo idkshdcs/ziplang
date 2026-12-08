@@ -343,19 +343,50 @@ jobs:
           cp examples/github-zip-test.zl "$RUNNER_TEMP/ziplang-actions-project/main.zl"
           cd "$RUNNER_TEMP/ziplang-actions-project"
           dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" build main.zl --target both
-          mkdir -p .ziplang
+          mkdir -p .ziplang assets/資料
           printf 'must not be packaged' > .ziplang/secret.key
           printf 'outside project' > "$RUNNER_TEMP/ziplang-outside-secret.txt"
+          printf 'nested project asset' > assets/nested.txt
+          : > assets/empty.txt
           ln -s "$RUNNER_TEMP/ziplang-outside-secret.txt" linked-secret.txt
-          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-Actions-Test.zip
-          test -s ZipLang-Actions-Test.zip
           python3 - <<'PY'
           import zipfile
+          with zipfile.ZipFile("assets/inner-archive.zip", "w", compression=zipfile.ZIP_DEFLATED) as nested:
+              nested.writestr("inside.txt", "A user-owned ZIP asset must be preserved.")
+          with open("assets/資料/こんにちは.txt", "w", encoding="utf-8") as sample:
+              sample.write("Unicode paths must survive packaging.")
+          PY
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-Actions-Test.zip
+          test -s ZipLang-Actions-Test.zip
+          # Repacking to the same destination must not include the previous output
+          # or its web copy inside the new archive.
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-Actions-Test.zip
+          python3 - <<'PY'
+          import io
+          import zipfile
           with zipfile.ZipFile("ZipLang-Actions-Test.zip") as archive:
-              names = set(archive.namelist())
-              assert "main.zl" in names, "Project source missing from ZIP."
-              assert ".ziplang/secret.key" not in names, "ZipLang secret key leaked into ZIP."
-              assert "linked-secret.txt" not in names, "Symbolic link was followed into ZIP."
+              names = archive.namelist()
+              name_set = set(names)
+              assert archive.testzip() is None, "ZIP CRC/integrity validation failed."
+              assert len(names) == len(name_set), "ZIP contains duplicate entry names."
+              assert "main.zl" in name_set, "Project source missing from ZIP."
+              assert "assets/nested.txt" in name_set, "Nested project file missing from ZIP."
+              assert "assets/empty.txt" in name_set, "Empty files must be preserved."
+              assert "assets/資料/こんにちは.txt" in name_set, "Unicode file path missing from ZIP."
+              assert "assets/inner-archive.zip" in name_set, "User-owned ZIP asset was incorrectly excluded."
+              assert ".ziplang/secret.key" not in name_set, "ZipLang secret key leaked into ZIP."
+              assert "linked-secret.txt" not in name_set, "Symbolic link was followed into ZIP."
+              assert "ZipLang-Actions-Test.zip" not in name_set, "Output ZIP was included in itself."
+              assert "dist/web/ZipLang-Actions-Test.zip" not in name_set, "Previous web ZIP copy was nested."
+              assert not any(".tmp.zip" in name for name in names), "Temporary archive leaked into ZIP."
+              assert all(not name.startswith("/") and ".." not in name.split("/") for name in names), "Unsafe ZIP entry path."
+              with zipfile.ZipFile(io.BytesIO(archive.read("assets/inner-archive.zip"))) as nested:
+                  assert nested.testzip() is None, "Nested user ZIP is corrupt."
+                  assert nested.read("inside.txt") == b"A user-owned ZIP asset must be preserved."
+              assert archive.read("assets/資料/こんにちは.txt").decode("utf-8") == "Unicode paths must survive packaging."
+              archive.extractall("round-trip")
+          with open("round-trip/assets/nested.txt", encoding="utf-8") as nested:
+              assert nested.read() == "nested project asset"
           PY
       - name: Upload Actions runtime output
         uses: actions/upload-artifact@v4
