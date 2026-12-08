@@ -63,11 +63,15 @@ static class ZipLangPackages
             throw new InvalidOperationException("Chưa có package nào. Dùng 'ziplang pkg add <name> <github-url>'.");
 
         Directory.CreateDirectory(InstallRoot);
+        if ((File.GetAttributes(InstallRoot) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Refusing to install packages into a linked packages/ directory.");
         foreach (var item in selected)
         {
             var target = Path.GetFullPath(Path.Combine(InstallRoot, item.Key));
             if (!target.StartsWith(InstallRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Package path không hợp lệ.");
+            if (Directory.Exists(target) && (File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException($"Refusing to install package '{item.Key}' into a linked destination.");
             if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
                 throw new IOException($"Thư mục package đã tồn tại và không trống: {target}. Hãy di chuyển hoặc xóa thư mục này trước khi cài lại.");
 
@@ -175,6 +179,9 @@ static class ZipLangPackages
         var entry = manifest.Packages[existing];
         if (string.IsNullOrWhiteSpace(entry.InstalledAtUtc))
             throw new InvalidOperationException($"Package '{existing}' mới được đăng ký, chưa cài đặt. Dùng 'ziplang pkg remove {existing}' để bỏ đăng ký.");
+
+        if (Directory.Exists(InstallRoot) && (File.GetAttributes(InstallRoot) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Refusing to uninstall through a linked packages/ directory.");
 
         var target = Path.GetFullPath(Path.Combine(InstallRoot, existing));
         var installPrefix = InstallRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)

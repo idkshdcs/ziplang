@@ -5,7 +5,7 @@ using System.Text.Json;
 
 static class WorkspaceServer
 {
-    private static readonly string Root = Path.Combine(Environment.CurrentDirectory, "ziplang-workspace");
+    private static readonly string Root = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "ziplang-workspace"));
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly SemaphoreSlim MutationGate = new(1, 1);
 
@@ -29,14 +29,14 @@ static class WorkspaceServer
             while (listener.IsListening)
             {
                 var context = await listener.GetContextAsync();
-                _ = Task.Run(() => HandleAsync(context));
+                _ = Task.Run(() => HandleAsync(context, port));
             }
         }
         catch (HttpListenerException) { }
         finally { listener.Close(); }
     }
 
-    private static async Task HandleAsync(HttpListenerContext context)
+    private static async Task HandleAsync(HttpListenerContext context, int port)
     {
         try
         {
@@ -44,11 +44,41 @@ static class WorkspaceServer
             var response = context.Response;
             response.Headers["X-Content-Type-Options"] = "nosniff";
             response.Headers["Cache-Control"] = "no-store";
+
+            var host = request.Url?.Host;
+            if (host is not ("127.0.0.1" or "localhost") || request.Url?.Port != port)
+            {
+                await JsonAsync(response, 403, new { error = "Workspace accepts localhost requests only." });
+                return;
+            }
+
+            var origin = request.Headers["Origin"];
+            if (!string.IsNullOrWhiteSpace(origin))
+            {
+                var expectedOrigin = request.Url?.GetLeftPart(UriPartial.Authority);
+                if (!Uri.TryCreate(origin, UriKind.Absolute, out var originUri)
+                    || !string.Equals(originUri.GetLeftPart(UriPartial.Authority), expectedOrigin, StringComparison.OrdinalIgnoreCase))
+                {
+                    await JsonAsync(response, 403, new { error = "Cross-origin Workspace requests are not allowed." });
+                    return;
+                }
+            }
+
+            if ((request.HttpMethod is "POST" or "PUT")
+                && string.Equals(request.Headers["Sec-Fetch-Site"], "cross-site", StringComparison.OrdinalIgnoreCase))
+            {
+                await JsonAsync(response, 403, new { error = "Cross-site Workspace mutations are not allowed." });
+                return;
+            }
+
+            if (request.ContentLength64 > 2 * 1024 * 1024 + 64 * 1024)
+            {
+                await JsonAsync(response, 413, new { error = "Request body is too large." });
+                return;
+            }
+
             if (request.HttpMethod == "OPTIONS")
             {
-                response.Headers["Access-Control-Allow-Origin"] = "http://127.0.0.1";
-                response.Headers["Access-Control-Allow-Methods"] = "GET,POST,PUT,OPTIONS";
-                response.Headers["Access-Control-Allow-Headers"] = "Content-Type";
                 response.StatusCode = 204;
                 response.Close();
                 return;
@@ -69,7 +99,7 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/files" && request.HttpMethod == "GET")
             {
-                var files = Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories)
+                var files = ZipLangPathGuard.EnumerateFilesWithoutLinks(Root)
                     .Select(p => new { path = Path.GetRelativePath(Root, p).Replace('\\', '/'), size = new FileInfo(p).Length })
                     .OrderBy(x => x.path, StringComparer.OrdinalIgnoreCase).ToArray();
                 await JsonAsync(response, 200, new { root = Root, files });
@@ -132,11 +162,13 @@ static class WorkspaceServer
                     await LimitClient.CheckAsync();
                     using (var archive = ZipFile.Open(temp, ZipArchiveMode.Create))
                     {
-                        foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+                        foreach (var file in ZipLangPathGuard.EnumerateFilesWithoutLinks(Root))
                         {
                             var relative = Path.GetRelativePath(Root, file);
-                            if (relative.Split(Path.DirectorySeparatorChar).Any(x => x is ".git" or "bin" or "obj" or ".vs")) continue;
-                            archive.CreateEntryFromFile(file, relative.Replace('\\', '/'), CompressionLevel.Optimal);
+                            var normalized = relative.Replace('\\', '/');
+                            if (normalized.Split('/').Any(x => x is ".git" or "bin" or "obj" or ".vs")) continue;
+                            if (normalized.Equals(".ziplang/secret.key", StringComparison.OrdinalIgnoreCase)) continue;
+                            archive.CreateEntryFromFile(file, normalized, CompressionLevel.Optimal);
                         }
                     }
                     response.StatusCode = 200;
@@ -167,10 +199,7 @@ static class WorkspaceServer
         if (string.IsNullOrWhiteSpace(relative)) throw new ArgumentException("File path is required.");
         var normalized = relative.Replace('/', Path.DirectorySeparatorChar);
         var full = Path.GetFullPath(Path.Combine(Root, normalized));
-        var rootPrefix = Root.EndsWith(Path.DirectorySeparatorChar) ? Root : Root + Path.DirectorySeparatorChar;
-        if (!full.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Path escapes the workspace.");
-        return full;
+        return ZipLangPathGuard.EnsureWithinRoot(Root, full);
     }
 
     private static async Task JsonAsync(HttpListenerResponse response, int status, object value)

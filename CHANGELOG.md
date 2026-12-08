@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.2 — Phase 11 Security Hardening (2026-12-08)
+
+- Added shared project path validation and symbolic-link/reparse-point protection for Workspace, Preview, ZIP packing, GitHub import destinations, and package install roots.
+- Hardened the local Workspace against cross-origin/cross-site mutations and oversized declared request bodies; kept it loopback-only.
+- Excluded `.ziplang/secret.key` from Workspace exports and prevented ZIP/export enumeration from following symbolic links.
+- Kept GitHub push credentials out of Git process command-line arguments.
+- Added Windows/Ubuntu CI coverage for Workspace origin checks, path traversal, symlink escapes, and updated source paths.
+
+
 ## 0.2.1 — Phase 9.1 Package Manager & Safe Uninstall (2026-12-08)
 
 - Added `ziplang pkg uninstall <name>` to remove an installed package from the project-local `packages/` directory with an explicit confirmation prompt.

@@ -15,7 +15,7 @@ static class Cli
         {
             switch (args[0].ToLowerInvariant())
             {
-                case "version": Console.WriteLine("ZipLang 0.2.1"); return 0;
+                case "version": Console.WriteLine("ZipLang 0.2.2"); return 0;
                 case "check":
                 {
                     var source = args.Length > 1 ? args[1] : "main.zl";
@@ -89,7 +89,7 @@ static class Cli
                         using (var archive = ZipFile.Open(tempZip, ZipArchiveMode.Create))
                         {
                             var root = Directory.GetCurrentDirectory();
-                            foreach (var source in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                            foreach (var source in ZipLangPathGuard.EnumerateFilesWithoutLinks(root))
                             {
                                 var relative = Path.GetRelativePath(root, source);
                                 var parts = relative.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.None);
@@ -176,7 +176,7 @@ static class Cli
     }
 
     static void Help() => Console.WriteLine("""
-ZipLang 0.2.1 — Python-like project & UI language
+ZipLang 0.2.2 — local-first project builder and ZIP packaging tool
 
   ziplang "<github-repository-url>" Khởi tạo registry, Project ID và secret key ngẫu nhiên
   ziplang branch add <file> <branch> <source-path>  Gán một file vào branch riêng

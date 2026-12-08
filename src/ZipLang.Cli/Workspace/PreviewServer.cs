@@ -185,21 +185,7 @@ static class PreviewServer
     }
 
     private static bool IsSafeFilePath(string root, string full)
-    {
-        var current = full;
-        while (current.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-        {
-            if (File.Exists(current) || Directory.Exists(current))
-            {
-                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) return false;
-            }
-            if (string.Equals(current, root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) break;
-            var parent = Path.GetDirectoryName(current);
-            if (parent is null) break;
-            current = parent;
-        }
-        return true;
-    }
+        => ZipLangPathGuard.IsSafePath(root, full);
 
     private static string? QueryValue(string query, string name)
     {
