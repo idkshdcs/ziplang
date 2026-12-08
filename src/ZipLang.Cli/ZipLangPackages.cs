@@ -233,6 +233,10 @@ static class ZipLangPackages
                 completed++;
                 PrintUninstallProgress(completed, total);
             }
+
+            // The package root itself is intentionally not part of the recursive
+            // entry list; remove it explicitly after every owned child is gone.
+            Directory.Delete(target, false);
             if (total == 0) PrintUninstallProgress(1, 1);
             Console.WriteLine();
         }
