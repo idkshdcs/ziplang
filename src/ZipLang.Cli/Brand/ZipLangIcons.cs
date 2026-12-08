@@ -2,6 +2,8 @@ using System.Reflection;
 
 internal static class ZipLangIcons
 {
+    private static readonly Lazy<string> AvatarDataUri = new(LoadAvatarDataUri, LazyThreadSafetyMode.ExecutionAndPublication);
+
     private static readonly IReadOnlyDictionary<string, string> Paths = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["dashboard"] = "<path d=\"M3 3v18h18\"/><path d=\"M18 17V9M13 17V5M8 17v-3\"/>",
@@ -23,16 +25,16 @@ internal static class ZipLangIcons
 
     public static string ApplyToWorkspace(string html)
     {
-        var avatar = LoadAvatarDataUri();
-        html = html.Replace("{{avatar}}", avatar, StringComparison.Ordinal);
-        foreach (var name in Paths.Keys)
-            html = html.Replace("{{icon:" + name + "}}", Render(name), StringComparison.Ordinal);
+        ArgumentNullException.ThrowIfNull(html);
+        html = html.Replace("{{avatar}}", AvatarDataUri.Value, StringComparison.Ordinal);
+        foreach (var (name, path) in Paths)
+            html = html.Replace("{{icon:" + name + "}}", Render(path), StringComparison.Ordinal);
         return html;
     }
 
-    private static string Render(string name) =>
+    private static string Render(string path) =>
         "<svg class=\"zl-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">" +
-        Paths[name] + "</svg>";
+        path + "</svg>";
 
     private static string LoadAvatarDataUri()
     {
