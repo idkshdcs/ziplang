@@ -68,6 +68,29 @@ static class Cli
                     if (args.Length != 3) throw new ArgumentException("Usage: ziplang secure-unpack <input.zlp> <output.zip>");
                     await ZipLangRegistry.SecureUnpackAsync(args[1], args[2]); return 0;
                 case "init": Init(args.Length > 1 ? args[1] : "ZipLangProject"); return 0;
+                case "zip":
+                {
+                    if (args.Length < 2)
+                        throw new ArgumentException("Usage: ziplang zip <folder> [--output file.zip] [--force]");
+                    var outputOption = Array.IndexOf(args, "--output");
+                    if (outputOption >= 0 && (outputOption + 1 >= args.Length || args[outputOption + 1].StartsWith("--", StringComparison.Ordinal)))
+                        throw new ArgumentException("--output requires a ZIP file path.");
+                    var output = ArgValue(args, "--output");
+                    if (output is null)
+                    {
+                        var folderName = new DirectoryInfo(Path.GetFullPath(args[1])).Name;
+                        output = (string.IsNullOrWhiteSpace(folderName) ? "Project" : folderName) + ".zip";
+                    }
+                    var allowedOptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "--output", "--force" };
+                    for (var i = 2; i < args.Length; i++)
+                    {
+                        if (args[i].Equals("--output", StringComparison.OrdinalIgnoreCase)) { i++; continue; }
+                        if (!allowedOptions.Contains(args[i]))
+                            throw new ArgumentException($"Unknown zip option: {args[i]}");
+                    }
+                    await ZipLangPacker.PackDirectoryAsync(args[1], output, args.Contains("--force", StringComparer.OrdinalIgnoreCase));
+                    return 0;
+                }
                 case "run":
                 case "build":
                 case "pack":
@@ -173,6 +196,7 @@ ZipLang 0.2.2 — local-first project builder and ZIP packaging tool
   ziplang build [file.zl]           Build output (mặc định both)
   ziplang build main.zl --target web|desktop|both
   ziplang pack [file.zl] --name MyProject.zip
+  ziplang zip <folder> [--output file.zip] [--force]  Create a ZIP without a .zl file
   ziplang use <github-url> [dir] [--template] Import a GitHub branch; extract language starter files
   ziplang import <github-url> [dir] Alias of use (no git required)
   ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file
