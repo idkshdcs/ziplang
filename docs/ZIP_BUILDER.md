@@ -76,3 +76,16 @@ coverage/
 ```
 
 The ignore file itself is included in the ZIP so collaborators can see the project's packaging rules.
+
+
+## Verify an archive
+
+After creating or receiving a ZIP, inspect it with:
+
+```cmd
+ziplang verify "C:\Exports\My Project.zip"
+```
+
+The verifier opens the archive, checks that entry paths cannot escape an extraction folder, rejects duplicate names (case-insensitively) and symbolic-link entries, then reads every entry to confirm its contents can be decompressed and its actual uncompressed byte count matches the ZIP metadata.
+
+A successful result reports the entry count and total uncompressed size. This is a structural/readability check, **not** a malware scan, publisher signature, or proof that the archive is trustworthy. Only extract archives from sources you trust.
