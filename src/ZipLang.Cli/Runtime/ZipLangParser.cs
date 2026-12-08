@@ -265,7 +265,6 @@ public sealed class ZipLangParser
                     break;
                 default:
                     current.Add(token);
-                    lineNumber = token.StartLine;
                     break;
             }
         }
