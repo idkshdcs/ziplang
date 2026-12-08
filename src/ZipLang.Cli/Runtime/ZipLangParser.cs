@@ -242,7 +242,6 @@ public sealed class ZipLangParser
         var lines = new List<SourceLine>();
         var current = new List<ZipLangToken>();
         var indent = 0;
-        var lineNumber = 1;
 
         foreach (var token in tokens)
         {
@@ -250,17 +249,14 @@ public sealed class ZipLangParser
             {
                 case ZipLangTokenKind.Indent:
                     indent++;
-                    lineNumber = token.StartLine;
                     break;
                 case ZipLangTokenKind.Dedent:
                     indent = Math.Max(0, indent - 1);
-                    lineNumber = token.StartLine;
                     break;
                 case ZipLangTokenKind.NewLine:
                     if (current.Count > 0)
                         lines.Add(new SourceLine(indent, current.ToArray(), current[0].StartLine));
                     current.Clear();
-                    lineNumber = token.EndLine;
                     break;
                 case ZipLangTokenKind.EndOfFile:
                     if (current.Count > 0)
