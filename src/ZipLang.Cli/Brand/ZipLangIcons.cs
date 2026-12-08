@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Text;
 
 internal static class ZipLangIcons
 {
