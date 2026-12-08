@@ -1,6 +1,6 @@
 # ZipLang project plan
 
-> Status: stabilization plan, drafted 2026-12-08. This document is the source of truth for project scope and sequencing until replaced by an approved roadmap.
+> Status: implementation plan, drafted 2026-12-08. Release scope and acceptance gates are tracked in [ROADMAP.md](ROADMAP.md); the current `.zl` contract is defined in [SPECIFICATION.md](SPECIFICATION.md).
 
 ## 1. Product definition
 
