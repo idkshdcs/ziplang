@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   publish:
@@ -32,6 +34,21 @@ jobs:
           dotnet-version: "10.0.x"
       - name: Publish self-contained CLI
         run: dotnet publish src/ZipLang.Cli/ZipLang.Cli.csproj -c Release -r ${{ matrix.rid }} --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/${{ matrix.rid }}
+
+      - name: Smoke test Windows runtime
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          & "$PWD/publish/win-x64/ziplang.exe" version
+          & "$PWD/publish/win-x64/ziplang.exe" check examples/hello.zl
+
+      - name: Smoke test Linux runtime
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: |
+          ./publish/linux-x64/ziplang version
+          ./publish/linux-x64/ziplang check examples/hello.zl
+
       - name: Package Windows runtime
         if: matrix.rid == 'win-x64'
         shell: pwsh
@@ -42,22 +59,68 @@ jobs:
           "%~dp0ziplang.exe" %*
           '@ | Set-Content -Encoding ascii publish/win-x64/ziplang.bat
           Compress-Archive -Path publish/win-x64/* -DestinationPath ZipLang-win-x64.zip -Force
+
       - name: Package Linux runtime
         if: matrix.rid == 'linux-x64'
+        shell: bash
         run: tar -czf ZipLang-linux-x64.tar.gz -C publish/linux-x64 .
-      - name: Attach assets to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+
+      - name: Create Windows SHA-256 checksum
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash ZipLang-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  ZipLang-win-x64.zip" | Set-Content -Encoding ascii ZipLang-win-x64.zip.sha256
+
+      - name: Create Linux SHA-256 checksum
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: sha256sum ZipLang-linux-x64.tar.gz > ZipLang-linux-x64.tar.gz.sha256
+
+      - name: Attest Windows release archive
+        if: matrix.rid == 'win-x64'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ZipLang-win-x64.zip
+
+      - name: Attest Linux release archive
+        if: matrix.rid == 'linux-x64'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ZipLang-linux-x64.tar.gz
+
+      - name: Attach Windows assets to GitHub Release
+        if: matrix.rid == 'win-x64' && startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |
             ZipLang-win-x64.zip
+            ZipLang-win-x64.zip.sha256
+
+      - name: Attach Linux assets to GitHub Release
+        if: matrix.rid == 'linux-x64' && startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
             ZipLang-linux-x64.tar.gz
-      - name: Upload workflow artifact
+            ZipLang-linux-x64.tar.gz.sha256
+
+      - name: Upload Windows workflow artifacts
+        if: matrix.rid == 'win-x64'
         uses: actions/upload-artifact@v4
         with:
-          name: ZipLang-${{ matrix.rid }}
+          name: ZipLang-win-x64
           path: |
             ZipLang-win-x64.zip
+            ZipLang-win-x64.zip.sha256
+          retention-days: 14
+
+      - name: Upload Linux workflow artifacts
+        if: matrix.rid == 'linux-x64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZipLang-linux-x64
+          path: |
             ZipLang-linux-x64.tar.gz
-          if-no-files-found: ignore
+            ZipLang-linux-x64.tar.gz.sha256
           retention-days: 14
