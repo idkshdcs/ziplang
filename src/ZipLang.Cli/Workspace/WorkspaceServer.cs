@@ -106,6 +106,51 @@ static class WorkspaceServer
                 return;
             }
 
+            if (request.Url?.AbsolutePath == "/api/dashboard" && request.HttpMethod == "GET")
+            {
+                var allFiles = ZipLangPathGuard.EnumerateFilesWithoutLinks(Root)
+                    .Where(p => !Path.GetRelativePath(Root, p).Replace('\\', '/').Equals(".ziplang/secret.key", StringComparison.OrdinalIgnoreCase))
+                    .Select(p => new FileInfo(p))
+                    .ToArray();
+                var files = allFiles.Select(info => new
+                {
+                    path = Path.GetRelativePath(Root, info.FullName).Replace('\\', '/'),
+                    size = info.Length,
+                    modifiedUtc = info.LastWriteTimeUtc
+                }).OrderByDescending(x => x.modifiedUtc).Take(12).ToArray();
+                var extensions = allFiles
+                    .GroupBy(info => string.IsNullOrEmpty(info.Extension) ? "(no extension)" : info.Extension.ToLowerInvariant())
+                    .Select(group => new { extension = group.Key, count = group.Count() })
+                    .OrderByDescending(x => x.count).Take(8).ToArray();
+                var packageCount = 0;
+                var packageManifest = Path.Combine(Root, ".ziplang", "packages.json");
+                if (File.Exists(packageManifest))
+                {
+                    try
+                    {
+                        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(packageManifest));
+                        var rootElement = document.RootElement;
+                        if (rootElement.ValueKind == JsonValueKind.Array) packageCount = rootElement.GetArrayLength();
+                        else if (rootElement.ValueKind == JsonValueKind.Object
+                            && rootElement.TryGetProperty("packages", out var packages)
+                            && packages.ValueKind == JsonValueKind.Array) packageCount = packages.GetArrayLength();
+                        else if (rootElement.ValueKind == JsonValueKind.Object) packageCount = rootElement.EnumerateObject().Count();
+                    }
+                    catch (JsonException) { }
+                }
+                await JsonAsync(response, 200, new
+                {
+                    projectName = Directory.Exists(Root) ? new DirectoryInfo(Root).Name : "ZipLang Project",
+                    root = Root,
+                    fileCount = allFiles.Length,
+                    totalBytes = allFiles.Sum(info => info.Length),
+                    packageCount,
+                    recentFiles = files,
+                    extensions
+                });
+                return;
+            }
+
             if (request.Url?.AbsolutePath == "/api/file" && request.HttpMethod == "GET")
             {
                 var path = SafePath(request.QueryString["path"]);
@@ -236,10 +281,19 @@ main{height:calc(100vh - 64px);display:grid;grid-template-columns:290px 1fr;gap:
 @media(max-width:760px){.actions button{font-size:11px;padding:7px}.drawer{top:72px;right:8px;bottom:8px;width:calc(100vw - 16px)}}
 @media(max-width:760px){main{grid-template-columns:210px 1fr}.sidebar{padding:12px}.actions button{padding:8px}.brand{font-size:15px}}
 </style></head><body>
-<header><div class="brand">ZIP<span>LANG</span> <small style="color:#8792a8;font-weight:500">WORKSPACE</small></div><div class="actions"><button id="community">Community</button><button id="refresh">Refresh</button><button id="export" class="primary">↓ Export ZIP</button></div></header>
+<header><div class="brand">ZIP<span>LANG</span> <small style="color:#8792a8;font-weight:500">WORKSPACE</small></div><div class="actions"><button id="dashboard">Dashboard</button><button id="community">Community</button><button id="refresh">Refresh</button><button id="export" class="primary">↓ Export ZIP</button></div></header>
 <main><aside class="sidebar"><div class="import"><div class="label">Import from GitHub</div><input id="repo" placeholder="https://github.com/owner/repo"><button class="primary" id="import">Import Project ↗</button><p style="font-size:11px;color:var(--muted);line-height:1.5;margin:10px 0 0">Public repositories need no GitHub login. Private repositories require GITHUB_TOKEN in the runtime environment.</p></div>
 <div class="label">Project files</div><div id="files" class="empty">No project imported yet. Paste a GitHub URL above.</div></aside>
 <section class="editor"><div class="toolbar"><span id="filename">No file selected</span><button id="save" disabled>Save file</button></div><div id="welcome" class="welcome"><h1>Build something with ZipLang.</h1><p>Import a public GitHub repository, edit its files, and export your project as a ZIP. Everything runs locally on your computer.</p></div><textarea id="content" spellcheck="false" hidden></textarea><div id="status" class="status">Local workspace · 127.0.0.1 only</div></section></main>
+<div id="dashboardPanel" class="drawer" hidden style="left:16px;right:16px;top:78px;width:auto;bottom:16px;max-width:none">
+<div class="drawerHead"><strong>📊 Project Dashboard</strong><button class="close" data-close="dashboardPanel">×</button></div>
+<p class="hint">A quick overview of the project currently stored in this local Workspace. Sensitive project secret files are excluded from these statistics.</p>
+<div id="dashboardStats" class="communityTools" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+<div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(240px,1fr);gap:16px;min-height:0;flex:1;overflow:auto">
+<section><div class="label">Recently changed files</div><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="color:var(--muted);text-align:left"><th style="padding:10px;border-bottom:1px solid var(--line)">File</th><th style="padding:10px;border-bottom:1px solid var(--line)">Size</th><th style="padding:10px;border-bottom:1px solid var(--line)">Modified</th></tr></thead><tbody id="dashboardFiles"></tbody></table></div></section>
+<section><div class="label">File types</div><div id="dashboardTypes" class="communityList"></div><div class="label" style="margin-top:18px">Project location</div><div id="dashboardRoot" class="hint" style="overflow-wrap:anywhere"></div></section>
+</div><div class="projectActions"><button id="dashboardRefresh">↻ Refresh data</button><button id="dashboardOpenFiles">Open file list</button></div>
+</div>
 <div id="communityPanel" class="drawer communityDrawer" hidden><div class="drawerHead"><strong>🌐 ZipLang Community</strong><button class="close" data-close="communityPanel">×</button></div><p class="hint">Browse community-made projects. Open a repository, download its source ZIP, or import it into your local Workspace.</p><div class="communityTools"><input id="communitySearch" placeholder="Search projects…"><select id="communityLanguage"><option value="">All languages</option></select></div><div id="communityStats" class="communityStats">Loading language catalog…</div><div id="communityList" class="communityList">Loading community projects…</div><a id="shareProject" class="shareLink" href="https://github.com/idkshdcs/ziplang/issues/new?template=share-project.yml" target="_blank" rel="noopener">＋ Share your project on GitHub</a></div>
 <script>
 const $=id=>document.getElementById(id);let selected=null,dirty=false;
@@ -284,6 +338,23 @@ async function loadCommunity(){
  }catch(e){root.textContent='Could not load community projects: '+e.message;}
 }
 function showPanel(id){$('communityPanel').hidden=id!=='communityPanel';}
+function formatBytes(bytes){if(bytes<1024)return bytes+' B';const units=['KB','MB','GB'];let value=bytes/1024,index=0;while(value>=1024&&index<units.length-1){value/=1024;index++;}return value.toFixed(1)+' '+units[index];}
+async function loadDashboard(){
+ const data=await(await api('/api/dashboard')).json();
+ const stats=$('dashboardStats');stats.innerHTML='';
+ const cards=[['Files',data.fileCount],['Total size',formatBytes(data.totalBytes)],['Registered packages',data.packageCount]];
+ for(const [label,value] of cards){const card=document.createElement('div');card.className='projectCard';const small=document.createElement('div');small.className='hint';small.textContent=label;const strong=document.createElement('div');strong.style.cssText='font-size:25px;font-weight:800;margin-top:6px';strong.textContent=value;card.append(small,strong);stats.append(card);}
+ const body=$('dashboardFiles');body.innerHTML='';
+ for(const file of data.recentFiles||[]){const tr=document.createElement('tr');for(const value of [file.path,formatBytes(file.size),new Date(file.modifiedUtc+'Z').toLocaleString()]){const td=document.createElement('td');td.style.cssText='padding:10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere';td.textContent=value;tr.append(td);}body.append(tr);}
+ if(!body.children.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.textContent='No project files yet.';td.style.padding='12px';tr.append(td);body.append(tr);}
+ const types=$('dashboardTypes');types.innerHTML='';
+ for(const item of data.extensions||[]){const row=document.createElement('div');row.className='projectCard';row.style.cssText='display:flex;justify-content:space-between;gap:12px';const name=document.createElement('strong');name.textContent=item.extension;const count=document.createElement('span');count.textContent=item.count+' files';row.append(name,count);types.append(row);}
+ if(!types.children.length)types.textContent='No file types to show.';
+ $('dashboardRoot').textContent=data.root;
+}
+$('dashboard').onclick=async()=>{showPanel('dashboardPanel');try{await loadDashboard();}catch(e){$('dashboardRoot').textContent=e.message;}};
+$('dashboardRefresh').onclick=()=>loadDashboard().catch(e=>$('dashboardRoot').textContent=e.message);
+$('dashboardOpenFiles').onclick=()=>{showPanel('');refresh().catch(e=>status(e.message,'error'));};
 $('community').onclick=async()=>{showPanel('communityPanel');await loadCommunity();};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>showPanel(''));
 $('communitySearch').addEventListener('input',renderCommunity);
