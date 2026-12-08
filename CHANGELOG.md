@@ -5,7 +5,7 @@
 - Added `ziplang pkg uninstall <name>` to remove an installed package from the project-local `packages/` directory with an explicit confirmation prompt.
 - Added a 0–100% uninstall progress indicator and `--yes` for AI/automation workflows.
 - Package manifest registration is removed only after filesystem cleanup succeeds; unregistered-only packages must still use `pkg remove`.
-- Added path-boundary checks, rejection of linked install roots, and safe removal of nested symbolic links without traversing their targets.
+- Added path-boundary checks, rejection of linked install roots, safe removal of nested symbolic links without traversing their targets, and explicit cleanup of the package root directory.
 - Preserved project source files, generated ZIP files, settings, and other packages; documented the difference between `pkg remove` and `pkg uninstall`.
 - Expanded the package CLI smoke test to install and uninstall a real GitHub repository package.
 
