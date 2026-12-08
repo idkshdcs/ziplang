@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">ZipLang avatar</title>
+  <desc id="desc">Monochrome archive document with zipper and code brackets.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#090909"/><stop offset=".55" stop-color="#202020"/><stop offset="1" stop-color="#080808"/></linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#c9c9c9"/><stop offset="1" stop-color="#777"/></linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f8f8f8"/><stop offset="1" stop-color="#8b8b8b"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <path d="M0 112 112 0h94L0 206zm512 194L306 512h-92L512 214z" fill="#fff" opacity=".035"/>
+  <path d="M95 174 48 256l47 82" fill="none" stroke="#d9d9d9" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m417 174 47 82-47 82" fill="none" stroke="#d9d9d9" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="256" cy="265" rx="164" ry="176" fill="none" stroke="#777" stroke-width="3" opacity=".32" transform="rotate(-24 256 265)"/>
+  <rect x="151" y="105" width="210" height="302" rx="34" fill="#000" opacity=".6" filter="url(#shadow)"/>
+  <path d="M166 116h133l49 49v213a26 26 0 0 1-26 26H166a26 26 0 0 1-26-26V142a26 26 0 0 1 26-26z" fill="url(#paper)"/>
+  <path d="M299 116v40a10 10 0 0 0 10 10h39" fill="#ededed"/>
+  <path d="M256 117v286" stroke="#242424" stroke-width="26" opacity=".94"/>
+  <g fill="#f7f7f7">
+    <rect x="240" y="145" width="32" height="12" rx="5"/><rect x="240" y="174" width="32" height="12" rx="5"/>
+    <rect x="240" y="203" width="32" height="12" rx="5"/><rect x="240" y="232" width="32" height="12" rx="5"/>
+    <rect x="240" y="261" width="32" height="12" rx="5"/>
+  </g>
+  <path d="M256 274c-18 0-31 13-31 30v42c0 17 13 30 31 30s31-13 31-30v-42c0-17-13-30-31-30z" fill="#181818"/>
+  <path d="M256 289v58" stroke="url(#metal)" stroke-width="12" stroke-linecap="round"/>
+  <path d="M239 309h34l-6 48h-22z" fill="none" stroke="#f3f3f3" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M112 425h288" stroke="#8b8b8b" opacity=".22" stroke-width="2"/>
+  <g fill="#aaa" opacity=".3"><rect x="73" y="90" width="13" height="13"/><rect x="95" y="90" width="7" height="7"/><rect x="415" y="409" width="14" height="14"/><rect x="439" y="409" width="8" height="8"/></g>
+</svg>
