@@ -2,9 +2,9 @@ using System.Text.RegularExpressions;
 
 static class ZipLangSyntax
 {
-    private static readonly Regex Assignment = new(@"^[A-Za-z_][A-Za-z0-9_]*\\s*=", RegexOptions.Compiled);
-    private static readonly Regex FileCommand = new(@"^(createfolder|createfile)\\s+.+$", RegexOptions.Compiled);
-    private static readonly Regex AddFile = new(@"^addfile\\s+.+?\\s*=\\s*.+$", RegexOptions.Compiled);
+    private static readonly Regex Assignment = new(@"^[A-Za-z_][A-Za-z0-9_]*\s*=", RegexOptions.Compiled);
+    private static readonly Regex FileCommand = new(@"^(createfolder|createfile)\s+.+$", RegexOptions.Compiled);
+    private static readonly Regex AddFile = new(@"^addfile\s+.+?\s*=\s*.+$", RegexOptions.Compiled);
 
     public static async Task CheckAsync(string path)
     {
@@ -12,6 +12,8 @@ static class ZipLangSyntax
         var tripleQuote = false;
         var blockIndent = -1;
         var blockKind = "";
+        var uiIndent = -1;
+
         for (var i = 0; i < lines.Length; i++)
         {
             var raw = lines[i];
@@ -20,7 +22,7 @@ static class ZipLangSyntax
 
             if (tripleQuote)
             {
-                if (trimmed.Contains("\\"\\"\\"")) tripleQuote = false;
+                if (trimmed.Contains("\"\"\"")) tripleQuote = false;
                 continue;
             }
 
@@ -28,10 +30,10 @@ static class ZipLangSyntax
             if (code.Length == 0) continue;
             var indent = raw.Length - raw.TrimStart().Length;
 
-            if (code.StartsWith("addfile ", StringComparison.Ordinal) ||
-                (code.StartsWith("\\\"", StringComparison.Ordinal) && blockKind == "codezip"))
+            if (code.StartsWith("addfile ", StringComparison.Ordinal))
             {
-                if (code.Contains("\\"\\"\\"")) tripleQuote = true;
+                if (code.Contains("\"\"\"") && !code[(code.IndexOf("\"\"\"", StringComparison.Ordinal) + 3)..].Contains("\"\"\""))
+                    tripleQuote = true;
                 continue;
             }
 
@@ -49,6 +51,7 @@ static class ZipLangSyntax
             }
             if (code == "}" || code == "},")
             {
+                if (blockKind.Length == 0) throw Error(i + 1, "Có dấu đóng block nhưng không có block đang mở.");
                 blockKind = "";
                 blockIndent = -1;
                 continue;
@@ -56,17 +59,15 @@ static class ZipLangSyntax
 
             if (blockKind.Length > 0 && indent <= blockIndent)
             {
-                blockKind = "";
-                blockIndent = -1;
+                throw Error(i + 1, $"Thiếu dấu đóng '}}' cho block {blockKind}.");
             }
 
             if (blockKind == "codezip")
             {
-                if (!Regex.IsMatch(code, @"^""[^""]+""\\s*:\\s*.+,?$"))
-                    throw Error(i + 1, "codezip yêu cầu key dạng \\"path\\": value.");
+                if (!Regex.IsMatch(code, "^\"[^\"]+\"\\s*:\\s*.+,?$"))
+                    throw Error(i + 1, "codezip yêu cầu key dạng \"path\": value.");
                 continue;
             }
-
             if (blockKind == "ui")
             {
                 if (!Assignment.IsMatch(code))
@@ -75,8 +76,19 @@ static class ZipLangSyntax
             }
 
             if (indent > 0)
-                throw Error(i + 1, "Thụt lề không hợp lệ: chỉ dùng thụt lề bên trong window/button/embed/card.");
+            {
+                if (uiIndent < 0 || indent <= uiIndent)
+                    throw Error(i + 1, "Thụt lề không hợp lệ hoặc không nằm trong UI block.");
+                if (Assignment.IsMatch(code) || code.StartsWith("text ", StringComparison.Ordinal) ||
+                    IsUiHeader(code) || code.StartsWith("input ", StringComparison.Ordinal))
+                {
+                    if (IsUiHeader(code)) uiIndent = indent;
+                    continue;
+                }
+                throw Error(i + 1, $"Không hiểu nội dung UI block: {code}");
+            }
 
+            uiIndent = -1;
             if (code.StartsWith("namezip", StringComparison.Ordinal) ||
                 code.StartsWith("buttondownloadzip", StringComparison.Ordinal) ||
                 code.StartsWith("theme =", StringComparison.Ordinal) ||
@@ -90,43 +102,40 @@ static class ZipLangSyntax
                 continue;
             }
 
-            if (FileCommand.IsMatch(code) || AddFile.IsMatch(code) ||
-                IsUiElement(code) || code.StartsWith("text ", StringComparison.Ordinal))
-            {
-                if (code.StartsWith("addfile ", StringComparison.Ordinal) && code.Contains("\\"\\"\\""))
-                    tripleQuote = true;
+            if (FileCommand.IsMatch(code) || IsUiHeader(code) ||
+                code.StartsWith("text ", StringComparison.Ordinal) ||
+                code.StartsWith("input ", StringComparison.Ordinal))
                 continue;
-            }
 
             throw Error(i + 1, $"Không nhận diện được câu lệnh '{code}'.");
         }
 
         if (tripleQuote) throw Error(lines.Length, "Chuỗi nhiều dòng thiếu dấu đóng triple-quote.");
+        if (blockKind.Length > 0) throw Error(lines.Length, $"Thiếu dấu đóng '}}' cho block {blockKind}.");
     }
 
-    private static bool IsUiElement(string line) =>
+    private static bool IsUiHeader(string line) =>
         (line.StartsWith("window ", StringComparison.Ordinal) ||
          line.StartsWith("button ", StringComparison.Ordinal) ||
          line.StartsWith("embed ", StringComparison.Ordinal) ||
-         line.StartsWith("card ", StringComparison.Ordinal) ||
-         line.StartsWith("input ", StringComparison.Ordinal)) &&
+         line.StartsWith("card ", StringComparison.Ordinal)) &&
         (line.EndsWith(':') || !line.StartsWith("window ", StringComparison.Ordinal));
 
     private static string StripComment(string line)
     {
-        var quote = '\\0';
+        var quote = '\0';
         var escaped = false;
         for (var i = 0; i < line.Length; i++)
         {
             var c = line[i];
             if (escaped) { escaped = false; continue; }
-            if (c == '\\\\' && quote != '\\0') { escaped = true; continue; }
-            if ((c == '"' || c == '\\'') && (quote == '\\0' || quote == c))
+            if (c == '\\' && quote != '\0') { escaped = true; continue; }
+            if ((c == '"' || c == '\'') && (quote == '\0' || quote == c))
             {
-                quote = quote == '\\0' ? c : '\\0';
+                quote = quote == '\0' ? c : '\0';
                 continue;
             }
-            if (c == '#' && quote == '\\0') return line[..i].TrimEnd();
+            if (c == '#' && quote == '\0') return line[..i].TrimEnd();
         }
         return line;
     }
