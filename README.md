@@ -97,6 +97,26 @@ ziplang pkg list
 
 `NOT VERIFIED` means no verification has been run. `VERIFYING` is shown while checks are in progress. `VERIFIED` means the repository archive passed ZipLang import/path-integrity checks, contains files, and has a recorded SHA-256 content fingerprint. `VERIFICATION FAILED` means the checks could not complete; the reason is shown in `pkg list`. Verification also flags common executable/script file extensions for manual review. This is a structural integrity check, **not** a malware scan, code audit, or guarantee that a package is safe. Re-run verification after changing the repository version.
 
+## UI themes and components
+
+Choose a built-in theme for the current project:
+
+```cmd
+ziplang ui theme list
+ziplang ui theme use ocean
+ziplang ui theme show
+```
+
+Available themes: `midnight`, `ocean`, `forest`, `sunrise`, and `minimal`. The selection is saved in `.ziplang/theme.json` and is project-local. Run `ziplang build main.zl` or `ziplang preview main.zl` again to regenerate the UI. A `ui = { ... }` block in `main.zl` takes precedence over saved theme values for properties it defines.
+
+List the built-in UI components:
+
+```cmd
+ziplang ui components
+```
+
+The current declarative component catalog includes `window`, `text`, `button`, `card`, `input`, and `embed`. Component templates and third-party executable plugins are not part of this phase; downloaded packages remain source-only and are never automatically executed.
+
 ## Language quick reference
 
 ```python
