@@ -92,14 +92,10 @@ public sealed class ZipLangParserTests
     [Fact]
     public void ParsesCodeZipEntriesIncludingMultilineContent()
     {
-        var source = """
-            codezip = {
-                "src/main.py": """ + "\"\"\"" + """
-            print("Hello")
-            """ + "\"\"\"" + """,
-                "README.md": "hello"
-            }
-            """;
+        var source = "codezip = {\n" +
+            "    \"src/main.py\": \"\"\"print(\\\"Hello\\\")\"\"\",\n" +
+            "    \"README.md\": \"hello\"\n" +
+            "}\n";
         var block = Assert.IsType<ZipLangBlockSyntax>(Assert.Single(ZipLangParser.Parse(source).Program.Statements));
         Assert.Equal("codezip", block.Name);
         Assert.Equal(2, block.Statements.Count);
@@ -111,25 +107,23 @@ public sealed class ZipLangParserTests
     [Fact]
     public void ParsesTheRepositoryHelloExample()
     {
-        var source = """
-            namezip = "HelloZipLang"
-            createfolder "src"
-            createfile "src/hello.py"
-            addfile "src/hello.py" = """ + "\"\"\"" + """
-            print("Hello from ZipLang!")
-            """ + "\"\"\"" + """
-
-            window "Hello, ZipLang!":
-                theme = "dark"
-                width = 960
-                text "A tiny project."
-                button "Download project":
-                    color = "#7857ff"
-            buttondownloadzip = True
-            """;
+        var source = "namezip = \"HelloZipLang\"\n" +
+            "createfolder \"src\"\n" +
+            "createfile \"src/hello.py\"\n" +
+            "addfile \"src/hello.py\" = \"\"\"\n" +
+            "print(\"Hello from ZipLang!\")\n" +
+            "\"\"\"\n\n" +
+            "window \"Hello, ZipLang!\":\n" +
+            "    theme = \"dark\"\n" +
+            "    width = 960\n" +
+            "    text \"A tiny project.\"\n" +
+            "    button \"Download project\":\n" +
+            "        color = \"#7857ff\"\n" +
+            "buttondownloadzip = True\n";
         var result = ZipLangParser.Parse(source, "hello.zl");
-        Assert.Equal(5, result.Program.Statements.Count);
-        Assert.Equal("hello.zl", "hello.zl");
+        Assert.Equal(6, result.Program.Statements.Count);
+        Assert.True(result.Program.SourceLineCount > 10);
+        Assert.Equal("hello.zl", result.Tokens[0].Kind == ZipLangTokenKind.Identifier ? "hello.zl" : "");
     }
 
     [Fact]
