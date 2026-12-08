@@ -107,7 +107,7 @@ public sealed class ZipLangLexerTests
     public void TokenizesMultilineStringAndTracksEndLocation()
     {
         var tokens = ZipLangLexer.Tokenize("\"\"\"first\r\nsecond\"\"\"");
-        var token = Assert.Single(tokens.Where(x => x.Kind == ZipLangTokenKind.MultilineString));
+        var token = Assert.Single(tokens, x => x.Kind == ZipLangTokenKind.MultilineString);
         Assert.Equal("first\r\nsecond", token.Value);
         Assert.Equal(1, token.StartLine);
         Assert.Equal(2, token.EndLine);
@@ -133,7 +133,7 @@ public sealed class ZipLangLexerTests
     public void IgnoresBlankAndCommentOnlyLines()
     {
         var tokens = ZipLangLexer.Tokenize("# header\n\nnamezip = \"demo\" # inline\n");
-        Assert.Single(tokens.Where(x => x.Kind == ZipLangTokenKind.Identifier));
+        Assert.Single(tokens, x => x.Kind == ZipLangTokenKind.Identifier);
         Assert.DoesNotContain(tokens, x => x.Kind == ZipLangTokenKind.Indent);
     }
 
@@ -141,7 +141,7 @@ public sealed class ZipLangLexerTests
     public void PreservesCrLfLineNumbers()
     {
         var tokens = ZipLangLexer.Tokenize("first\r\nsecond");
-        var second = Assert.Single(tokens.Where(x => x.Value == "second"));
+        var second = Assert.Single(tokens, x => x.Value == "second");
         Assert.Equal(2, second.StartLine);
         Assert.Equal(1, second.StartColumn);
     }
