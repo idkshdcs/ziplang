@@ -194,7 +194,9 @@ static class PreviewServer
                 if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) return false;
             }
             if (string.Equals(current, root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) break;
-            var parent = Path.GetDirectoryName(current);\n            if (parent is null) break;\n            current = parent;
+            var parent = Path.GetDirectoryName(current);
+            if (parent is null) break;
+            current = parent;
         }
         return true;
     }
