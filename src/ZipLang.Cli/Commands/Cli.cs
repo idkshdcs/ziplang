@@ -89,7 +89,7 @@ static class Cli
                         using (var archive = ZipFile.Open(tempZip, ZipArchiveMode.Create))
                         {
                             var root = Directory.GetCurrentDirectory();
-                            foreach (var source in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                            foreach (var source in ZipLangPathGuard.EnumerateFilesWithoutLinks(root))
                             {
                                 var relative = Path.GetRelativePath(root, source);
                                 var parts = relative.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.None);
