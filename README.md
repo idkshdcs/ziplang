@@ -167,7 +167,15 @@ ziplang preview main.zl
 # Optional custom port: ziplang preview main.zl --port 8080
 ```
 
-The preview command builds the web target, then serves only `127.0.0.1`. It does not expose the project to other devices on Wi-Fi or the public internet. Press Ctrl+C to stop it.
+By default, preview binds to `127.0.0.1` and is private to this computer. To open the generated UI on a phone, tablet, or another computer connected to the same Wi-Fi, explicitly enable LAN mode:
+
+```bash
+ziplang preview main.zl --lan
+```
+
+ZipLang prints one private URL per detected LAN IPv4 address. Open that URL on the other device; the URL contains a random 256-bit access token. The first visit exchanges the token for a short-lived browser-session cookie, and unauthenticated requests are rejected. Keep the URL private. LAN mode serves read-only web assets (GET/HEAD only), uses HTTP without TLS, and is intended only for a trusted private Wi-Fi network. Your router/firewall must allow connections to the displayed port (default `4784`). The token is regenerated every time the preview server starts and stops working when it exits. Press Ctrl+C to stop the server.
+
+This LAN option applies to the generated web preview. The developer workspace remains bound to localhost only.
 
 The workspace binds to localhost only and stores its current project in `ziplang-workspace/` under the current directory. It is a local developer tool, not a hosted multi-user service.
 
