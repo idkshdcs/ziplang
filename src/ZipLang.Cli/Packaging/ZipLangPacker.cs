@@ -52,7 +52,7 @@ internal static class ZipLangPacker
             var ignoreRules = ZipLangIgnoreRules.Load(root);
             using (var archive = ZipFile.Open(tempZip, ZipArchiveMode.Create))
             {
-                foreach (var source in ZipLangPathGuard.EnumerateFilesWithoutLinks(root))
+                foreach (var source in ZipLangPathGuard.EnumerateFilesWithoutLinks(root, ignoreRules.ShouldExclude))
                 {
                     var fullSourcePath = Path.GetFullPath(source);
                     var relative = Path.GetRelativePath(root, fullSourcePath);
