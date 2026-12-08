@@ -164,6 +164,113 @@ static class ZipLangPackages
         }
     }
 
+    public static async Task UninstallAsync(string name, bool assumeYes)
+    {
+        ValidateName(name);
+        var manifest = await ReadAsync();
+        var existing = manifest.Packages.Keys.FirstOrDefault(x => x.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (existing is null)
+            throw new InvalidOperationException($"Không tìm thấy package '{name}' trong manifest.");
+
+        var entry = manifest.Packages[existing];
+        if (string.IsNullOrWhiteSpace(entry.InstalledAtUtc))
+            throw new InvalidOperationException($"Package '{existing}' mới được đăng ký, chưa cài đặt. Dùng 'ziplang pkg remove {existing}' để bỏ đăng ký.");
+
+        var target = Path.GetFullPath(Path.Combine(InstallRoot, existing));
+        var installPrefix = InstallRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        if (!target.StartsWith(installPrefix, StringComparison.OrdinalIgnoreCase)
+            || !Path.GetDirectoryName(target)!.Equals(InstallRoot, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Từ chối gỡ: đường dẫn package nằm ngoài vùng packages/.");
+
+        if (Directory.Exists(target))
+        {
+            var rootAttributes = File.GetAttributes(target);
+            if ((rootAttributes & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Từ chối gỡ package vì thư mục gốc là symbolic link/reparse point.");
+        }
+        else if (File.Exists(target))
+        {
+            throw new IOException("Từ chối gỡ package vì đường dẫn cài đặt là file, không phải thư mục.");
+        }
+
+        Console.WriteLine($"Package: {existing}");
+        Console.WriteLine($"Install path: packages/{existing}/");
+        if (!assumeYes)
+        {
+            Console.Write($"Gỡ package này và chỉ các file bên trong thư mục trên? (y/N): ");
+            var answer = Console.ReadLine();
+            if (!string.Equals(answer, "y", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(answer, "yes", StringComparison.OrdinalIgnoreCase))
+            {
+                Console.WriteLine("Đã hủy Uninstall. Không có file nào bị thay đổi.");
+                return;
+            }
+        }
+
+        if (Directory.Exists(target))
+        {
+            var files = new List<string>();
+            var directories = new List<string>();
+            CollectInstallEntries(target, files, directories);
+            var total = files.Count + directories.Count;
+            var completed = 0;
+
+            foreach (var file in files)
+            {
+                File.Delete(file);
+                completed++;
+                PrintUninstallProgress(completed, total);
+            }
+
+            foreach (var directory in directories.OrderByDescending(x => x.Length))
+            {
+                var attributes = File.GetAttributes(directory);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    Directory.Delete(directory);
+                else
+                    Directory.Delete(directory, false);
+                completed++;
+                PrintUninstallProgress(completed, total);
+            }
+            if (total == 0) PrintUninstallProgress(1, 1);
+            Console.WriteLine();
+        }
+
+        // Remove the manifest entry only after filesystem cleanup succeeds.
+        manifest.Packages.Remove(existing);
+        await WriteAsync(manifest);
+        Console.WriteLine($"✓ Đã gỡ package '{existing}'.");
+        Console.WriteLine("  File ZIP, source code và cấu hình khác của project được giữ nguyên.");
+    }
+
+    private static void CollectInstallEntries(string directory, List<string> files, List<string> directories)
+    {
+        foreach (var path in Directory.EnumerateFileSystemEntries(directory))
+        {
+            var attributes = File.GetAttributes(path);
+            var isDirectory = (attributes & FileAttributes.Directory) != 0;
+            var isLink = (attributes & FileAttributes.ReparsePoint) != 0;
+            if (isDirectory)
+            {
+                if (!isLink) CollectInstallEntries(path, files, directories);
+                directories.Add(path);
+            }
+            else
+            {
+                files.Add(path);
+            }
+        }
+    }
+
+    private static void PrintUninstallProgress(int completed, int total)
+    {
+        var percent = total <= 0 ? 100 : (int)Math.Round(completed * 100d / total);
+        const int width = 24;
+        var filled = percent * width / 100;
+        Console.Write($"\rUninstalling [{new string('#', filled)}{new string('-', width - filled)}] {percent,3}%");
+    }
+
     public static async Task RemoveAsync(string name)
     {
         ValidateName(name);
