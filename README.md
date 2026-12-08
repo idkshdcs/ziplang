@@ -343,42 +343,55 @@ Replace `YOUR-USERNAME` with your GitHub account. After the push, the included A
 
 ## GitHub Actions
 
-The workflow at `.github/workflows/ziplang.yml` builds the CLI and sample project when `.zl` files or runtime source change. The Linux job uploads the web and generated desktop project artifacts; the Windows job compiles the generated WPF project.
+The workflow at `.github/workflows/ziplang.yml` runs Windows and Ubuntu builds plus integration smoke tests for the CLI, GitHub import, package manager, Vault, Workspace, LAN preview, and ZIP packaging. The Windows job also compiles the generated WPF project. Release packaging is handled separately by `.github/workflows/release-runtime.yml`; tagged releases are configured to include SHA-256 checksums and GitHub build-provenance attestations. The release workflow has not yet been exercised on a public version tag.
 
 ## Repository layout
 
 ```text
-src/ZipLang.Cli/          CLI + ZipLang interpreter + generators
-src/ZipLang.LimitServer/  shared IP-based export quota API
-build.bat                 Windows CLI build helper
-ziplang.bat               Windows CLI command wrapper
-start-limit-server.bat    Windows quota-server launcher
+src/ZipLang.Cli/
+  Commands/               CLI command routing
+  Runtime/                syntax checker and interpreter
+  Project/                starter project definitions
+  Generators/UI/          UI themes and component catalog
+  Integrations/
+    GitHub/               Git, import, and project registry
+    Registry/             community package catalog
+    Community/             community service client
+    Quota/                optional quota client
+  Packages/               package install, verify, remove, uninstall
+  Workspace/              local Workspace and preview servers
+  Security/                Vault and path/reparse-point guards
+src/ZipLang.LimitServer/  optional experimental quota API
+tests/                    smoke test scripts
 examples/                 sample .zl programs
-.github/workflows/        GitHub Actions workflow
-docs/                     language and roadmap documentation
+docs/                     architecture, language, and project plan
+.github/workflows/        CI and runtime release workflows
 ```
 
 ## Roadmap
 
 - [x] Phase 9: project theme presets and built-in UI component catalog
-- [x] Phase 9: responsive image/video, external link, badge and divider components
-- [x] CLI command skeleton and Python-like `.zl` file format
+- [x] Phase 9.1: Package Manager install, verify, remove, and safe uninstall
+- [x] Phase 10: group CLI source into responsibility-based modules
+- [x] Phase 11: shared path guard, Workspace origin checks, symlink protection, and secret-safe exports
+- [x] Phase 12: release checksum and GitHub build-provenance workflow configured
+- [x] CLI command skeleton and declarative Python-inspired `.zl` project-description syntax
 - [x] Create folder/file and write file content
-- [x] Basic UI tree: window, text, card, input, button, embed
-- [x] Web output and WPF/WebView2 desktop project output
-- [x] Git clone and authenticated git push helper
-- [x] Optional 10 ZIP/hour/IP quota API
-- [ ] Full expression parser, variables, functions, conditionals, loops, imports
-- [x] `codezip` mapping literal for multi-file projects
-- [ ] richer data types
+- [x] Basic UI tree and web/WPF output generation
+- [x] Git clone and authenticated Git push helper
+- [x] Optional 10 ZIP/hour/IP quota API (**experimental; not production-grade**)
 - [x] Git-backed Community Package Registry (search, details, install by name)
-- [ ] Theme/component/plugin package system
-- [ ] Real button event bindings and interactive embed components
-- [x] Public GitHub URL import and branch selection via `/tree/branch`
-- [x] Local visual workspace: import, file list/editor, save, ZIP export
-- [x] Community ZIP Hub MVP: project submissions, language catalog, search/filter, repository ZIP download, and direct import
-- [ ] GitHub API import for private repos, PR workflow
-- [ ] Automated tests, signed releases, and Windows CI validation
+- [x] Public and token-authenticated private GitHub repository import
+- [x] Local visual Workspace: import, file list/editor, save, ZIP export
+- [x] Community ZIP Hub MVP: submissions, language catalog, search/filter, repository ZIP download, and direct import
+- [x] Windows and Ubuntu CI integration smoke tests, including WPF output and Workspace security checks
+- [ ] Full expression parser, runtime variables, functions, conditionals, loops, and source-level imports
+- [ ] Richer data types and scoped runtime semantics
+- [ ] Dedicated unit-test project and coverage reporting
+- [ ] Automated GitHub Pull Request creation workflow
+- [ ] Theme/component/plugin package system and real UI event bindings
+- [ ] Authenticode code signing for Windows binaries (requires a signing certificate)
+- [ ] Exercise the release workflow on a tagged version before declaring public release publishing verified
 
 ## License
 
