@@ -91,4 +91,35 @@ public sealed class ZipLangPackerTests
         }
     }
 
+    [Fact]
+    public void DirectoryEnumeratorDoesNotDescendIntoPrunedDirectories()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-enumeration-test-" + Guid.NewGuid().ToString("N"));
+        var source = Path.Combine(root, "source");
+        Directory.CreateDirectory(Path.Combine(source, "generated", "cache", "deep"));
+        Directory.CreateDirectory(Path.Combine(source, "src"));
+        File.WriteAllText(Path.Combine(source, "generated", "cache", "deep", "large.bin"), "ignored");
+        File.WriteAllText(Path.Combine(source, "src", "main.zl"), "kept");
+        var visitedDirectories = new List<string>();
+
+        try
+        {
+            var files = ZipLangPathGuard.EnumerateFilesWithoutLinks(source, relative =>
+            {
+                visitedDirectories.Add(relative);
+                return relative.Equals("generated", StringComparison.Ordinal);
+            }).ToArray();
+
+            Assert.Contains("generated", visitedDirectories);
+            Assert.DoesNotContain("generated/cache", visitedDirectories);
+            Assert.DoesNotContain(files, path => path.Contains($"{Path.DirectorySeparatorChar}generated{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+            Assert.Contains(files, path => path.EndsWith(Path.Combine("src", "main.zl"), StringComparison.Ordinal));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
 }
