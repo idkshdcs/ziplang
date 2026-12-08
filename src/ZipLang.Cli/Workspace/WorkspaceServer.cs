@@ -46,7 +46,7 @@ static class WorkspaceServer
             response.Headers["Cache-Control"] = "no-store";
 
             var host = request.Url?.Host;
-            if (host is not ("127.0.0.1" or "localhost"))
+            if (host is not ("127.0.0.1" or "localhost") || request.Url?.Port != port)
             {
                 await JsonAsync(response, 403, new { error = "Workspace accepts localhost requests only." });
                 return;
@@ -64,7 +64,7 @@ static class WorkspaceServer
                 }
             }
 
-            if (request.HttpMethod is "POST" or "PUT"
+            if ((request.HttpMethod is "POST" or "PUT")
                 && string.Equals(request.Headers["Sec-Fetch-Site"], "cross-site", StringComparison.OrdinalIgnoreCase))
             {
                 await JsonAsync(response, 403, new { error = "Cross-site Workspace mutations are not allowed." });
