@@ -38,7 +38,7 @@ The CLI is the core product. Workspace is a local convenience interface, not a s
 
 **Goal:** Replace ad-hoc line scanning with a real language pipeline.
 
-- Lexer and source spans.
+- [x] Initial source-aware lexer and token source spans (foundation only; not yet wired into production parsing).
 - Parser and AST for the existing syntax first.
 - Structured syntax diagnostics.
 - Interpreter separated from parsing.
