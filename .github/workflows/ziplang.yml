@@ -92,6 +92,30 @@ jobs:
           Set-Content -Path $invalid -Value 'mystery_command "not supported"' -NoNewline
           $bad = Start-Process dotnet -ArgumentList @("run", "--project", "src/ZipLang.Cli/ZipLang.Cli.csproj", "--configuration", "Release", "--no-build", "--", "check", $invalid) -Wait -PassThru -NoNewWindow
           if ($bad.ExitCode -eq 0) { throw "Syntax checker accepted an unsupported command." }
+      - name: Smoke test localhost web preview
+        shell: pwsh
+        run: |
+          $projectRoot = Join-Path $env:RUNNER_TEMP "ziplang-preview-smoke"
+          New-Item -ItemType Directory -Force -Path $projectRoot | Out-Null
+          Copy-Item "examples/hello.zl" (Join-Path $projectRoot "main.zl")
+          Push-Location $projectRoot
+          $proc = $null
+          try {
+            $cli = (Resolve-Path (Join-Path $env:GITHUB_WORKSPACE "src/ZipLang.Cli/ZipLang.Cli.csproj")).Path
+            $proc = Start-Process dotnet -ArgumentList @("run", "--project", $cli, "--configuration", "Release", "--no-build", "--", "preview", "main.zl", "--port", "4785") -PassThru
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              Start-Sleep -Seconds 1
+              try {
+                $page = Invoke-WebRequest -Uri "http://127.0.0.1:4785/" -TimeoutSec 2
+                if ($page.StatusCode -eq 200 -and $page.Content.Contains("Hello, ZipLang!")) { $ready = $true; break }
+              } catch {}
+            }
+            if (!$ready) { throw "ZipLang localhost preview did not become ready." }
+          } finally {
+            if ($null -ne $proc) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+            Pop-Location
+          }
       - name: Smoke test local workspace HTTP server
         shell: pwsh
         env:
