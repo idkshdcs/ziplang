@@ -195,7 +195,9 @@ ZipLang 0.2.1 — Python-like project & UI language
   ziplang pkg install [name]        Cài package vào packages/ (không tên = cài tất cả)
   ziplang pkg list                  Liệt kê package và trạng thái xác minh
   ziplang pkg verify [name]         Kiểm tra repository package; bỏ tên = kiểm tra tất cả
-  ziplang pkg remove <name>         Bỏ đăng ký package (giữ lại file đã cài)\n  ziplang pkg uninstall <name>      Gỡ file package đã cài, xác nhận trước khi xóa\n  ziplang pkg uninstall <name> --yes  Gỡ package không hỏi (dành cho AI/automation)
+  ziplang pkg remove <name>         Bỏ đăng ký package (giữ lại file đã cài)
+  ziplang pkg uninstall <name>      Gỡ file package đã cài, xác nhận trước khi xóa
+  ziplang pkg uninstall <name> --yes  Gỡ package không hỏi (dành cho AI/automation)
   ziplang key                       Hiển thị secret key để chia sẻ riêng
   ziplang secure-pack <zip> <zlp>   Mã hóa ZIP thành gói .zlp
   ziplang secure-unpack <zlp> <zip> Giải mã gói .zlp
