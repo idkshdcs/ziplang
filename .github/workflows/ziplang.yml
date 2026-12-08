@@ -268,6 +268,28 @@ jobs:
             if (!$ready) { throw "Workspace server did not become ready." }
             $files = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/files"
             if ($null -eq $files.files) { throw "Workspace file API returned an invalid response." }
+
+            $csrf = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -Headers @{ Origin = "http://evil.example" } -ContentType "application/json" -Body '{"path":"csrf.txt","content":"blocked"}' -SkipHttpErrorCheck
+            if ($csrf.StatusCode -ne 403) { throw "Workspace must reject cross-origin mutation requests." }
+
+            $traversal = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -ContentType "application/json" -Body '{"path":"../ziplang-workspace-escape.txt","content":"blocked"}' -SkipHttpErrorCheck
+            if ($traversal.StatusCode -ne 400) { throw "Workspace must reject paths that escape its root." }
+            if (Test-Path (Join-Path $env:GITHUB_WORKSPACE "ziplang-workspace-escape.txt")) { throw "Workspace path traversal wrote outside its root." }
+
+            if ($IsLinux) {
+              $workspaceRoot = Join-Path $env:GITHUB_WORKSPACE "ziplang-workspace"
+              $outsideRoot = Join-Path $env:RUNNER_TEMP "ziplang-workspace-outside"
+              New-Item -ItemType Directory -Force -Path $outsideRoot | Out-Null
+              New-Item -ItemType SymbolicLink -Path (Join-Path $workspaceRoot "escape") -Target $outsideRoot | Out-Null
+              try {
+                $linked = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -ContentType "application/json" -Body '{"path":"escape/owned.txt","content":"blocked"}' -SkipHttpErrorCheck
+                if ($linked.StatusCode -ne 400) { throw "Workspace must reject paths through symbolic links." }
+                if (Test-Path (Join-Path $outsideRoot "owned.txt")) { throw "Workspace wrote through a symbolic link." }
+              } finally {
+                Remove-Item (Join-Path $workspaceRoot "escape") -Force -ErrorAction SilentlyContinue
+              }
+            }
+
             $community = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/community"
             if ($community.languages -notcontains "Python") { throw "Python must be present in the Community language catalog." }
             if ($community.languages.Count -lt 1 -or $community.pythonLanguageSharePercent -lt 2) { throw "Python language share must be at least 2%." }
