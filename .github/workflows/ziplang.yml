@@ -118,10 +118,10 @@ jobs:
             $unauthorized = Invoke-WebRequest -Uri ("http://" + ([uri]$url).Host + ":4785/") -SkipHttpErrorCheck
             if ($unauthorized.StatusCode -ne 401) { throw "LAN preview must reject clients without the access token." }
             $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-            $first = Invoke-WebRequest -Uri $url -WebSession $session -MaximumRedirection 0 -SkipHttpErrorCheck
-            if ($first.StatusCode -ne 302) { throw "LAN token URL did not establish a session cookie." }
+            $first = Invoke-WebRequest -Uri $url -WebSession $session
+            if ($first.StatusCode -ne 200 -or !$first.Content.Contains("Hello, ZipLang!")) { throw "Token URL did not authenticate and serve the generated page." }
             $page = Invoke-WebRequest -Uri ("http://" + ([uri]$url).Host + ":4785/") -WebSession $session
-            if ($page.StatusCode -ne 200 -or !$page.Content.Contains("Hello, ZipLang!")) { throw "Authenticated LAN preview did not serve the generated page." }
+            if ($page.StatusCode -ne 200 -or !$page.Content.Contains("Hello, ZipLang!")) { throw "Authenticated LAN session cookie was not accepted." }
           } finally {
             if ($null -ne $proc) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
             Pop-Location
