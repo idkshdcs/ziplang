@@ -11,6 +11,17 @@
 - **CLI:** run locally with the .NET 10 SDK.
 - **GitHub Actions:** build `.zl` projects in a repository using the included workflow.
 
+## Releases and artifact integrity
+
+The runtime release workflow publishes self-contained `win-x64` and `linux-x64` archives. Each archive is smoke-tested, accompanied by a SHA-256 checksum, and receives a GitHub build-provenance attestation.
+
+Verify the downloaded archive before extracting it:
+
+- Windows: compare `(Get-FileHash .\\ZipLang-win-x64.zip -Algorithm SHA256).Hash` with the value in `ZipLang-win-x64.zip.sha256`.
+- Linux: run `sha256sum -c ZipLang-linux-x64.tar.gz.sha256`.
+
+The Windows executable is **not currently Authenticode code-signed** because the project has no signing certificate. GitHub provenance attests how the archive was built; it is not a replacement for Windows publisher signing or an antivirus scan.
+
 ## UI output modes
 
 - **Web:** generates `dist/web/index.html` with CSS and JavaScript.
