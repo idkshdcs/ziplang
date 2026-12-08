@@ -89,22 +89,6 @@ jobs:
         with:
           subject-path: ZipLang-linux-x64.tar.gz
 
-      - name: Attach Windows assets to GitHub Release
-        if: matrix.rid == 'win-x64' && startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            ZipLang-win-x64.zip
-            ZipLang-win-x64.zip.sha256
-
-      - name: Attach Linux assets to GitHub Release
-        if: matrix.rid == 'linux-x64' && startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            ZipLang-linux-x64.tar.gz
-            ZipLang-linux-x64.tar.gz.sha256
-
       - name: Upload Windows workflow artifacts
         if: matrix.rid == 'win-x64'
         uses: actions/upload-artifact@v4
@@ -124,3 +108,26 @@ jobs:
             ZipLang-linux-x64.tar.gz
             ZipLang-linux-x64.tar.gz.sha256
           retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download platform archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ZipLang-*
+          path: release-assets
+          merge-multiple: true
+      - name: Attach all verified archives to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/ZipLang-win-x64.zip
+            release-assets/ZipLang-win-x64.zip.sha256
+            release-assets/ZipLang-linux-x64.tar.gz
+            release-assets/ZipLang-linux-x64.tar.gz.sha256
