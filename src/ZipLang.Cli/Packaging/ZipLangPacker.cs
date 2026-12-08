@@ -49,6 +49,7 @@ internal static class ZipLangPacker
         try
         {
             await LimitClient.CheckAsync();
+            var ignoreRules = ZipLangIgnoreRules.Load(root);
             using (var archive = ZipFile.Open(tempZip, ZipArchiveMode.Create))
             {
                 foreach (var source in ZipLangPathGuard.EnumerateFilesWithoutLinks(root))
@@ -56,17 +57,10 @@ internal static class ZipLangPacker
                     var fullSourcePath = Path.GetFullPath(source);
                     var relative = Path.GetRelativePath(root, fullSourcePath);
                     var normalized = relative.Replace('\\', '/');
-                    var parts = normalized.Split('/');
 
-                    // Exclude build metadata and the exact archives produced by this
-                    // command, but keep user-owned ZIP assets inside the project.
-                    if (parts.Any(x =>
-                        x.Equals(".git", StringComparison.OrdinalIgnoreCase) ||
-                        x.Equals("bin", StringComparison.OrdinalIgnoreCase) ||
-                        x.Equals("obj", StringComparison.OrdinalIgnoreCase) ||
-                        x.Equals(".vs", StringComparison.OrdinalIgnoreCase)))
-                        continue;
-                    if (normalized.Equals(".ziplang/secret.key", StringComparison.OrdinalIgnoreCase))
+                    // Keep user-owned ZIP assets, but apply portable defaults and
+                    // project-specific exclusions before writing any archive entry.
+                    if (ignoreRules.ShouldExclude(normalized))
                         continue;
                     if (fullSourcePath.Equals(zipPath, PathComparison) ||
                         fullSourcePath.Equals(tempZip, PathComparison) ||
