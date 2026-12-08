@@ -30,10 +30,12 @@ static class Cli
                 case "package":
                     if (args.Length >= 4 && args[1] == "add") await ZipLangPackages.AddAsync(args[2], args[3]);
                     else if (args.Length == 2 && args[1] == "list") await ZipLangPackages.ListAsync();
+                    else if (args.Length == 2 && args[1] == "verify") await ZipLangPackages.VerifyAsync(null);
+                    else if (args.Length == 3 && args[1] == "verify") await ZipLangPackages.VerifyAsync(args[2]);
                     else if (args.Length == 3 && args[1] == "install") await ZipLangPackages.InstallAsync(args[2]);
                     else if (args.Length == 2 && args[1] == "install") await ZipLangPackages.InstallAsync(null);
                     else if (args.Length == 3 && args[1] == "remove") await ZipLangPackages.RemoveAsync(args[2]);
-                    else throw new ArgumentException("Usage: ziplang pkg add <name> <github-url> | pkg install [name] | pkg list | pkg remove <name>");
+                    else throw new ArgumentException("Usage: ziplang pkg add <name> <github-url> | pkg install [name] | pkg list | pkg verify [name] | pkg remove <name>");
                     return 0;
                 case "registry":
                     if (args.Length == 3 && args[1] == "set") await ZipLangRegistry.SetRegistryAsync(args[2]);
@@ -172,7 +174,8 @@ ZipLang 0.1.0 — Python-like project & UI language
   ziplang registry set <url>        Đổi GitHub registry
   ziplang pkg add <name> <github-url>  Đăng ký package cộng đồng
   ziplang pkg install [name]        Cài package vào packages/ (không tên = cài tất cả)
-  ziplang pkg list                  Liệt kê package đã đăng ký
+  ziplang pkg list                  Liệt kê package và trạng thái xác minh
+  ziplang pkg verify [name]         Kiểm tra repository package; bỏ tên = kiểm tra tất cả
   ziplang pkg remove <name>         Bỏ đăng ký package (giữ lại file đã cài)
   ziplang key                       Hiển thị secret key để chia sẻ riêng
   ziplang secure-pack <zip> <zlp>   Mã hóa ZIP thành gói .zlp
