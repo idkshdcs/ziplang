@@ -29,9 +29,13 @@ static class GitHubImporter
             throw new InvalidOperationException("Không xác định được branch của repository.");
 
         var target = Path.GetFullPath(string.IsNullOrWhiteSpace(destination) ? repo : destination);
+        if (Directory.Exists(target) && (File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Refusing to import into a symbolic-link/reparse-point destination.");
         if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
             throw new IOException($"Thư mục đích đã tồn tại và không trống: {target}");
         Directory.CreateDirectory(target);
+        if ((File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Refusing to import into a symbolic-link/reparse-point destination.");
 
         var tempZip = Path.Combine(Path.GetTempPath(), $"ziplang-import-{Guid.NewGuid():N}.zip");
         try
