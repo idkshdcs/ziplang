@@ -127,6 +127,49 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Community Registry search failed" }
           $missing = Start-Process dotnet -ArgumentList @("run", "--project", "src/ZipLang.Cli/ZipLang.Cli.csproj", "--configuration", "Release", "--no-build", "--", "pkg", "info", "does-not-exist") -Wait -PassThru -NoNewWindow
           if ($missing.ExitCode -eq 0) { throw "Registry info unexpectedly accepted an unknown package." }
+      - name: Test project themes and UI component catalog
+        shell: pwsh
+        run: |
+          $project = Join-Path $env:RUNNER_TEMP "ziplang-theme-smoke"
+          New-Item -ItemType Directory -Force -Path $project | Out-Null
+          Push-Location $project
+          try {
+            $cli = (Resolve-Path (Join-Path $env:GITHUB_WORKSPACE "src/ZipLang.Cli/ZipLang.Cli.csproj")).Path
+            @'
+namezip = "ThemeSmoke"
+ui = {
+    theme = "dark"
+    background = "#071b2c"
+    panel = "#102b42"
+    accent = "#22b8cf"
+    color = "#e8f7ff"
+    font = "Inter,system-ui,sans-serif"
+    radius = "16"
+    maxwidth = "1040"
+}
+text "Theme smoke test"
+'@ | Set-Content -Path "main.zl" -Encoding utf8
+            dotnet run --project $cli --configuration Release --no-build -- ui theme list
+            if ($LASTEXITCODE -ne 0) { throw "ui theme list failed" }
+            dotnet run --project $cli --configuration Release --no-build -- ui theme use ocean
+            if ($LASTEXITCODE -ne 0) { throw "ui theme use failed" }
+            $theme = Get-Content ".ziplang/theme.json" -Raw | ConvertFrom-Json
+            if ($theme.name -ne "ocean" -or $theme.properties.accent -ne "#22b8cf") { throw "Theme config was not saved correctly." }
+            dotnet run --project $cli --configuration Release --no-build -- ui theme show
+            if ($LASTEXITCODE -ne 0) { throw "ui theme show failed" }
+            dotnet run --project $cli --configuration Release --no-build -- ui components
+            if ($LASTEXITCODE -ne 0) { throw "ui components failed" }
+            dotnet run --project $cli --configuration Release --no-build -- check main.zl
+            if ($LASTEXITCODE -ne 0) { throw "Theme smoke source failed syntax check" }
+            dotnet run --project $cli --configuration Release --no-build -- build main.zl --target web
+            if ($LASTEXITCODE -ne 0) { throw "Theme smoke build failed" }
+            $html = Get-Content "dist/web/index.html" -Raw
+            if (!$html.Contains("--bg:#071b2c") -or !$html.Contains("--accent:#22b8cf")) { throw "Saved theme values were not applied to generated CSS." }
+            $invalid = Start-Process dotnet -ArgumentList @("run", "--project", $cli, "--configuration", "Release", "--no-build", "--", "ui", "theme", "use", "not-a-theme") -Wait -PassThru -NoNewWindow
+            if ($invalid.ExitCode -eq 0) { throw "Unknown theme was accepted." }
+          } finally {
+            Pop-Location
+          }
       - name: Verify CLI help
         run: dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- help
       - name: Test ZipLang syntax checker
