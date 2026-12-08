@@ -30,12 +30,14 @@ static class Cli
                 case "package":
                     if (args.Length >= 4 && args[1] == "add") await ZipLangPackages.AddAsync(args[2], args[3]);
                     else if (args.Length == 2 && args[1] == "list") await ZipLangPackages.ListAsync();
+                    else if (args.Length >= 2 && args[1] == "search") await ZipLangCommunityRegistry.SearchAsync(string.Join(" ", args.Skip(2)));
+                    else if (args.Length == 3 && args[1] == "info") await ZipLangCommunityRegistry.InfoAsync(args[2]);
                     else if (args.Length == 2 && args[1] == "verify") await ZipLangPackages.VerifyAsync(null);
                     else if (args.Length == 3 && args[1] == "verify") await ZipLangPackages.VerifyAsync(args[2]);
                     else if (args.Length == 3 && args[1] == "install") await ZipLangPackages.InstallAsync(args[2]);
                     else if (args.Length == 2 && args[1] == "install") await ZipLangPackages.InstallAsync(null);
                     else if (args.Length == 3 && args[1] == "remove") await ZipLangPackages.RemoveAsync(args[2]);
-                    else throw new ArgumentException("Usage: ziplang pkg add <name> <github-url> | pkg install [name] | pkg list | pkg verify [name] | pkg remove <name>");
+                    else throw new ArgumentException("Usage: ziplang pkg search [query] | pkg info <name> | pkg add <name> <github-url> | pkg install [name] | pkg list | pkg verify [name] | pkg remove <name>");
                     return 0;
                 case "registry":
                     if (args.Length == 3 && args[1] == "set") await ZipLangRegistry.SetRegistryAsync(args[2]);
@@ -172,6 +174,8 @@ ZipLang 0.1.0 — Python-like project & UI language
   ziplang branch list               Liệt kê mapping file/branch
   ziplang sync                      Tải từng file từ branch đã chọn
   ziplang registry set <url>        Đổi GitHub registry
+  ziplang pkg search [query]       Tìm thư viện trong Community Registry
+  ziplang pkg info <name>          Xem thông tin và trạng thái xác minh
   ziplang pkg add <name> <github-url>  Đăng ký package cộng đồng
   ziplang pkg install [name]        Cài package vào packages/ (không tên = cài tất cả)
   ziplang pkg list                  Liệt kê package và trạng thái xác minh

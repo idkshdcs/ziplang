@@ -45,10 +45,22 @@ static class ZipLangPackages
         var selected = string.IsNullOrWhiteSpace(name)
             ? manifest.Packages.ToArray()
             : manifest.Packages.Where(x => x.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (selected.Length == 0 && !string.IsNullOrWhiteSpace(name))
+        {
+            var catalogPackage = await ZipLangCommunityRegistry.FindAsync(name);
+            if (catalogPackage is null)
+                throw new InvalidOperationException($"Không tìm thấy '{name}' trong project hoặc Community Registry. Dùng 'ziplang pkg search <từ-khóa>'.");
+            ValidateRepository(catalogPackage.Repository);
+            if (!manifest.Packages.ContainsKey(catalogPackage.Name))
+            {
+                manifest.Packages.Add(catalogPackage.Name, new PackageEntry { Repository = catalogPackage.Repository });
+                await WriteAsync(manifest);
+            }
+            manifest = await ReadAsync();
+            selected = manifest.Packages.Where(x => x.Key.Equals(catalogPackage.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        }
         if (selected.Length == 0)
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(name)
-                ? "Chưa có package nào. Dùng 'ziplang pkg add <name> <github-url>'."
-                : $"Không tìm thấy package '{name}' trong manifest.");
+            throw new InvalidOperationException("Chưa có package nào. Dùng 'ziplang pkg add <name> <github-url>'.");
 
         Directory.CreateDirectory(InstallRoot);
         foreach (var item in selected)

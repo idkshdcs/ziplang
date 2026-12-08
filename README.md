@@ -78,6 +78,16 @@ Packages are installed under `packages/<name>/`. The manifest is stored in `.zip
 
 Package repositories are downloaded as source files only. ZipLang does not execute package install scripts or automatically run downloaded code. Review community source before using it. Private GitHub repositories require a suitable `GITHUB_TOKEN`.
 
+The shared catalog is hosted as a public JSON file in this repository; no paid service or GitHub sign-in is needed to browse public packages. Search and install by name:
+
+```cmd
+ziplang pkg search ui
+ziplang pkg info ui-kit
+ziplang pkg install ui-kit
+```
+
+The first two commands read `registry/index.json`. Installing a name not already registered in the project resolves it from the Community Registry automatically. The initial catalog is intentionally empty until community submissions are reviewed. To submit a package, open a Pull Request following [registry/README.md](registry/README.md). New submissions must be `NOT VERIFIED`; only maintainers can grant the registry's `VERIFIED` status after review. This review label is separate from the local snapshot check performed by `ziplang pkg verify`.
+
 Verify packages before using them:
 
 ```cmd
@@ -310,6 +320,7 @@ docs/                     language and roadmap documentation
 - [ ] Full expression parser, variables, functions, conditionals, loops, imports
 - [x] `codezip` mapping literal for multi-file projects
 - [ ] richer data types
+- [x] Git-backed Community Package Registry (search, details, install by name)
 - [ ] Theme/component/plugin package system
 - [ ] Real button event bindings and interactive embed components
 - [x] Public GitHub URL import and branch selection via `/tree/branch`

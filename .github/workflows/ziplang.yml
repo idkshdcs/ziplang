@@ -118,6 +118,15 @@ jobs:
           } finally {
             Pop-Location
           }
+      - name: Test Community Registry search and package lookup
+        shell: pwsh
+        env:
+          ZIPLANG_REGISTRY_URL: https://raw.githubusercontent.com/idkshdcs/ziplang/phase8-community-registry/registry/index.json
+        run: |
+          dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- pkg search ziplang
+          if ($LASTEXITCODE -ne 0) { throw "Community Registry search failed" }
+          $missing = Start-Process dotnet -ArgumentList @("run", "--project", "src/ZipLang.Cli/ZipLang.Cli.csproj", "--configuration", "Release", "--no-build", "--", "pkg", "info", "does-not-exist") -Wait -PassThru -NoNewWindow
+          if ($missing.ExitCode -eq 0) { throw "Registry info unexpectedly accepted an unknown package." }
       - name: Verify CLI help
         run: dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- help
       - name: Test ZipLang syntax checker
