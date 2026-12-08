@@ -31,7 +31,7 @@ static class Examples
             title = "My Project"
             description = "Built with ZipLang"
             color = "#7857ff"
-            footer = "ZipLang 0.1.0"
+            footer = "ZipLang 0.2.2"
 
     buttondownloadzip = True
     """";
