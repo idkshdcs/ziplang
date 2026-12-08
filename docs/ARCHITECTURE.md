@@ -4,7 +4,7 @@
 
 ZipLang is a **local-first project builder and ZIP packaging language**. The CLI is the core product. Workspace and Preview are local interfaces over the same project; GitHub, Registry, Vault, Community, and quota are optional integrations.
 
-See [PROJECT_PLAN.md](PROJECT_PLAN.md) for scope, priorities, target layout, and staged refactor milestones.
+See [ROADMAP.md](ROADMAP.md) for release scope and gates, [PROJECT_PLAN.md](PROJECT_PLAN.md) for implementation priorities, and [SPECIFICATION.md](SPECIFICATION.md) for the current language contract.
 
 ## Current source layout
 
@@ -43,6 +43,13 @@ This is a structural grouping step. It does not yet claim that each area has an 
 - Workspace must bind to loopback by default. LAN preview is a separate explicit opt-in and must remain read-only and token-protected.
 - Forwarded client IP headers are untrusted unless the immediate proxy is explicitly configured as trusted.
 - The quota JSON store is single-process development infrastructure. It is not a production multi-instance rate limiter.
+
+## Language and data contracts
+
+- `docs/SPECIFICATION.md` is the normative description of accepted `.zl` syntax for the current release.
+- `docs/LANGUAGE.md` provides user-facing examples and CLI usage.
+- `docs/ROADMAP.md` defines release milestones and deferred scope.
+- Project manifest schema versions are independent of language specification versions.
 
 ## Compatibility policy
 
