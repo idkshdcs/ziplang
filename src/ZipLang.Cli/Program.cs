@@ -26,6 +26,15 @@ static class Cli
                     Console.WriteLine($"✓ Syntax OK: {Path.GetFullPath(source)}");
                     return 0;
                 }
+                case "ui":
+                {
+                    if (args.Length == 2 && args[1] == "components") await ZipLangThemes.ComponentsAsync();
+                    else if (args.Length == 3 && args[1] == "theme" && args[2] == "list") await ZipLangThemes.ListAsync();
+                    else if (args.Length == 4 && args[1] == "theme" && args[2] == "use") await ZipLangThemes.UseAsync(args[3]);
+                    else if (args.Length == 3 && args[1] == "theme" && args[2] == "show") await ZipLangThemes.ShowAsync();
+                    else throw new ArgumentException("Usage: ziplang ui components | ui theme list | ui theme use <name> | ui theme show");
+                    return 0;
+                }
                 case "pkg":
                 case "package":
                     if (args.Length >= 4 && args[1] == "add") await ZipLangPackages.AddAsync(args[2], args[3]);
@@ -174,6 +183,10 @@ ZipLang 0.1.0 — Python-like project & UI language
   ziplang branch list               Liệt kê mapping file/branch
   ziplang sync                      Tải từng file từ branch đã chọn
   ziplang registry set <url>        Đổi GitHub registry
+  ziplang ui components            Liệt kê UI components tích hợp
+  ziplang ui theme list             Liệt kê theme có sẵn
+  ziplang ui theme use <name>       Chọn theme cho project hiện tại
+  ziplang ui theme show             Xem theme đang chọn
   ziplang pkg search [query]       Tìm thư viện trong Community Registry
   ziplang pkg info <name>          Xem thông tin và trạng thái xác minh
   ziplang pkg add <name> <github-url>  Đăng ký package cộng đồng
@@ -286,6 +299,7 @@ sealed class ZipLangInterpreter
 
     public async Task<BuildResult> ExecuteAsync(string sourcePath, string target)
     {
+        await ZipLangThemes.ApplyAsync(_uiProperties);
         var lines = await File.ReadAllLinesAsync(sourcePath);
         var i = 0;
         while (i < lines.Length)
