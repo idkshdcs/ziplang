@@ -19,6 +19,10 @@ static class ZipLangPackages
     {
         public string Repository { get; set; } = "";
         public string? InstalledAtUtc { get; set; }
+        public string VerificationStatus { get; set; } = "NOT VERIFIED";
+        public string? VerifiedAtUtc { get; set; }
+        public string? VerifiedFingerprint { get; set; }
+        public string? VerificationReport { get; set; }
     }
 
     public static async Task AddAsync(string name, string repository)
@@ -62,6 +66,71 @@ static class ZipLangPackages
         }
     }
 
+    public static async Task VerifyAsync(string? name)
+    {
+        var manifest = await ReadAsync();
+        var selected = string.IsNullOrWhiteSpace(name)
+            ? manifest.Packages.ToArray()
+            : manifest.Packages.Where(x => x.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (selected.Length == 0)
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(name)
+                ? "Chưa có package nào để xác minh."
+                : $"Không tìm thấy package '{name}' trong manifest.");
+
+        foreach (var item in selected)
+        {
+            var temp = Path.Combine(Path.GetTempPath(), "ziplang-verify-" + Guid.NewGuid().ToString("N"));
+            item.Value.VerificationStatus = "VERIFYING";
+            item.Value.VerificationReport = "Đang tải và kiểm tra cấu trúc repository.";
+            await WriteAsync(manifest);
+            try
+            {
+                await GitHubImporter.ImportAsync(item.Value.Repository, temp);
+                var files = Directory.EnumerateFiles(temp, "*", SearchOption.AllDirectories).ToArray();
+                if (files.Length == 0)
+                    throw new InvalidDataException("Repository không chứa file nào.");
+
+                using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(
+                    System.Security.Cryptography.HashAlgorithmName.SHA256);
+                foreach (var file in files.OrderBy(x => Path.GetRelativePath(temp, x), StringComparer.Ordinal))
+                {
+                    var relative = Path.GetRelativePath(temp, file).Replace('\\\\', '/');
+                    hash.AppendData(Encoding.UTF8.GetBytes(relative + "\\0"));
+                    await using var stream = File.OpenRead(file);
+                    var buffer = new byte[81920];
+                    int read;
+                    while ((read = await stream.ReadAsync(buffer)) > 0)
+                        hash.AppendData(buffer.AsSpan(0, read));
+                }
+
+                var fingerprint = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+                var warnings = files.Where(x => new[] { ".exe", ".dll", ".ps1", ".bat", ".cmd", ".sh" }
+                    .Contains(Path.GetExtension(x), StringComparer.OrdinalIgnoreCase)).ToArray();
+                item.Value.VerificationStatus = "VERIFIED";
+                item.Value.VerifiedAtUtc = DateTimeOffset.UtcNow.ToString("O");
+                item.Value.VerifiedFingerprint = fingerprint;
+                item.Value.VerificationReport = $"Archive hợp lệ; {files.Length} file; SHA-256 fingerprint đã ghi nhận."
+                    + (warnings.Length > 0 ? $" Có {warnings.Length} file thực thi/script cần review thủ công." : " Không phát hiện đuôi file thực thi/script phổ biến.");
+                Console.WriteLine($"✓ {item.Key}: VERIFIED");
+                Console.WriteLine($"  {item.Value.VerificationReport}");
+                Console.WriteLine($"  Fingerprint: {fingerprint}");
+            }
+            catch (Exception ex)
+            {
+                item.Value.VerificationStatus = "VERIFICATION FAILED";
+                item.Value.VerifiedAtUtc = DateTimeOffset.UtcNow.ToString("O");
+                item.Value.VerifiedFingerprint = null;
+                item.Value.VerificationReport = ex.Message;
+                Console.WriteLine($"✗ {item.Key}: VERIFICATION FAILED — {ex.Message}");
+            }
+            finally
+            {
+                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                await WriteAsync(manifest);
+            }
+        }
+    }
+
     public static async Task ListAsync()
     {
         var manifest = await ReadAsync();
@@ -75,7 +144,9 @@ static class ZipLangPackages
         foreach (var item in manifest.Packages)
         {
             var installed = !string.IsNullOrWhiteSpace(item.Value.InstalledAtUtc);
-            Console.WriteLine($"  {item.Key}  [{(installed ? "installed" : "registered")}]");
+            Console.WriteLine($"  {item.Key}  [{(installed ? "installed" : "registered")}]  [{item.Value.VerificationStatus}]");
+            if (!string.IsNullOrWhiteSpace(item.Value.VerificationReport))
+                Console.WriteLine($"    Verify: {item.Value.VerificationReport}");
             Console.WriteLine($"    {item.Value.Repository}");
         }
     }
