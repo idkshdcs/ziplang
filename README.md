@@ -1,6 +1,6 @@
 # ZipLang
 
-**ZipLang** is an open-source, Python-inspired project language for creating files, building custom UI, importing/pushing GitHub repositories, and packaging projects as ZIP files.
+**ZipLang** is an open-source, local-first project builder and ZIP packaging tool. Its `.zl` files use a small, Python-inspired declarative syntax to describe project files and optional UI; it is not yet a general-purpose programming language.
 
 > Current status: **v0.2.1 Phase 9.1 implementation**. The CLI, file directives, basic UI renderer, desktop project generator, Git helpers, and optional IP quota service are included. This is an early foundation, not yet a production-complete language or a hosted SaaS service.
 
