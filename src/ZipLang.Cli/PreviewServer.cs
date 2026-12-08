@@ -116,7 +116,7 @@ static class PreviewServer
                 if (token.Length > 0)
                 {
                     var supplied = uri.Query.Length > 0
-                        ? System.Web.HttpUtility.ParseQueryString(uri.Query).Get("access")
+                        ? QueryValue(uri.Query, "access")
                         : null;
                     var cookie = headers.GetValueOrDefault("Cookie", "");
                     var hasCookie = cookie.Split(';', StringSplitOptions.TrimEntries)
@@ -177,6 +177,17 @@ static class PreviewServer
             catch (SocketException) { }
             catch (UriFormatException) { }
         }
+    }
+
+    private static string? QueryValue(string query, string name)
+    {
+        foreach (var item in query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = item.Split('=', 2);
+            if (Uri.UnescapeDataString(pair[0].Replace("+", " ", StringComparison.Ordinal)).Equals(name, StringComparison.Ordinal))
+                return pair.Length == 2 ? Uri.UnescapeDataString(pair[1].Replace("+", " ", StringComparison.Ordinal)) : "";
+        }
+        return null;
     }
 
     private static bool FixedEquals(string left, string right)
