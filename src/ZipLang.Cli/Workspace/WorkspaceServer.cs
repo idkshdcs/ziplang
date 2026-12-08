@@ -8,7 +8,7 @@ static class WorkspaceServer
     private static readonly string Root = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "ziplang-workspace"));
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly SemaphoreSlim MutationGate = new(1, 1);
-    private static readonly Lazy<string> WorkspacePage = new(() => WorkspacePage.Value, LazyThreadSafetyMode.ExecutionAndPublication);
+    private static readonly Lazy<string> WorkspacePage = new(() => ZipLangIcons.ApplyToWorkspace(WorkspaceHtml), LazyThreadSafetyMode.ExecutionAndPublication);
 
     public static async Task RunAsync(string[] args)
     {
@@ -87,7 +87,7 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/" && request.HttpMethod == "GET")
             {
-                await WriteAsync(response, 200, "text/html; charset=utf-8", ZipLangIcons.ApplyToWorkspace(WorkspaceHtml));
+                await WriteAsync(response, 200, "text/html; charset=utf-8", WorkspacePage.Value);
                 return;
             }
 
