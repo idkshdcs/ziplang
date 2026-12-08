@@ -80,7 +80,7 @@ static class ZipLangSyntax
                 if (uiIndent < 0 || indent <= uiIndent)
                     throw Error(i + 1, "Thụt lề không hợp lệ hoặc không nằm trong UI block.");
                 if (Assignment.IsMatch(code) || code.StartsWith("text ", StringComparison.Ordinal) ||
-                    IsUiHeader(code) || code.StartsWith("input ", StringComparison.Ordinal))
+                    IsUiHeader(code) || code.StartsWith("input ", StringComparison.Ordinal) || code == "divider")
                 {
                     continue;
                 }
@@ -117,7 +117,11 @@ static class ZipLangSyntax
         (line.StartsWith("window ", StringComparison.Ordinal) ||
          line.StartsWith("button ", StringComparison.Ordinal) ||
          line.StartsWith("embed ", StringComparison.Ordinal) ||
-         line.StartsWith("card ", StringComparison.Ordinal)) &&
+         line.StartsWith("card ", StringComparison.Ordinal) ||
+         line.StartsWith("image ", StringComparison.Ordinal) ||
+         line.StartsWith("video ", StringComparison.Ordinal) ||
+         line.StartsWith("link ", StringComparison.Ordinal) ||
+         line.StartsWith("badge ", StringComparison.Ordinal)) &&
         (line.EndsWith(':') || !line.StartsWith("window ", StringComparison.Ordinal));
 
     private static string StripComment(string line)

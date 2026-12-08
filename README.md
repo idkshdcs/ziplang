@@ -115,7 +115,7 @@ List the built-in UI components:
 ziplang ui components
 ```
 
-The current declarative component catalog includes `window`, `text`, `button`, `card`, `input`, and `embed`. Component templates and third-party executable plugins are not part of this phase; downloaded packages remain source-only and are never automatically executed.
+The current declarative component catalog includes `window`, `text`, `button`, `card`, `input`, `embed`, `image`, `video`, `link`, `badge`, and `divider`. Media and external-link sources must be absolute `http://` or `https://` URLs. Components can be used at the top level or nested inside supported containers. Component templates and third-party executable plugins are not part of this phase; downloaded packages remain source-only and are never automatically executed.
 
 ## Language quick reference
 
@@ -331,6 +331,8 @@ docs/                     language and roadmap documentation
 
 ## Roadmap
 
+- [x] Phase 9: project theme presets and built-in UI component catalog
+- [x] Phase 9: responsive image/video, external link, badge and divider components
 - [x] CLI command skeleton and Python-like `.zl` file format
 - [x] Create folder/file and write file content
 - [x] Basic UI tree: window, text, card, input, button, embed

@@ -17,7 +17,7 @@ static class Cli
         {
             switch (args[0].ToLowerInvariant())
             {
-                case "version": Console.WriteLine("ZipLang 0.1.0"); return 0;
+                case "version": Console.WriteLine("ZipLang 0.2.0"); return 0;
                 case "check":
                 {
                     var source = args.Length > 1 ? args[1] : "main.zl";
@@ -331,6 +331,11 @@ sealed class ZipLangInterpreter
             if (line.StartsWith("window ")) { var n = new UiNode("window", Unquote(line[7..].TrimEnd(':').Trim())); _nodes.Add(n); i = ReadBlock(lines, i, raw.Length - raw.TrimStart().Length, n); continue; }
             if (line.StartsWith("button ")) { var n = new UiNode("button", Unquote(line[7..].TrimEnd(':').Trim())); _nodes.Add(n); i = ReadBlock(lines, i, raw.Length - raw.TrimStart().Length, n); continue; }
             if (line.StartsWith("embed ")) { var n = new UiNode("embed", Unquote(line[6..].TrimEnd(':').Trim())); _nodes.Add(n); i = ReadBlock(lines, i, raw.Length - raw.TrimStart().Length, n); continue; }
+            if (line.StartsWith("image ")) { var n = new UiNode("image", Unquote(line[6..].TrimEnd(':').Trim())); _nodes.Add(n); if (line.EndsWith(':')) i = ReadBlock(lines, i, raw.Length - raw.TrimStart().Length, n); continue; }
+            if (line.StartsWith("video ")) { var n = new UiNode("video", Unquote(line[6..].TrimEnd(':').Trim())); _nodes.Add(n); if (line.EndsWith(':')) i = ReadBlock(lines, i, raw.Length - raw.TrimStart().Length, n); continue; }
+            if (line.StartsWith("link ")) { var n = new UiNode("link", Unquote(line[5..].TrimEnd(':').Trim())); _nodes.Add(n); if (line.EndsWith(':')) i = ReadBlock(lines, i, raw.Length - raw.TrimStart().Length, n); continue; }
+            if (line.StartsWith("badge ")) { var n = new UiNode("badge", Unquote(line[6..].TrimEnd(':').Trim())); _nodes.Add(n); if (line.EndsWith(':')) i = ReadBlock(lines, i, raw.Length - raw.TrimStart().Length, n); continue; }
+            if (line == "divider") { _nodes.Add(new UiNode("divider", "")); continue; }
             if (line.StartsWith("text ")) { _nodes.Add(new UiNode("text", Unquote(line[5..].Trim()))); continue; }
             if (line.StartsWith("card ")) { var n = new UiNode("card", Unquote(line[5..].TrimEnd(':').Trim())); _nodes.Add(n); if (line.EndsWith(':')) i = ReadBlock(lines, i, raw.Length - raw.TrimStart().Length, n); continue; }
             if (line.StartsWith("input ")) { _nodes.Add(new UiNode("input", Unquote(line[6..].Trim()))); continue; }
@@ -403,6 +408,11 @@ sealed class ZipLangInterpreter
             else if (line.StartsWith("text ")) node.Children.Add(new UiNode("text", Unquote(line[5..].Trim())));
             else if (line.StartsWith("button ")) { var child = new UiNode("button", Unquote(line[7..].TrimEnd(':').Trim())); node.Children.Add(child); index = ReadBlock(lines, index, indent, child); }
             else if (line.StartsWith("embed ")) { var child = new UiNode("embed", Unquote(line[6..].TrimEnd(':').Trim())); node.Children.Add(child); index = ReadBlock(lines, index, indent, child); }
+            else if (line.StartsWith("image ")) { var child = new UiNode("image", Unquote(line[6..].TrimEnd(':').Trim())); node.Children.Add(child); if (line.EndsWith(':')) index = ReadBlock(lines, index, indent, child); }
+            else if (line.StartsWith("video ")) { var child = new UiNode("video", Unquote(line[6..].TrimEnd(':').Trim())); node.Children.Add(child); if (line.EndsWith(':')) index = ReadBlock(lines, index, indent, child); }
+            else if (line.StartsWith("link ")) { var child = new UiNode("link", Unquote(line[5..].TrimEnd(':').Trim())); node.Children.Add(child); if (line.EndsWith(':')) index = ReadBlock(lines, index, indent, child); }
+            else if (line.StartsWith("badge ")) { var child = new UiNode("badge", Unquote(line[6..].TrimEnd(':').Trim())); node.Children.Add(child); if (line.EndsWith(':')) index = ReadBlock(lines, index, indent, child); }
+            else if (line == "divider") node.Children.Add(new UiNode("divider", ""));
             else if (line.StartsWith("card ")) { var child = new UiNode("card", Unquote(line[5..].TrimEnd(':').Trim())); node.Children.Add(child); index = ReadBlock(lines, index, indent, child); }
             else if (line.StartsWith("input ")) node.Children.Add(new UiNode("input", Unquote(line[6..].Trim())));
             else throw Syntax(index, $"Không hiểu nội dung block: {line}");
@@ -431,7 +441,7 @@ sealed class ZipLangInterpreter
         var html = $$$$"""
         <!doctype html>
         <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{{{E(_nameZip)}}}}</title><style>
-        :root{color-scheme:{{{{E(_uiProperties.GetValueOrDefault("theme", "dark"))}}}};--bg:{{{{E(_uiProperties.GetValueOrDefault("background", "#10131c"))}}}};--panel:{{{{E(_uiProperties.GetValueOrDefault("panel", "#1b2030"))}}}};--accent:{{{{E(_uiProperties.GetValueOrDefault("accent", "#7857ff"))}}}};--text:{{{{E(_uiProperties.GetValueOrDefault("color", "#f4f5fb"))}}}};--muted:#aab0c0;--radius:{{{{E(_uiProperties.GetValueOrDefault("radius", "14"))}}}}px}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px {{{{E(_uiProperties.GetValueOrDefault("font", "Inter,system-ui,sans-serif"))}}}};padding:32px}.app{max-width:{{{{E(_uiProperties.GetValueOrDefault("maxwidth", "960"))}}}}px;margin:auto}.panel{background:var(--panel);border:1px solid #30364a;border-radius:var(--radius);padding:20px;margin:12px 0}.muted{color:var(--muted)}button{background:var(--accent);color:white;border:0;border-radius:var(--radius);padding:11px 17px;font-weight:650;cursor:pointer}input{padding:11px;border-radius:9px;border:1px solid #48506a;background:#111522;color:white}h1{margin-top:0}
+        :root{color-scheme:{{{{E(_uiProperties.GetValueOrDefault("theme", "dark"))}}}};--bg:{{{{E(_uiProperties.GetValueOrDefault("background", "#10131c"))}}}};--panel:{{{{E(_uiProperties.GetValueOrDefault("panel", "#1b2030"))}}}};--accent:{{{{E(_uiProperties.GetValueOrDefault("accent", "#7857ff"))}}}};--text:{{{{E(_uiProperties.GetValueOrDefault("color", "#f4f5fb"))}}}};--muted:#aab0c0;--radius:{{{{E(_uiProperties.GetValueOrDefault("radius", "14"))}}}}px}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px {{{{E(_uiProperties.GetValueOrDefault("font", "Inter,system-ui,sans-serif"))}}}};padding:32px}.app{max-width:{{{{E(_uiProperties.GetValueOrDefault("maxwidth", "960"))}}}}px;margin:auto}.panel{background:var(--panel);border:1px solid #30364a;border-radius:var(--radius);padding:20px;margin:12px 0}.muted{color:var(--muted)}.zl-image,.zl-video{display:block;max-width:100%;height:auto;border-radius:var(--radius);margin:12px 0}.zl-video{width:100%;background:#000}.zl-link{display:inline-block;color:var(--accent);font-weight:650;margin:8px 0}.zl-badge{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;margin:4px 0}.zl-divider{border:0;border-top:1px solid #48506a;margin:20px 0}button{background:var(--accent);color:white;border:0;border-radius:var(--radius);padding:11px 17px;font-weight:650;cursor:pointer}input{padding:11px;border-radius:9px;border:1px solid #48506a;background:#111522;color:white}h1{margin-top:0}
         </style></head><body><main class="app">{{{{body}}}}</main><script>document.querySelectorAll('button[data-action]').forEach(b=>b.addEventListener('click',()=>{const action=b.dataset.action;if(action==='downloadzip'){const a=document.createElement('a');a.href='{{{{E(_nameZip)}}}}.zip';a.download='{{{{E(_nameZip)}}}}.zip';a.click();}else if(action==='alert'){alert(b.dataset.message||'ZipLang action');}else if(action==='openurl'&&b.dataset.url){window.open(b.dataset.url,'_blank','noopener');}}));</script></body></html>
         """;
         await File.WriteAllTextAsync(Path.Combine(folder, "index.html"), html, new UTF8Encoding(false));
@@ -448,7 +458,19 @@ sealed class ZipLangInterpreter
             case "embed": b.Append("<article class='panel' style='border-left:4px solid ").Append(E(prop("color", "var(--accent)"))).Append("'>"); if (prop("image").Length > 0) b.Append("<img alt='' style='max-width:100%;border-radius:10px' src='").Append(E(prop("image"))).Append("'>"); b.Append("<h2>").Append(E(prop("title", n.Title))).Append("</h2><p class='muted'>").Append(E(prop("description"))).Append("</p>"); if (prop("url").Length > 0) b.Append("<a href='").Append(E(prop("url"))).Append("' target='_blank' rel='noopener'>Open link</a>"); b.Append("<small class='muted'>").Append(E(prop("footer"))).Append("</small></article>"); break;
             case "card": b.Append("<article class='panel'><h2>").Append(E(n.Title)).Append("</h2>"); foreach (var c in n.Children) RenderNode(c, b); b.Append("</article>"); break;
             case "input": b.Append("<label>").Append(E(n.Title)).Append(" <input placeholder='").Append(E(n.Title)).Append("'></label>"); break;
+            case "image": { var src = SafeHttpUrl(prop("src", n.Title), "image src"); b.Append("<img class='zl-image' loading='lazy' decoding='async' src='").Append(E(src)).Append("' alt='").Append(E(prop("alt"))).Append("'>"); break; }
+            case "video": { var src = SafeHttpUrl(prop("src", n.Title), "video src"); b.Append("<video class='zl-video' controls playsinline preload='metadata' src='").Append(E(src)).Append("'"); if (prop("poster").Length > 0) b.Append(" poster='").Append(E(SafeHttpUrl(prop("poster"), "video poster"))).Append("'"); b.Append("></video>"); break; }
+            case "link": { var url = SafeHttpUrl(prop("url"), "link url"); b.Append("<a class='zl-link' href='").Append(E(url)).Append("' target='_blank' rel='noopener noreferrer'>").Append(E(n.Title)).Append("</a>"); break; }
+            case "badge": b.Append("<span class='zl-badge'>").Append(E(n.Title)).Append("</span>"); break;
+            case "divider": b.Append("<hr class='zl-divider'>"); break;
         }
+    }
+    static string SafeHttpUrl(string value, string field)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            throw new InvalidOperationException($"{field} phải là URL đầy đủ bắt đầu bằng http:// hoặc https://.");
+        return uri.AbsoluteUri;
     }
     static string E(string s) => System.Net.WebUtility.HtmlEncode(s);
 

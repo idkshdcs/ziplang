@@ -160,6 +160,30 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "ui theme show failed" }
             dotnet run --project $cli --configuration Release --no-build -- ui components
             if ($LASTEXITCODE -ne 0) { throw "ui components failed" }
+            @(
+              'namezip = "MediaSmoke"'
+              'window "Media components":'
+              '    image "https://example.com/photo.png":'
+              '        alt = "Sample image"'
+              '    video "https://example.com/demo.mp4":'
+              '        poster = "https://example.com/poster.png"'
+              '    link "Project site":'
+              '        url = "https://example.com"'
+              '    badge "BETA"'
+              '    divider'
+            ) | Set-Content -Path "media.zl" -Encoding utf8
+            dotnet run --project $cli --configuration Release --no-build -- check media.zl
+            if ($LASTEXITCODE -ne 0) { throw "Media component syntax check failed" }
+            dotnet run --project $cli --configuration Release --no-build -- build media.zl --target web
+            if ($LASTEXITCODE -ne 0) { throw "Media component build failed" }
+            $mediaHtml = Get-Content "dist/web/index.html" -Raw
+            foreach ($tag in @("<img", "<video", "Project site", "BETA", "zl-divider")) { if (!$mediaHtml.Contains($tag)) { throw "Generated HTML is missing $tag" } }
+            @(
+              'namezip = "UnsafeMedia"'
+              'image "javascript:alert(1)"'
+            ) | Set-Content -Path "unsafe-media.zl" -Encoding utf8
+            $unsafe = Start-Process dotnet -ArgumentList @("run", "--project", $cli, "--configuration", "Release", "--no-build", "--", "build", "unsafe-media.zl", "--target", "web") -Wait -PassThru -NoNewWindow
+            if ($unsafe.ExitCode -eq 0) { throw "Unsafe media URL was accepted." }
             dotnet run --project $cli --configuration Release --no-build -- check main.zl
             if ($LASTEXITCODE -ne 0) { throw "Theme smoke source failed syntax check" }
             dotnet run --project $cli --configuration Release --no-build -- build main.zl --target web
