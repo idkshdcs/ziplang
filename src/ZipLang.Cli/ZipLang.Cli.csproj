@@ -7,4 +7,7 @@
     <AssemblyName>ziplang</AssemblyName>
     <RootNamespace>ZipLang</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../assets/brand/ziplang-avatar.svg" LogicalName="ZipLang.Brand.Avatar.svg" />
+  </ItemGroup>
 </Project>
