@@ -92,7 +92,7 @@ jobs:
           Set-Content -Path $invalid -Value 'mystery_command "not supported"' -NoNewline
           $bad = Start-Process dotnet -ArgumentList @("run", "--project", "src/ZipLang.Cli/ZipLang.Cli.csproj", "--configuration", "Release", "--no-build", "--", "check", $invalid) -Wait -PassThru -NoNewWindow
           if ($bad.ExitCode -eq 0) { throw "Syntax checker accepted an unsupported command." }
-      - name: Smoke test localhost web preview
+      - name: Smoke test localhost and authenticated Wi-Fi preview
         shell: pwsh
         run: |
           $projectRoot = Join-Path $env:RUNNER_TEMP "ziplang-preview-smoke"
@@ -100,18 +100,28 @@ jobs:
           Copy-Item "examples/hello.zl" (Join-Path $projectRoot "main.zl")
           Push-Location $projectRoot
           $proc = $null
+          $stdout = Join-Path $env:RUNNER_TEMP "ziplang-preview-out.txt"
+          $stderr = Join-Path $env:RUNNER_TEMP "ziplang-preview-err.txt"
           try {
             $cli = (Resolve-Path (Join-Path $env:GITHUB_WORKSPACE "src/ZipLang.Cli/ZipLang.Cli.csproj")).Path
-            $proc = Start-Process dotnet -ArgumentList @("run", "--project", $cli, "--configuration", "Release", "--no-build", "--", "preview", "main.zl", "--port", "4785") -PassThru
-            $ready = $false
+            $proc = Start-Process dotnet -ArgumentList @("run", "--project", $cli, "--configuration", "Release", "--no-build", "--", "preview", "main.zl", "--lan", "--port", "4785") -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+            $url = $null
             for ($i = 0; $i -lt 30; $i++) {
               Start-Sleep -Seconds 1
-              try {
-                $page = Invoke-WebRequest -Uri "http://127.0.0.1:4785/" -TimeoutSec 2
-                if ($page.StatusCode -eq 200 -and $page.Content.Contains("Hello, ZipLang!")) { $ready = $true; break }
-              } catch {}
+              if (Test-Path $stdout) {
+                $match = [regex]::Match((Get-Content -Raw $stdout), 'http://(?<host>[0-9.]+):4785/\?access=(?<token>[a-f0-9]{64})')
+                if ($match.Success) { $url = $match.Value; break }
+              }
+              if ($proc.HasExited) { throw "Preview process exited early: $(Get-Content -Raw $stderr)" }
             }
-            if (!$ready) { throw "ZipLang localhost preview did not become ready." }
+            if (!$url) { throw "Preview did not print an authenticated LAN URL." }
+            $unauthorized = Invoke-WebRequest -Uri ("http://" + ([uri]$url).Host + ":4785/") -SkipHttpErrorCheck
+            if ($unauthorized.StatusCode -ne 401) { throw "LAN preview must reject clients without the access token." }
+            $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+            $first = Invoke-WebRequest -Uri $url -WebSession $session -MaximumRedirection 0 -SkipHttpErrorCheck
+            if ($first.StatusCode -ne 302) { throw "LAN token URL did not establish a session cookie." }
+            $page = Invoke-WebRequest -Uri ("http://" + ([uri]$url).Host + ":4785/") -WebSession $session
+            if ($page.StatusCode -ne 200 -or !$page.Content.Contains("Hello, ZipLang!")) { throw "Authenticated LAN preview did not serve the generated page." }
           } finally {
             if ($null -ne $proc) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
             Pop-Location
