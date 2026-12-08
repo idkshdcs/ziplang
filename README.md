@@ -320,7 +320,8 @@ docs/                     language and roadmap documentation
 - [ ] Full expression parser, variables, functions, conditionals, loops, imports
 - [x] `codezip` mapping literal for multi-file projects
 - [ ] richer data types
-- [x] Git-backed Community Package Registry (search, details, install by name)\n- [ ] Theme/component/plugin package system
+- [x] Git-backed Community Package Registry (search, details, install by name)
+- [ ] Theme/component/plugin package system
 - [ ] Real button event bindings and interactive embed components
 - [x] Public GitHub URL import and branch selection via `/tree/branch`
 - [x] Local visual workspace: import, file list/editor, save, ZIP export
