@@ -82,7 +82,6 @@ static class ZipLangSyntax
                 if (Assignment.IsMatch(code) || code.StartsWith("text ", StringComparison.Ordinal) ||
                     IsUiHeader(code) || code.StartsWith("input ", StringComparison.Ordinal))
                 {
-                    if (IsUiHeader(code)) uiIndent = indent;
                     continue;
                 }
                 throw Error(i + 1, $"Không hiểu nội dung UI block: {code}");
