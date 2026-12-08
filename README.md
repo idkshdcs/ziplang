@@ -2,7 +2,7 @@
 
 **ZipLang** is an open-source, Python-inspired project language for creating files, building custom UI, importing/pushing GitHub repositories, and packaging projects as ZIP files.
 
-> Current status: **v0.1.0 starter implementation**. The CLI, file directives, basic UI renderer, desktop project generator, Git helpers, and optional IP quota service are included. This is an early foundation, not yet a production-complete language or a hosted SaaS service.
+> Current status: **v0.2.0 Phase 9 implementation**. The CLI, file directives, basic UI renderer, desktop project generator, Git helpers, and optional IP quota service are included. This is an early foundation, not yet a production-complete language or a hosted SaaS service.
 
 ## Runtime modes
 
@@ -116,6 +116,22 @@ ziplang ui components
 ```
 
 The current declarative component catalog includes `window`, `text`, `button`, `card`, `input`, `embed`, `image`, `video`, `link`, `badge`, and `divider`. Media and external-link sources must be absolute `http://` or `https://` URLs. Components can be used at the top level or nested inside supported containers. Component templates and third-party executable plugins are not part of this phase; downloaded packages remain source-only and are never automatically executed.
+
+Example media components:
+
+```python
+window "Project showcase":
+    text "Watch the demo"
+    image "https://example.com/preview.png":
+        alt = "Project preview"
+    video "https://example.com/demo.mp4":
+        poster = "https://example.com/poster.png"
+    link "Open the project":
+        url = "https://example.com"
+    badge "BETA"
+    divider
+```
+
 
 ## Language quick reference
 
