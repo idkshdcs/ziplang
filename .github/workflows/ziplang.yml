@@ -93,6 +93,31 @@ jobs:
           dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- check (Join-Path $project "main.zl")
           $launcher = Get-Content "ziplang-start.bat" -Raw
           if (!$launcher.Contains("workspace") -or !$launcher.Contains("http://127.0.0.1:4783")) { throw "Workspace launcher is missing its server or localhost URL." }
+      - name: Test community package manifest commands
+        shell: pwsh
+        run: |
+          $project = Join-Path $env:RUNNER_TEMP "ziplang-package-smoke"
+          New-Item -ItemType Directory -Force -Path $project | Out-Null
+          Push-Location $project
+          try {
+            $cli = (Resolve-Path (Join-Path $env:GITHUB_WORKSPACE "src/ZipLang.Cli/ZipLang.Cli.csproj")).Path
+            dotnet run --project $cli --configuration Release --no-build -- pkg add sample https://github.com/idkshdcs/ziplang
+            if ($LASTEXITCODE -ne 0) { throw "pkg add failed" }
+            $manifest = Get-Content ".ziplang/packages.json" -Raw | ConvertFrom-Json
+            if ($manifest.packages.sample.repository -ne "https://github.com/idkshdcs/ziplang") { throw "Package source was not stored correctly." }
+            dotnet run --project $cli --configuration Release --no-build -- pkg verify sample
+            if ($LASTEXITCODE -ne 0) { throw "pkg verify failed" }
+            $manifest = Get-Content ".ziplang/packages.json" -Raw | ConvertFrom-Json
+            if ($manifest.packages.sample.verificationStatus -ne "VERIFIED" -or !$manifest.packages.sample.verifiedFingerprint) { throw "Package verification result was not saved." }
+            dotnet run --project $cli --configuration Release --no-build -- pkg list
+            if ($LASTEXITCODE -ne 0) { throw "pkg list failed" }
+            dotnet run --project $cli --configuration Release --no-build -- pkg remove sample
+            if ($LASTEXITCODE -ne 0) { throw "pkg remove failed" }
+            $manifest = Get-Content ".ziplang/packages.json" -Raw | ConvertFrom-Json
+            if ($manifest.packages.sample) { throw "pkg remove did not remove the package registration." }
+          } finally {
+            Pop-Location
+          }
       - name: Verify CLI help
         run: dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- help
       - name: Test ZipLang syntax checker
