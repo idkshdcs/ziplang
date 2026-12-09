@@ -11,7 +11,7 @@ This roadmap freezes scope around the core project-building workflow. New IDE, m
 ZipLang 1.0 is expected to provide:
 
 - A local-first CLI project builder.
-- A documented `.zl` language with lexer, parser, AST, and interpreter.
+- A documented .zl language with lexer, parser, AST, and interpreter.
 - Safe project file and directory creation.
 - Web and Windows desktop project generation.
 - Reproducible ZIP packaging.
@@ -36,22 +36,29 @@ The CLI is the core product. Workspace is a local convenience interface, not a s
 
 ### 0.3 — Language Core
 
-**Goal:** Replace ad-hoc line scanning with a real language pipeline.
+**Goal:** Replace ad-hoc line scanning with a real language pipeline and introduce a general-purpose ZipLang source mode without breaking existing declarative project files.
 
 - [x] Initial source-aware lexer and token source spans (foundation only; not yet wired into production parsing).
-- Parser and AST for the existing syntax first.
-- Structured syntax diagnostics.
-- Interpreter separated from parsing.
-- Then add variables, expressions, functions, conditions, and bounded loops in tested increments.
-- Publish the language specification and compatibility rules.
+- [x] Parser and AST for the existing syntax.
+- [x] Structured syntax diagnostics.
+- [ ] Finalize the new language grammar using docs/LANGUAGE_DESIGN_V0.3.md.
+- [ ] Add mandatory -ru variable declarations, expressions, and scoped conditions (re / rit).
+- [ ] Add console calls with the agreed input()/output() semantics.
+- [ ] Add rep blocks with the inclusive riot range modifier.
+- [ ] Add selective ru resource loading with deterministic resolution and explicit resource lifetime.
+- [ ] Add safe source-change cancellation for active execution.
+- [ ] Separate the new interpreter path from the existing 0.2.2 project-description execution path.
+- [ ] Add Windows and Ubuntu tests for each grammar, runtime, and compatibility milestone.
+
+The new syntax is a design draft until the relevant lexer, parser, semantic validation, and interpreter behavior are implemented and tested. Existing 0.2.2 files remain supported during migration.
 
 ### 0.4 — Project and Package Format
 
 **Goal:** Make project identity and package metadata deterministic.
 
-- Stable project ID using the `ZL-` prefix.
+- Stable project ID using the ZL- prefix.
 - One persistent project secret; never regenerate it during ordinary sync.
-- Keep secrets outside Git, public ZIPs, logs, and `.zl` source.
+- Keep secrets outside Git, public ZIPs, logs, and .zl source.
 - Versioned manifest/schema metadata.
 - Forward-compatible handling of unknown manifest fields.
 - Safe package install/verify/uninstall with no install-script execution.
