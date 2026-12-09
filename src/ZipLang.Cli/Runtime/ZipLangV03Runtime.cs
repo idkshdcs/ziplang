@@ -386,8 +386,12 @@ public sealed class ZipLangV03Runtime
                 var call = ParseCallAfterName(language);
                 if (language != "python")
                     Throw($"Language adapter '{language}' is not installed. Available adapter: python.");
-                if (call.Arguments.Count != 1 || call.Arguments[0] is not Literal { Value: string code })
+                if (call.Arguments.Count != 1)
                     Throw("calcutol:python expects one string or multiline-string code argument.");
+                var code = (call.Arguments[0] as Literal)?.Value as string;
+                if (code is null)
+                    throw new ZipLangParseException(_fileName, Current.StartLine, Current.StartColumn,
+                        "calcutol:python expects one string or multiline-string code argument.");
                 return new ForeignCode(language, code);
             }
 
