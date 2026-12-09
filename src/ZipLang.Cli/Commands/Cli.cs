@@ -11,6 +11,16 @@ static class Cli
             switch (args[0].ToLowerInvariant())
             {
                 case "version": Console.WriteLine("ZipLang 0.2.2"); return 0;
+                case "run-v03":
+                {
+                    var source = args.Length > 1 ? args[1] : "main.zl";
+                    if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
+                    var fullPath = Path.GetFullPath(source);
+                    using var monitor = new ZipLangSourceMonitor(fullPath);
+                    var program = await File.ReadAllTextAsync(fullPath);
+                    new ZipLangV03Runtime().Execute(program, cancellationToken: monitor.Token);
+                    return 0;
+                }
                 case "analyze":
                 {
                     var source = args.Length > 1 ? args[1] : "main.zl";
@@ -152,6 +162,7 @@ ZipLang 0.2.2 — local-first project builder and ZIP packaging tool
 
   ziplang "<github-repository-url>" Khởi tạo registry, Project ID và secret key ngẫu nhiên
   ziplang analyze [file.zl]          Kiểm tra khai báo và tham chiếu biến v0.3
+  ziplang run-v03 [file.zl]          Chạy chương trình ZipLang v0.3 (thử nghiệm)
   ziplang branch add <file> <branch> <source-path>  Gán một file vào branch riêng
   ziplang branch list               Liệt kê mapping file/branch
   ziplang sync                      Tải từng file từ branch đã chọn
