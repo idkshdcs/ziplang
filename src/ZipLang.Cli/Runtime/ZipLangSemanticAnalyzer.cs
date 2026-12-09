@@ -74,8 +74,7 @@ public sealed class ZipLangSemanticAnalyzer
             if (!token.Value.EndsWith("-ru", StringComparison.Ordinal))
                 continue;
 
-            var isDeclaration = index + 1 < tokens.Count &&
-                tokens[index + 1].Kind == ZipLangTokenKind.Equals;
+            var isDeclaration = IsDeclaration(tokens, index);
 
             if (isDeclaration)
                 continue;
