@@ -137,13 +137,8 @@ sealed class ZipLangInterpreter
         return index;
     }
 
-    string SafePath(string relative)
-    {
-        var full = Path.GetFullPath(Path.Combine(_root, relative));
-        if (!full.StartsWith(_root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) && full != _root)
-            throw new InvalidOperationException("Không được ghi file ra ngoài thư mục project.");
-        return full;
-    }
+    string SafePath(string relative) =>
+        ZipLangPathGuard.EnsureWithinRoot(_root, Path.Combine(_root, relative));
 
     static string ValueAfterEquals(string s) => Unquote(s[(s.IndexOf('=') + 1)..].Trim());
     static string Unquote(string s) { s = s.Trim(); if (s.Length >= 2 && ((s[0] == '"' && s[^1] == '"') || (s[0] == '\'' && s[^1] == '\''))) return Regex.Unescape(s[1..^1]); return s; }
