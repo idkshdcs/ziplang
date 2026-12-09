@@ -1,9 +1,4 @@
-using System.Diagnostics;
-using System.IO.Compression;
-using System.Net.Http.Json;
 using System.Text;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 
 static class Cli
 {
@@ -78,47 +73,10 @@ static class Cli
                     Console.WriteLine($"  Uncompressed size: {FormatBytes(result.UncompressedBytes)}");
                     return 0;
                 }
-                case "zip":
-                {
-                    if (args.Length < 2)
-                        throw new ArgumentException("Usage: ziplang zip <folder> [--output file.zip] [--force]");
-                    var outputOption = Array.IndexOf(args, "--output");
-                    if (outputOption >= 0 && (outputOption + 1 >= args.Length || args[outputOption + 1].StartsWith("--", StringComparison.Ordinal)))
-                        throw new ArgumentException("--output requires a ZIP file path.");
-                    var output = ArgValue(args, "--output");
-                    if (output is null)
-                    {
-                        var folderName = new DirectoryInfo(Path.GetFullPath(args[1])).Name;
-                        output = (string.IsNullOrWhiteSpace(folderName) ? "Project" : folderName) + ".zip";
-                    }
-                    var allowedOptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "--output", "--force" };
-                    for (var i = 2; i < args.Length; i++)
-                    {
-                        if (args[i].Equals("--output", StringComparison.OrdinalIgnoreCase)) { i++; continue; }
-                        if (!allowedOptions.Contains(args[i]))
-                            throw new ArgumentException($"Unknown zip option: {args[i]}");
-                    }
-                    await ZipLangPacker.PackDirectoryAsync(args[1], output, args.Contains("--force", StringComparer.OrdinalIgnoreCase));
-                    return 0;
-                }
+                case "zip": return await CliCommandHandlers.ZipAsync(args);
                 case "run":
                 case "build":
-                case "pack":
-                {
-                    var file = args.Length > 1 ? args[1] : "main.zl";
-                    if (!File.Exists(file)) throw new FileNotFoundException($"Không tìm thấy file: {file}");
-                    var target = ArgValue(args, "--target") ?? "both";
-                    await ZipLangSyntax.CheckAsync(Path.GetFullPath(file));
-                    var result = await new ZipLangInterpreter().ExecuteAsync(Path.GetFullPath(file), target);
-                    if (args[0] == "run") Console.WriteLine("✓ Đã chạy ZipLang và tạo output.");
-                    if (args[0] == "build") Console.WriteLine("✓ Build hoàn tất trong thư mục dist/.");
-                    if (args[0] == "pack")
-                    {
-                        var zipName = ArgValue(args, "--name") ?? result.NameZip;
-                        await ZipLangPacker.PackAsync(zipName, result.NameZip);
-                    }
-                    return 0;
-                }
+                case "pack": return await CliCommandHandlers.BuildAsync(args);
                 case "vault":
                 {
                     if (args.Length < 4 || args[1] is not ("encrypt" or "decrypt"))
@@ -146,12 +104,7 @@ static class Cli
                     return 0;
                 }
                 case "import":
-                case "use":
-                    if (args.Length < 2) throw new ArgumentException("Usage: ziplang use <github-url> [destination] [--template]");
-                    var destination = args.Skip(2).FirstOrDefault(x => !x.StartsWith("--", StringComparison.Ordinal));
-                    var extractTemplate = args.Contains("--template", StringComparer.OrdinalIgnoreCase);
-                    await GitHubImporter.ImportAsync(args[1], destination, extractTemplate);
-                    return 0;
+                case "use": return await CliCommandHandlers.ImportAsync(args);
                 case "push":
                     await Git.PushAsync(args.Length > 1 ? string.Join(' ', args.Skip(1)) : "Update from ZipLang"); return 0;
                 default:
@@ -165,9 +118,6 @@ static class Cli
         }
         catch (Exception ex) { Console.Error.WriteLine("[ZipLang Error] " + ex.Message); return 1; }
     }
-
-    static string? ArgValue(string[] args, string key)
-    { var i = Array.IndexOf(args, key); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
 
     static void Init(string name)
     {
