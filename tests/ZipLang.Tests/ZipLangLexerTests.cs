@@ -206,5 +206,23 @@ public sealed class ZipLangLexerTests
         Assert.Contains(tokens, x => x.Kind == ZipLangTokenKind.Identifier && x.Value == "createfolder");
         Assert.Equal(ZipLangTokenKind.EndOfFile, tokens[^1].Kind);
     }
+    [Fact]
+    public void KeepsRuSuffixInsideIdentifierWithoutChangingSubtraction()
+    {
+        var tokens = ZipLangLexer.Tokenize("total-ru = price-ru - discount");
+        Assert.Equal("total-ru", tokens[0].Value);
+        Assert.Equal(ZipLangTokenKind.Minus, tokens[6].Kind);
+        Assert.Equal("discount", tokens[7].Value);
+    }
+
+    [Fact]
+    public void TracksSourceLocationForRuIdentifier()
+    {
+        var token = ZipLangLexer.Tokenize("first-ru\\nsecond-ru")[0];
+        Assert.Equal(1, token.StartLine);
+        Assert.Equal(1, token.StartColumn);
+        Assert.Equal(8, token.EndColumn);
+    }
+
 }
 
