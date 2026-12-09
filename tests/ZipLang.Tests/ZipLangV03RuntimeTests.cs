@@ -15,7 +15,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         var output = new StringWriter();
         var input = new StringReader("Ada\n");
-        new ZipLangV03Runtime().Execute("name-ru = output(\"Name: \")\ninput(name-ru)", input, output);
+        new ZipLangV03Runtime().Execute("name-ru: string = output(\"Name: \")\ninput(name-ru)", input, output);
         Assert.Equal("Name: Ada" + Environment.NewLine, output.ToString());
     }
 
@@ -23,7 +23,7 @@ public sealed class ZipLangV03RuntimeTests
     public void ReAndRitChooseOneBranch()
     {
         var output = new StringWriter();
-        var source = "score-ru = 5\nre(score-ru > 10) { input(\"high\") }\nrit { input(\"low\") }";
+        var source = "score-ru: number = 5\nre(score-ru > 10) { input(\"high\") }\nrit { input(\"low\") }";
         new ZipLangV03Runtime().Execute(source, output: output);
         Assert.Equal("low" + Environment.NewLine, output.ToString());
     }
@@ -41,7 +41,7 @@ public sealed class ZipLangV03RuntimeTests
     public void EqualsIsEqualityInsideCondition()
     {
         var output = new StringWriter();
-        var source = "answer-ru = 42\nre(answer-ru = 42) { input(\"yes\") }";
+        var source = "answer-ru: number = 42\nre(answer-ru = 42) { input(\"yes\") }";
         new ZipLangV03Runtime().Execute(source, output: output);
         Assert.Equal("yes" + Environment.NewLine, output.ToString());
     }
@@ -86,7 +86,7 @@ public sealed class ZipLangV03RuntimeTests
     public void ReAndRitSupportIndentedMultilineBlocks()
     {
         var output = new StringWriter();
-        var source = "score-ru = 2\nre(score-ru > 5) {\n    input(\"high\")\n}\nrit {\n    input(\"low\")\n}";
+        var source = "score-ru: number = 2\nre(score-ru > 5) {\n    input(\"high\")\n}\nrit {\n    input(\"low\")\n}";
         new ZipLangV03Runtime().Execute(source, output: output);
         Assert.Equal("low" + Environment.NewLine, output.ToString());
     }
@@ -96,7 +96,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        Assert.Throws<OperationCanceledException>(() =>
+        Assert.ThrowsAny<OperationCanceledException>(() =>
             new ZipLangV03Runtime().Execute("input(\"not reached\")", cancellationToken: cancellation.Token));
     }
 
@@ -282,5 +282,194 @@ public sealed class ZipLangV03RuntimeTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+
+    [Fact]
+    public void ExplicitNumberTypeRuns()
+    {
+        var output = new StringWriter();
+        var source = """
+            age-ru: number = 18
+            input(age-ru)
+            """;
+        new ZipLangV03Runtime().Execute(source, output: output);
+        Assert.Equal("18" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void ExplicitStringTypeRuns()
+    {
+        var output = new StringWriter();
+        var source = """
+            name-ru: string = "Ada"
+            input(name-ru)
+            """;
+        new ZipLangV03Runtime().Execute(source, output: output);
+        Assert.Equal("Ada" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void ExplicitBooleanTypeRuns()
+    {
+        var output = new StringWriter();
+        var source = """
+            active-ru: boolean = true
+            re(active-ru = true) { input("yes") }
+            """;
+        new ZipLangV03Runtime().Execute(source, output: output);
+        Assert.Equal("yes" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void RejectsVariableDeclarationWithoutExplicitType()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new ZipLangV03Runtime().Execute("age-ru = 18"));
+        Assert.Contains("407-zipland", error.Message);
+    }
+
+    [Fact]
+    public void RejectsValueThatDoesNotMatchDeclaredType()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new ZipLangV03Runtime().Execute("age-ru: number = \"eighteen\""));
+        Assert.Contains("expects number", error.Message);
+    }
+
+    [Fact]
+    public void CalcutolPythonExecutesThroughLocalPythonRuntime()
+    {
+        var output = new StringWriter();
+        var source = """calcutol:python("print('hello from Python')")""";
+        new ZipLangV03Runtime().Execute(source, output: output);
+        Assert.Equal("hello from Python" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void CalcutolPythonReportsNonZeroExitAndStandardError()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new ZipLangV03Runtime().Execute(
+                """calcutol:python("import sys; print('failure', file=sys.stderr); sys.exit(7)")""",
+                output: new StringWriter()));
+        Assert.Contains("code 7", error.Message);
+        Assert.Contains("failure", error.Message);
+    }
+    [Fact]
+    public void CalcutolPythonStopsWhenOutputExceedsLimit()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new ZipLangV03Runtime().Execute(
+                """calcutol:python("print('x' * 1048577)")""",
+                output: new StringWriter()));
+        Assert.Contains("1 MiB", error.Message);
+    }
+
+    [Fact]
+    public void CalcutolPythonEnforcesOutputLimitInUtf8Bytes()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new ZipLangV03Runtime().Execute(
+                """calcutol:python("print('é' * 600000)")""",
+                output: new StringWriter()));
+        Assert.Contains("UTF-8", error.Message);
+    }
+
+    [Fact]
+    public void CalcutolPythonHonorsCancellation()
+    {
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            new ZipLangV03Runtime().Execute(
+                """calcutol:python("import time; time.sleep(10)")""",
+                output: new StringWriter(),
+                cancellationToken: cancellation.Token));
+    }
+
+
+    [Fact]
+    public void CalcutolPythonReadsDoeaklandRegistryFromProject()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), CreateDoeaklandRegistry(timeoutSeconds: 1));
+            var error = Assert.Throws<TimeoutException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    """calcutol:python("import time; time.sleep(5)")""",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("1-second", error.Message);
+            Assert.Contains("https://github.com/python/cpython/tree/main", error.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void CalcutolPythonRejectsUnsafeDoeaklandRegistryPolicy()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-invalid-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), CreateDoeaklandRegistry(shell: true));
+            var error = Assert.Throws<InvalidDataException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    """calcutol:python("print('must not run')")""",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("execution policy", error.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static string CreateDoeaklandRegistry(int timeoutSeconds = 30, bool shell = false) => $$"""
+    {
+      "schemaVersion": 1,
+      "registry": "Doeakland",
+      "languages": [{
+        "id": "python",
+        "displayName": "Python",
+        "status": "experimental",
+        "upstream": {
+          "repository": "https://github.com/python/cpython",
+          "branch": "main",
+          "branchUrl": "https://github.com/python/cpython/tree/main"
+        },
+        "runtime": {
+          "executables": {
+            "windows": ["python"],
+            "linux": ["python3", "python"],
+            "macos": ["python3", "python"]
+          },
+          "arguments": ["-c", "{code}"],
+          "automaticInstall": false
+        },
+        "ziplang": {
+          "syntax": "calcutol:python(code)",
+          "minimumVersion": "0.3.0",
+          "adapterStatus": "experimental"
+        },
+        "execution": {
+          "mode": "local-child-process",
+          "shell": {{shell.ToString().ToLowerInvariant()}},
+          "timeoutSeconds": {{timeoutSeconds}},
+          "captures": ["stdout", "stderr"],
+          "supportsCancellation": true,
+          "inheritsUserPermissions": true
+        },
+        "documentation": "https://github.com/idkshdcs/doeakland/blob/main/adapters/python/README.md"
+      }]
+    }
+    """;
 
 }

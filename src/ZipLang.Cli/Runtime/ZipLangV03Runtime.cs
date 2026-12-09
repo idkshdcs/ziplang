@@ -1,5 +1,6 @@
 using ZipLang.Runtime;
 using System.Globalization;
+using System.Diagnostics;
 
 public sealed class ZipLangV03Runtime
 {
@@ -14,7 +15,7 @@ public sealed class ZipLangV03Runtime
         input ??= Console.In;
         output ??= Console.Out;
         var tokens = ZipLangLexer.Tokenize(source, fileName);
-        var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens, fileName);
+        var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens, fileName, requireExplicitTypes: true);
         if (!analysis.Success)
             throw new InvalidOperationException(string.Join(Environment.NewLine, analysis.Diagnostics));
         var program = new Parser(tokens, fileName).ParseProgram();
@@ -57,7 +58,16 @@ public sealed class ZipLangV03Runtime
             switch (statement)
             {
                 case Assign assign:
-                    variables[assign.Name] = Evaluate(assign.Value, variables, input, output, cancellationToken);
+                {
+                    var assignedValue = Evaluate(assign.Value, variables, input, output, cancellationToken);
+                    if (!MatchesType(assign.Type, assignedValue))
+                        throw new InvalidOperationException(
+                            $"Type error: '{assign.Name}-ru' expects {assign.Type}, received {GetTypeName(assignedValue)}.");
+                    variables[assign.Name] = assignedValue;
+                    break;
+                }
+                case ForeignCode foreign:
+                    ExecuteForeign(foreign.Language, foreign.Code, output, cancellationToken, projectRoot);
                     break;
                 case CallStatement call:
                     _ = Evaluate(call.Call, variables, input, output, cancellationToken);
@@ -122,7 +132,7 @@ public sealed class ZipLangV03Runtime
             var moduleSource = File.ReadAllText(modulePath);
             moduleToken.ThrowIfCancellationRequested();
             var moduleTokens = ZipLangLexer.Tokenize(moduleSource, modulePath);
-            var analysis = new ZipLangSemanticAnalyzer().Analyze(moduleTokens, modulePath);
+            var analysis = new ZipLangSemanticAnalyzer().Analyze(moduleTokens, modulePath, requireExplicitTypes: true);
             if (!analysis.Success)
                 throw new InvalidOperationException(string.Join(Environment.NewLine, analysis.Diagnostics));
             var moduleProgram = new Parser(moduleTokens, modulePath).ParseProgram();
@@ -135,6 +145,156 @@ public sealed class ZipLangV03Runtime
         {
             loadingModules.Remove(modulePath);
         }
+    }
+
+    private static bool MatchesType(string type, object? value) => type switch
+    {
+        "any" => true,
+        "number" => value is double or int or long,
+        "string" => value is string,
+        "boolean" => value is bool,
+        _ => false
+    };
+
+    private static string GetTypeName(object? value) => value switch
+    {
+        double or int or long => "number",
+        string => "string",
+        bool => "boolean",
+        null => "null",
+        _ => value.GetType().Name
+    };
+
+    private static void ExecuteForeign(
+        string language, string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory)
+    {
+        if (language != "python")
+            throw new InvalidOperationException(
+                $"Doeakland adapter '{language}' is registered as metadata only; this ZipLang runtime currently executes Python adapters.");
+
+        var adapter = DoeaklandLanguageRegistry.LoadPython(workingDirectory);
+        ExecutePython(code, output, cancellationToken, workingDirectory, adapter);
+    }
+
+    private static void ExecutePython(
+        string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory,
+        DoeaklandPythonAdapter adapter)
+    {
+        if (code.Length > 64 * 1024)
+            throw new InvalidOperationException("Python code snippets are limited to 64 KiB.");
+
+        var executables = adapter.Executables;
+        Process? process = null;
+        System.ComponentModel.Win32Exception? startError = null;
+        foreach (var executable in executables)
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = executable,
+                WorkingDirectory = workingDirectory,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            startInfo.ArgumentList.Add("-c");
+            startInfo.ArgumentList.Add(code);
+            var candidate = new Process { StartInfo = startInfo };
+            try
+            {
+                if (candidate.Start())
+                {
+                    process = candidate;
+                    break;
+                }
+                candidate.Dispose();
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                startError = ex;
+                candidate.Dispose();
+            }
+        }
+
+        if (process is null)
+            throw new InvalidOperationException(
+                "Python runtime was not found. Install Python and add python/python3 to PATH; ZipLang does not download runtimes automatically.",
+                startError);
+
+        using var runningProcess = process;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(adapter.TimeoutSeconds));
+        var stdoutTask = ReadBoundedAsync(process.StandardOutput, 1024 * 1024, timeout.Token);
+        var stderrTask = ReadBoundedAsync(process.StandardError, 1024 * 1024, timeout.Token);
+        var exitTask = process.WaitForExitAsync(timeout.Token);
+        try
+        {
+            var firstCompleted = Task.WhenAny(exitTask, stdoutTask, stderrTask).GetAwaiter().GetResult();
+            if (firstCompleted != exitTask)
+                firstCompleted.GetAwaiter().GetResult();
+
+            exitTask.GetAwaiter().GetResult();
+            var stdout = stdoutTask.GetAwaiter().GetResult();
+            var stderr = stderrTask.GetAwaiter().GetResult();
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"Python exited with code {process.ExitCode}: {stderr.Trim()}");
+            output.Write(stdout);
+            if (!string.IsNullOrWhiteSpace(stderr))
+                output.Write(stderr);
+        }
+        catch (OperationCanceledException)
+        {
+            TryKillProcessTree(process);
+            ObserveProcessTasks(exitTask, stdoutTask, stderrTask);
+            if (cancellationToken.IsCancellationRequested)
+                throw;
+            throw new TimeoutException($"Python code exceeded Doeakland's {adapter.TimeoutSeconds}-second execution limit (source: {adapter.SourceRepository}, branch: {adapter.SourceBranchUrl}).");
+        }
+        catch
+        {
+            TryKillProcessTree(process);
+            ObserveProcessTasks(exitTask, stdoutTask, stderrTask);
+            throw;
+        }
+    }
+
+    private static async Task<string> ReadBoundedAsync(
+        StreamReader reader, int maxBytes, CancellationToken cancellationToken)
+    {
+        var builder = new System.Text.StringBuilder();
+        var buffer = new char[8192];
+        var totalBytes = 0;
+        while (true)
+        {
+            var count = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false);
+            if (count == 0)
+                return builder.ToString();
+
+            totalBytes += System.Text.Encoding.UTF8.GetByteCount(buffer, 0, count);
+            if (totalBytes > maxBytes)
+                throw new InvalidOperationException("Python stdout/stderr exceeded the 1 MiB per-stream UTF-8 output limit.");
+            builder.Append(buffer, 0, count);
+        }
+    }
+
+    private static void ObserveProcessTasks(params Task[] tasks)
+    {
+        try { Task.WhenAll(tasks).GetAwaiter().GetResult(); }
+        catch (OperationCanceledException) { }
+        catch (InvalidOperationException) { }
+        catch (System.IO.IOException) { }
+    }
+
+    private static void TryKillProcessTree(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+            process.WaitForExit(5000);
+        }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
     }
 
     private static object? Evaluate(
@@ -226,8 +386,9 @@ public sealed class ZipLangV03Runtime
     };
 
     private abstract record Statement;
-    private sealed record Assign(string Name, Expression Value) : Statement;
+    private sealed record Assign(string Name, string Type, Expression Value) : Statement;
     private sealed record CallStatement(Call Call) : Statement;
+    private sealed record ForeignCode(string Language, string Code) : Statement;
     private sealed record LoadModule(string Path) : Statement;
     private sealed record Conditional(Expression Condition, IReadOnlyList<Statement> Then, IReadOnlyList<Statement> Else) : Statement;
     private sealed record Repeat(int Start, int End, IReadOnlyList<Statement> Body) : Statement;
@@ -273,11 +434,43 @@ public sealed class ZipLangV03Runtime
         {
             if (Current.Kind != ZipLangTokenKind.Identifier) Throw("Expected a ZipLang statement.");
             var name = Current.Value;
-            if (name.EndsWith("-ru", StringComparison.Ordinal) && Peek(1).Kind == ZipLangTokenKind.Equals)
+            if (name.EndsWith("-ru", StringComparison.Ordinal) &&
+                (Peek(1).Kind == ZipLangTokenKind.Colon || Peek(1).Kind == ZipLangTokenKind.Equals))
             {
                 Advance();
+                string type;
+                if (Match(ZipLangTokenKind.Colon, out _))
+                {
+                    if (Current.Kind != ZipLangTokenKind.Identifier)
+                        Throw("Expected an explicit variable type after ':'.");
+                    type = Advance().Value;
+                    if (type is not ("number" or "string" or "boolean" or "any"))
+                        Throw($"Unsupported variable type '{type}'. Use number, string, boolean, or any.");
+                    Consume(ZipLangTokenKind.Equals, "Expected '=' after variable type.");
+                }
+                else
+                {
+                    Throw("Variable declarations require an explicit type, e.g. age-ru: number = 18.");
+                    type = "any";
+                }
+                return new Assign(name[..^3], type, ParseExpression());
+            }
+
+            if (name == "calcutol")
+            {
                 Advance();
-                return new Assign(name[..^3], ParseExpression());
+                Consume(ZipLangTokenKind.Colon, "Expected ':language' after calcutol.");
+                if (Current.Kind != ZipLangTokenKind.Identifier)
+                    Throw("Expected a language name after calcutol:.");
+                var language = Advance().Value;
+                var call = ParseCallAfterName(language);
+                if (call.Arguments.Count != 1)
+                    Throw("calcutol:python expects one string or multiline-string code argument.");
+                var code = (call.Arguments[0] as Literal)?.Value as string;
+                if (code is null)
+                    throw new ZipLangParseException(_fileName, Current.StartLine, Current.StartColumn,
+                        "calcutol:python expects one string or multiline-string code argument.");
+                return new ForeignCode(language, code);
             }
 
             if (name == "input" || name == "output")

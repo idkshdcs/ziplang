@@ -7,13 +7,14 @@ public sealed class ZipLangSemanticAnalyzer
 {
     private static readonly HashSet<string> LanguageWords = new(StringComparer.Ordinal)
     {
-        "input", "output", "re", "rit", "rep", "riot", "ru",
-        "True", "False", "true", "false"
+        "input", "output", "re", "rit", "rep", "riot", "ru", "calcutol",
+        "True", "False", "true", "false", "number", "string", "boolean", "any"
     };
 
     public ZipLangSemanticResult Analyze(
         IReadOnlyList<ZipLangToken> tokens,
-        string fileName = "<memory>")
+        string fileName = "<memory>",
+        bool requireExplicitTypes = false)
     {
         ArgumentNullException.ThrowIfNull(tokens);
         fileName = string.IsNullOrWhiteSpace(fileName) ? "<memory>" : fileName;
@@ -31,7 +32,8 @@ public sealed class ZipLangSemanticAnalyzer
             {
                 if (LanguageWords.Contains(token.Value) ||
                     IsCallableName(tokens, index) ||
-                    IsPropertyName(tokens, index))
+                    IsPropertyName(tokens, index) ||
+                    IsTypeName(tokens, index))
                     continue;
 
                 var isAssignment = IsDeclaration(tokens, index);
@@ -60,6 +62,33 @@ public sealed class ZipLangSemanticAnalyzer
 
             if (isDeclaration)
             {
+                if (tokens[index + 1].Kind == ZipLangTokenKind.Equals)
+                {
+                    if (requireExplicitTypes)
+                    {
+                        diagnostics.Add(new ZipLangDiagnostic(
+                            "407-zipland", fileName, token.StartLine, token.StartColumn,
+                            $"Variable '{token.Value}' requires an explicit type, e.g. {token.Value}: number = 0."));
+                        continue;
+                    }
+
+                    if (!declarations.TryAdd(variableName, (token, index)))
+                        diagnostics.Add(new ZipLangDiagnostic(
+                            "405-zipland", fileName, token.StartLine, token.StartColumn,
+                            $"Variable '{variableName}-ru' is already declared."));
+                    continue;
+                }
+
+                var typeToken = tokens[index + 2];
+                if (typeToken.Kind != ZipLangTokenKind.Identifier ||
+                    typeToken.Value is not ("number" or "string" or "boolean" or "any"))
+                {
+                    diagnostics.Add(new ZipLangDiagnostic(
+                        "408-zipland", fileName, typeToken.StartLine, typeToken.StartColumn,
+                        "Unsupported type. Use number, string, boolean, or any."));
+                    continue;
+                }
+
                 if (!declarations.TryAdd(variableName, (token, index)))
                 {
                     diagnostics.Add(new ZipLangDiagnostic(
@@ -95,7 +124,13 @@ public sealed class ZipLangSemanticAnalyzer
 
     private static bool IsDeclaration(IReadOnlyList<ZipLangToken> tokens, int index)
     {
-        if (index + 1 >= tokens.Count || tokens[index + 1].Kind != ZipLangTokenKind.Equals)
+        if (index + 1 >= tokens.Count)
+            return false;
+
+        var assignmentIndex = tokens[index + 1].Kind == ZipLangTokenKind.Colon
+            ? index + 3
+            : index + 1;
+        if (assignmentIndex >= tokens.Count || tokens[assignmentIndex].Kind != ZipLangTokenKind.Equals)
             return false;
 
         if (index == 0)
@@ -111,6 +146,11 @@ public sealed class ZipLangSemanticAnalyzer
 
     private static bool IsPropertyName(IReadOnlyList<ZipLangToken> tokens, int index) =>
         index > 0 && tokens[index - 1].Kind == ZipLangTokenKind.Dot;
+
+    private static bool IsTypeName(IReadOnlyList<ZipLangToken> tokens, int index) =>
+        index >= 2 &&
+        tokens[index - 1].Kind == ZipLangTokenKind.Colon &&
+        tokens[index - 2].Value.EndsWith("-ru", StringComparison.Ordinal);
 }
 
 public sealed record ZipLangDiagnostic(

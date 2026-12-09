@@ -29,7 +29,7 @@ static class Cli
                     var fullPath = Path.GetFullPath(source);
                     var text = await File.ReadAllTextAsync(fullPath);
                     var tokens = ZipLangLexer.Tokenize(text, fullPath);
-                    var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens, fullPath);
+                    var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens, fullPath, requireExplicitTypes: true);
                     if (!analysis.Success)
                     {
                         foreach (var diagnostic in analysis.Diagnostics)
