@@ -245,6 +245,7 @@ public sealed class ZipLangV03Runtime
         catch (OperationCanceledException)
         {
             TryKillProcessTree(process);
+            ObserveProcessTasks(exitTask, stdoutTask, stderrTask);
             if (cancellationToken.IsCancellationRequested)
                 throw;
             throw new TimeoutException($"Python code exceeded Doeakland's {adapter.TimeoutSeconds}-second execution limit (source: {adapter.SourceRepository}, branch: {adapter.SourceBranchUrl}).");
@@ -252,24 +253,37 @@ public sealed class ZipLangV03Runtime
         catch
         {
             TryKillProcessTree(process);
+            ObserveProcessTasks(exitTask, stdoutTask, stderrTask);
             throw;
         }
     }
 
     private static async Task<string> ReadBoundedAsync(
-        StreamReader reader, int maxCharacters, CancellationToken cancellationToken)
+        StreamReader reader, int maxBytes, CancellationToken cancellationToken)
     {
         var builder = new System.Text.StringBuilder();
         var buffer = new char[8192];
+        var totalBytes = 0;
         while (true)
         {
             var count = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false);
             if (count == 0)
                 return builder.ToString();
-            if (builder.Length + count > maxCharacters)
-                throw new InvalidOperationException("Python stdout/stderr exceeded the 1 MiB per-stream output limit.");
+
+            totalBytes += System.Text.Encoding.UTF8.GetByteCount(buffer, 0, count);
+            if (totalBytes > maxBytes)
+                throw new InvalidOperationException("Python stdout/stderr exceeded the 1 MiB per-stream UTF-8 output limit.");
             builder.Append(buffer, 0, count);
         }
+    }
+
+    private static void ObserveProcessTasks(params Task[] tasks)
+    {
+        try { Task.WhenAll(tasks).GetAwaiter().GetResult(); }
+        catch (OperationCanceledException) { }
+        catch (InvalidOperationException) { }
+        catch (System.IO.IOException) { }
+        catch (ObjectDisposedException) { }
     }
 
     private static void TryKillProcessTree(Process process)
