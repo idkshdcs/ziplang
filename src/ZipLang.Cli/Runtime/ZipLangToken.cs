@@ -14,6 +14,7 @@ public enum ZipLangTokenKind
     LeftBracket,
     RightBracket,
     Colon,
+    RepTerminator,
     Comma,
     Dot,
     Equals,
