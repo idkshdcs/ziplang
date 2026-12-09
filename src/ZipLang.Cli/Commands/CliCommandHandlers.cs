@@ -1,5 +1,3 @@
-using System.Text;
-
 internal static class CliCommandHandlers
 {
     internal static async Task<int> ZipAsync(string[] args)
@@ -21,7 +19,7 @@ internal static class CliCommandHandlers
         for (var i = 2; i < args.Length; i++)
         {
             if (args[i].Equals("--output", StringComparison.OrdinalIgnoreCase)) { i++; continue; }
-            if (args[i] is not ("--force"))
+            if (!args[i].Equals("--force", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException($"Unknown zip option: {args[i]}");
         }
 
