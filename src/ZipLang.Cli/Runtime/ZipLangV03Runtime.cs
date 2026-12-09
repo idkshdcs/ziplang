@@ -211,27 +211,63 @@ public sealed class ZipLangV03Runtime
         using var runningProcess = process;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        var stdoutTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
-        var stderrTask = process.StandardError.ReadToEndAsync(timeout.Token);
+        var stdoutTask = ReadBoundedAsync(process.StandardOutput, 1024 * 1024, timeout.Token);
+        var stderrTask = ReadBoundedAsync(process.StandardError, 1024 * 1024, timeout.Token);
+        var exitTask = process.WaitForExitAsync(timeout.Token);
         try
         {
-            process.WaitForExitAsync(timeout.Token).GetAwaiter().GetResult();
+            var firstCompleted = Task.WhenAny(exitTask, stdoutTask, stderrTask).GetAwaiter().GetResult();
+            if (firstCompleted != exitTask)
+                firstCompleted.GetAwaiter().GetResult();
+
+            exitTask.GetAwaiter().GetResult();
+            var stdout = stdoutTask.GetAwaiter().GetResult();
+            var stderr = stderrTask.GetAwaiter().GetResult();
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"Python exited with code {process.ExitCode}: {stderr.Trim()}");
+            output.Write(stdout);
+            if (!string.IsNullOrWhiteSpace(stderr))
+                output.Write(stderr);
         }
         catch (OperationCanceledException)
         {
-            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            TryKillProcessTree(process);
             if (cancellationToken.IsCancellationRequested)
                 throw;
             throw new TimeoutException("Python code exceeded ZipLang's 30-second execution limit.");
         }
+        catch
+        {
+            TryKillProcessTree(process);
+            throw;
+        }
+    }
 
-        var stdout = stdoutTask.GetAwaiter().GetResult();
-        var stderr = stderrTask.GetAwaiter().GetResult();
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException($"Python exited with code {process.ExitCode}: {stderr.Trim()}");
-        output.Write(stdout);
-        if (!string.IsNullOrWhiteSpace(stderr))
-            output.Write(stderr);
+    private static async Task<string> ReadBoundedAsync(
+        StreamReader reader, int maxCharacters, CancellationToken cancellationToken)
+    {
+        var builder = new System.Text.StringBuilder();
+        var buffer = new char[8192];
+        while (true)
+        {
+            var count = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false);
+            if (count == 0)
+                return builder.ToString();
+            if (builder.Length + count > maxCharacters)
+                throw new InvalidOperationException("Python stdout/stderr exceeded the 1 MiB per-stream output limit.");
+            builder.Append(buffer, 0, count);
+        }
+    }
+
+    private static void TryKillProcessTree(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
     }
 
     private static object? Evaluate(
