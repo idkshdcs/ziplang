@@ -63,8 +63,11 @@ dotnet ../src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll pack main.zl
 The next language layer can be tried without changing the existing 0.2.2 project workflow:
 
 ```zl
-name-ru = output("Your name: ")
+name-ru: string = output("Your name: ")
 input("Hello, " + name-ru)
+
+age-ru: number = 18
+active-ru: boolean = true
 
 re(name-ru = "Alex") {
     input("Welcome back")
@@ -78,7 +81,7 @@ rep {
 }:} riot 1 -> 3
 ```
 
-Run it with `ziplang run-v03 main.zl` and check variable declarations/references with `ziplang analyze main.zl`. This interpreter is experimental. To load a local module, add `ru("modules/greetings.zl")`; module paths are relative to the calling file, nested modules resolve relative to their parent, and each module runs at most once per execution. Only relative `.zl` files inside the project root are allowed; path traversal and symlink escapes are rejected. The loader currently limits a run to 128 modules and each module to 2 MiB. Modules are self-contained for now; cross-module variable exports and package-registry resolution are not implemented. Existing `ziplang run` and 0.2.2 project files keep their current behavior.
+Run it with `ziplang run-v03 main.zl` and check variable declarations/references with `ziplang analyze main.zl`. Variables require explicit types: `number`, `string`, `boolean`, or `any`. This interpreter is experimental. To execute a Python snippet through the locally installed Python runtime, use `calcutol:python("print('hello')")` (multiline strings are also accepted). Python must be installed and available on PATH; ZipLang does not download it. Python code runs as a child process with a 30-second limit and can access the same permissions as the current user, so only run code you trust. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md) for the adapter repository and branch. To load a local module, add `ru("modules/greetings.zl")`; module paths are relative to the calling file, nested modules resolve relative to their parent, and each module runs at most once per execution. Only relative `.zl` files inside the project root are allowed; path traversal and symlink escapes are rejected. The loader currently limits a run to 128 modules and each module to 2 MiB. Modules are self-contained for now; cross-module variable exports and package-registry resolution are not implemented. Existing `ziplang run` and 0.2.2 project files keep their current behavior.
 
 ## Create a ZIP from any folder
 
