@@ -31,7 +31,8 @@ public sealed class ZipLangSemanticAnalyzer
             {
                 if (LanguageWords.Contains(token.Value) ||
                     IsCallableName(tokens, index) ||
-                    IsPropertyName(tokens, index))
+                    IsPropertyName(tokens, index) ||
+                    IsTypeName(tokens, index))
                     continue;
 
                 var isAssignment = IsDeclaration(tokens, index);
@@ -135,6 +136,11 @@ public sealed class ZipLangSemanticAnalyzer
 
     private static bool IsPropertyName(IReadOnlyList<ZipLangToken> tokens, int index) =>
         index > 0 && tokens[index - 1].Kind == ZipLangTokenKind.Dot;
+
+    private static bool IsTypeName(IReadOnlyList<ZipLangToken> tokens, int index) =>
+        index >= 2 &&
+        tokens[index - 1].Kind == ZipLangTokenKind.Colon &&
+        tokens[index - 2].Value.EndsWith("-ru", StringComparison.Ordinal);
 }
 
 public sealed record ZipLangDiagnostic(
