@@ -217,4 +217,47 @@ public sealed class ZipLangV03RuntimeTests
         }
     }
 
+
+    [Fact]
+    public void RuRejectsAbsoluteModulePaths()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-absolute-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var module = Path.Combine(root, "module.zl");
+        File.WriteAllText(module, "input(\"not loaded\")");
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    $"ru(\"{module.Replace("\\", "\\\\")}\")",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RuRejectsOversizedModuleSources()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-size-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "large.zl"), new string('x', 2 * 1024 * 1024 + 1));
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    "ru(\"large.zl\")",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("2 MiB", error.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
 }
