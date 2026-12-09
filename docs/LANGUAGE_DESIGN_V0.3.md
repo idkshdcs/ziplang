@@ -44,12 +44,13 @@ A declaration and every reference must retain the -ru suffix. For example, use n
 ~~~zl
 re(score-ru > 50) {
     input("Passed")
-}\nrit {
+}
+rit {
     input("Try again")
 }
 ~~~
 
-The runtime currently accepts >, <, >=, <=, =, !=, &&, and ||. The agreed equality spelling = is accepted in expression context. Assignment and equality are distinguished by syntactic context: a variable declaration uses assignment position, while an expression inside a condition uses comparison position. The treatment of inclusive comparisons, inequality, and boolean operators remains compatible with the existing operator design until the full expression grammar is specified.
+The runtime currently accepts >, <, >=, <=, =, !=, &&, and ||. The agreed equality spelling = is accepted in expression context. Assignment and equality are distinguished by syntactic context: a variable declaration uses assignment position, while an expression inside a condition uses comparison position.
 
 ### 2.3 Console input and output
 
