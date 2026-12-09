@@ -278,6 +278,7 @@ public sealed class ZipLangV03Runtime
         {
             if (!process.HasExited)
                 process.Kill(entireProcessTree: true);
+            process.WaitForExit(5000);
         }
         catch (InvalidOperationException) { }
         catch (System.ComponentModel.Win32Exception) { }
