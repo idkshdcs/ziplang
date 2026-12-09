@@ -163,6 +163,16 @@ public sealed class ZipLangLexer
         var start = Mark();
         while (!AtEnd && IsIdentifierPart(Current))
             Advance();
+
+        // Treat the required variable marker as part of the identifier.
+        if (!AtEnd && Current == '-' && Peek(1) == 'r' && Peek(2) == 'u' &&
+            !IsIdentifierPart(Peek(3)))
+        {
+            Advance();
+            Advance();
+            Advance();
+        }
+
         Emit(ZipLangTokenKind.Identifier, start, Slice(start.Index, _index));
     }
 
@@ -245,6 +255,7 @@ public sealed class ZipLangLexer
         var two = new string([Current, Peek(1)]);
         var pairKind = two switch
         {
+            ":}" => ZipLangTokenKind.RepTerminator,
             "==" => ZipLangTokenKind.EqualEqual,
             "!=" => ZipLangTokenKind.BangEqual,
             "<=" => ZipLangTokenKind.LessEqual,
