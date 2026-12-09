@@ -148,7 +148,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 | GitHub project import | Implemented | Keep separate from runtime installation |
 | Workspace | Local developer UI | Evolve into the human-facing developer surface |
 | Lexer / parser / AST | Foundations and existing declarative parser | Complete a tested general-purpose language pipeline |
-| v0.3 orchestration runtime | Experimental opt-in interpreter; typed variables and Python adapter are staged | Stabilize semantics and compatibility before default use |
+| v0.3 orchestration runtime | Experimental opt-in interpreter; typed variables, Python adapter, and local Doeakland registry consumption are staged | Stabilize semantics and compatibility before default use |
 | `ru` module loading | Experimental local `.zl` loader with path guards and limits | Versioned resolver, verified cache, lifecycle |
 | AI interface | CLI can be invoked by automation | Stable structured interface with least privilege |
 | Monthly token and `.zlp` rotation | Design discussion only | Optional remote identity with safe recovery |
@@ -160,7 +160,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 2. Preserve the 0.2.2 compatibility path while the opt-in v0.3 control layer matures.
 3. Stabilize typed variables, diagnostics, conditions, repetition, and local module loading.
 4. Harden and document the explicit external-runtime adapter boundary.
-5. Connect ZipLang to Doeakland's versioned, inspectable registry without executing registry data.
+5. Consume Doeakland's local, inspectable registry with strict validation and no execution of registry data; add remote syncing only with explicit pinning and integrity checks.
 6. Add the package and developer-tool APIs.
 7. Add the AI interface with the same permission model as the CLI.
 8. Design and independently review remote token issuance and `.zlp` rotation.
