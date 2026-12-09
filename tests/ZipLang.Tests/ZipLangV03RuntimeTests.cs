@@ -260,4 +260,27 @@ public sealed class ZipLangV03RuntimeTests
         }
     }
 
+
+    [Fact]
+    public void RuCanLoadAnInstalledPackageModuleByProjectRelativePath()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-package-" + Guid.NewGuid().ToString("N"));
+        var packageSource = Path.Combine(root, "packages", "demo", "src");
+        Directory.CreateDirectory(packageSource);
+        try
+        {
+            File.WriteAllText(Path.Combine(packageSource, "main.zl"), "input(\"package module\")");
+            var output = new StringWriter();
+            new ZipLangV03Runtime().Execute(
+                "ru(\"packages/demo/src/main.zl\")",
+                output: output,
+                fileName: Path.Combine(root, "main.zl"));
+            Assert.Equal("package module" + Environment.NewLine, output.ToString());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
 }
