@@ -11,6 +11,14 @@ public sealed class ZipLangV03RuntimeTests
     }
 
     [Fact]
+    public void StringLiteralDecodesCommonEscapes()
+    {
+        var output = new StringWriter();
+        new ZipLangV03Runtime().Execute("""input("first\n\"second\"")""", output: output);
+        Assert.Equal("first" + Environment.NewLine + "\"second\"" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
     public void OutputPromptsAndReturnsEnteredValue()
     {
         var output = new StringWriter();
