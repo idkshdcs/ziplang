@@ -376,4 +376,90 @@ public sealed class ZipLangV03RuntimeTests
                 cancellationToken: cancellation.Token));
     }
 
+
+    [Fact]
+    public void CalcutolPythonReadsDoeaklandRegistryFromProject()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), CreateDoeaklandRegistry(timeoutSeconds: 1));
+            var error = Assert.Throws<TimeoutException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    """calcutol:python("import time; time.sleep(5)")""",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("1-second", error.Message);
+            Assert.Contains("https://github.com/python/cpython/tree/main", error.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void CalcutolPythonRejectsUnsafeDoeaklandRegistryPolicy()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-invalid-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), CreateDoeaklandRegistry(shell: true));
+            var error = Assert.Throws<InvalidDataException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    """calcutol:python("print('must not run')")""",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("execution policy", error.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static string CreateDoeaklandRegistry(int timeoutSeconds = 30, bool shell = false) => $$"""
+    {
+      "schemaVersion": 1,
+      "registry": "Doeakland",
+      "languages": [{
+        "id": "python",
+        "displayName": "Python",
+        "status": "experimental",
+        "upstream": {
+          "repository": "https://github.com/python/cpython",
+          "branch": "main",
+          "branchUrl": "https://github.com/python/cpython/tree/main"
+        },
+        "runtime": {
+          "executables": {
+            "windows": ["python"],
+            "linux": ["python3", "python"],
+            "macos": ["python3", "python"]
+          },
+          "arguments": ["-c", "{code}"],
+          "automaticInstall": false
+        },
+        "ziplang": {
+          "syntax": "calcutol:python(code)",
+          "minimumVersion": "0.3.0",
+          "adapterStatus": "experimental"
+        },
+        "execution": {
+          "mode": "local-child-process",
+          "shell": {{shell.ToString().ToLowerInvariant()}},
+          "timeoutSeconds": {{timeoutSeconds}},
+          "captures": ["stdout", "stderr"],
+          "supportsCancellation": true,
+          "inheritsUserPermissions": true
+        },
+        "documentation": "https://github.com/idkshdcs/doeakland/blob/main/adapters/python/README.md"
+      }]
+    }
+    """;
+
 }
