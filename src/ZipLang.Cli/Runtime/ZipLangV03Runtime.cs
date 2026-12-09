@@ -39,10 +39,11 @@ public sealed class ZipLangV03Runtime
                     ExecuteStatements(condition ? conditional.Then : conditional.Else, variables, input, output, cancellationToken);
                     break;
                 case Repeat repeat:
-                    for (var index = repeat.Start; index <= repeat.End; index++)
+                    for (var index = repeat.Start; ; index++)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         ExecuteStatements(repeat.Body, variables, input, output, cancellationToken);
+                        if (index == repeat.End) break;
                     }
                     break;
             }
@@ -270,7 +271,8 @@ public sealed class ZipLangV03Runtime
                     left = ParseCallAfterName(token.Value);
                 else if (token.Value.EndsWith("-ru", StringComparison.Ordinal))
                     left = new Variable(token.Value[..^3]);
-                else ThrowAt(token, $"Variable reference '{token.Value}' must end with -ru.");
+                else throw new ZipLangParseException("<v0.3>", token.StartLine, token.StartColumn,
+                    $"Variable reference '{token.Value}' must end with -ru.");
             }
             else
             {
@@ -308,8 +310,9 @@ public sealed class ZipLangV03Runtime
 
         private int ReadInteger()
         {
-            if (Current.Kind != ZipLangTokenKind.Number ||
-                !int.TryParse(Current.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var value))
+            if (Current.Kind != ZipLangTokenKind.Number)
+                Throw("riot bounds must be integer numbers.");
+            if (!int.TryParse(Current.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var value))
                 Throw("riot bounds must be integer numbers.");
             Advance();
             return value;
