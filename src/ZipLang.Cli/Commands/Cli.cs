@@ -19,7 +19,7 @@ static class Cli
                     var fullPath = Path.GetFullPath(source);
                     using var monitor = new ZipLangSourceMonitor(fullPath);
                     var program = await File.ReadAllTextAsync(fullPath);
-                    new ZipLangV03Runtime().Execute(program, cancellationToken: monitor.Token);
+                    new ZipLangV03Runtime().Execute(program, cancellationToken: monitor.Token, fileName: fullPath);
                     return 0;
                 }
                 case "analyze":
