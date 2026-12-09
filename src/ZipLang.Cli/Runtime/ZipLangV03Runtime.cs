@@ -67,7 +67,7 @@ public sealed class ZipLangV03Runtime
                     break;
                 }
                 case ForeignCode foreign:
-                    ExecutePython(foreign.Code, output, cancellationToken, projectRoot);
+                    ExecuteForeign(foreign.Language, foreign.Code, output, cancellationToken, projectRoot);
                     break;
                 case CallStatement call:
                     _ = Evaluate(call.Call, variables, input, output, cancellationToken);
@@ -165,12 +165,25 @@ public sealed class ZipLangV03Runtime
         _ => value.GetType().Name
     };
 
-    private static void ExecutePython(string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory)
+    private static void ExecuteForeign(
+        string language, string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory)
+    {
+        if (language != "python")
+            throw new InvalidOperationException(
+                $"Doeakland adapter '{language}' is registered as metadata only; this ZipLang runtime currently executes Python adapters.");
+
+        var adapter = DoeaklandLanguageRegistry.LoadPython(workingDirectory);
+        ExecutePython(code, output, cancellationToken, workingDirectory, adapter);
+    }
+
+    private static void ExecutePython(
+        string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory,
+        DoeaklandPythonAdapter adapter)
     {
         if (code.Length > 64 * 1024)
             throw new InvalidOperationException("Python code snippets are limited to 64 KiB.");
 
-        var executables = OperatingSystem.IsWindows() ? new[] { "python" } : new[] { "python3", "python" };
+        var executables = adapter.Executables;
         Process? process = null;
         System.ComponentModel.Win32Exception? startError = null;
         foreach (var executable in executables)
@@ -210,7 +223,7 @@ public sealed class ZipLangV03Runtime
 
         using var runningProcess = process;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        timeout.CancelAfter(TimeSpan.FromSeconds(adapter.TimeoutSeconds));
         var stdoutTask = ReadBoundedAsync(process.StandardOutput, 1024 * 1024, timeout.Token);
         var stderrTask = ReadBoundedAsync(process.StandardError, 1024 * 1024, timeout.Token);
         var exitTask = process.WaitForExitAsync(timeout.Token);
@@ -234,7 +247,7 @@ public sealed class ZipLangV03Runtime
             TryKillProcessTree(process);
             if (cancellationToken.IsCancellationRequested)
                 throw;
-            throw new TimeoutException("Python code exceeded ZipLang's 30-second execution limit.");
+            throw new TimeoutException($"Python code exceeded Doeakland's {adapter.TimeoutSeconds}-second execution limit (source: {adapter.SourceRepository}, branch: {adapter.SourceBranchUrl}).");
         }
         catch
         {
@@ -437,8 +450,6 @@ public sealed class ZipLangV03Runtime
                     Throw("Expected a language name after calcutol:.");
                 var language = Advance().Value;
                 var call = ParseCallAfterName(language);
-                if (language != "python")
-                    Throw($"Language adapter '{language}' is not installed. Available adapter: python.");
                 if (call.Arguments.Count != 1)
                     Throw("calcutol:python expects one string or multiline-string code argument.");
                 var code = (call.Arguments[0] as Literal)?.Value as string;
