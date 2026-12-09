@@ -26,6 +26,8 @@ public sealed class ZipLangLexerTests
     [InlineData("camelCase")]
     [InlineData("snake_case")]
     [InlineData("value2")]
+    [InlineData("name-ru")]
+    [InlineData("score-ru")]
     public void TokenizesIdentifiers(string source)
     {
         var token = ZipLangLexer.Tokenize(source)[0];
@@ -82,6 +84,7 @@ public sealed class ZipLangLexerTests
     [InlineData("**", ZipLangTokenKind.Power)]
     [InlineData("//", ZipLangTokenKind.FloorDivide)]
     [InlineData("->", ZipLangTokenKind.Arrow)]
+    [InlineData(":}", ZipLangTokenKind.RepTerminator)]
     public void TokenizesTwoCharacterOperators(string source, ZipLangTokenKind expected)
     {
         var token = ZipLangLexer.Tokenize(source)[0];
@@ -204,3 +207,4 @@ public sealed class ZipLangLexerTests
         Assert.Equal(ZipLangTokenKind.EndOfFile, tokens[^1].Kind);
     }
 }
+
