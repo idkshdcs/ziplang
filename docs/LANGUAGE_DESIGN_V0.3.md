@@ -1,10 +1,10 @@
 # ZipLang 0.3 Language Design
 
-**Status:** Experimental implementation — lexer, variable semantic analysis, and an opt-in interpreter for variables, console I/O, conditions, and counted repetition are available; package/resource loading and production integration remain in progress  
+**Status:** Experimental implementation — lexer, variable semantic analysis, and an opt-in interpreter for variables, console I/O, conditions, counted repetition, and guarded local `ru` module loading are available; package-backed resolution and production integration remain in progress  
 **Baseline:** ZipLang 0.2.2  
 **Target:** The next general-purpose language layer, developed without breaking existing project-description files.
 
-This document records the language direction discussed for ZipLang. It is a design contract for staged implementation, not a claim that the current parser or runtime already supports these constructs.
+This document records the language direction discussed for ZipLang. Features explicitly marked experimental are available only through the opt-in v0.3 runtime; other entries remain design targets.
 
 ## 1. Design principles
 
@@ -18,7 +18,7 @@ This document records the language direction discussed for ZipLang. It is a desi
 
 | Syntax | Intended meaning | Notes |
 |---|---|---|
-| ru | Resource utilization / selective module loading | Load only the requested resource or component; exact module path grammar and lifetime rules remain to be specified. |
+| ru | Resource utilization / selective module loading | Experimental form: `ru("relative/module.zl")`; loads a local `.zl` module once per run. Package-backed/component resolution remains future work. |
 | -ru | Required variable declaration marker | A variable declaration without this suffix must produce a source-located ZipLang error. |
 | re | Conditional branch (similar to if) | Used with a condition and a block. |
 | rit | Alternative branch (similar to else) | Paired with re. |
@@ -85,7 +85,14 @@ rep {
 ru "math"
 ~~~
 
-The purpose of ru is narrower and more deliberate than loading an entire library: resolve and load only the requested module/component where the package layout supports it. The design must include deterministic resolution, duplicate-load behavior, error diagnostics, and resource lifetime/unloading rules. A dotted component example such as ru "math.sqrt" is illustrative only and is not yet a finalized grammar decision.
+The experimental v0.3 runtime accepts `ru("relative/module.zl")`. It loads only the named local source module when execution reaches that statement; it does not scan or preload the project. Resolution rules:
+- Paths are relative to the file containing the `ru` statement; nested modules resolve relative to their parent module.
+- Only relative `.zl` files inside the top-level project directory are allowed. Absolute paths, parent traversal, and symlink/reparse-point escapes are rejected.
+- A successfully loaded module runs at most once per execution. Recursive module cycles are reported.
+- A run may load at most 128 modules; each module source is limited to 2 MiB.
+- Module files are watched while their code executes; a detected edit requests cancellation at interpreter checkpoints.
+- The current phase executes self-contained module code in the active runtime. Cross-module variable exports, package registry lookup, named component selection, and explicit unloading are not implemented yet.
+- Module loading is local and offline; it does not fetch or execute remote package scripts.
 
 ## 3. Runtime behavior requirements
 
@@ -159,7 +166,7 @@ These are architectural targets. They do not claim that ZipLang currently outper
 4. Add AST nodes and parser tests for declarations, calls, conditions, and rep ... :} riot ....
 5. Expand the implemented semantic validation for required -ru declarations, duplicate declarations, use-before-declaration, and source-located ZipLang diagnostics.
 6. Implement expression evaluation and a small interpreter for the new language subset.
-7. Implement selective resource resolution/loading with cache and lifetime tests.
+7. Extend the experimental local `ru` loader with explicit exports, package-backed resolution, and lifetime tests.
 8. Add safe source-change cancellation and cross-platform tests.
 9. Only then route the new source mode through ziplang run; preserve a compatibility path for existing 0.2.2 project files.
 
