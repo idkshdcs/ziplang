@@ -6,16 +6,17 @@ public sealed class ZipLangV03Runtime
         string source,
         TextReader? input = null,
         TextWriter? output = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string fileName = "<memory>")
     {
         ArgumentNullException.ThrowIfNull(source);
         input ??= Console.In;
         output ??= Console.Out;
-        var tokens = ZipLangLexer.Tokenize(source);
-        var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens);
+        var tokens = ZipLangLexer.Tokenize(source, fileName);
+        var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens, fileName);
         if (!analysis.Success)
             throw new InvalidOperationException(string.Join(Environment.NewLine, analysis.Diagnostics));
-        var program = new Parser(tokens).ParseProgram();
+        var program = new Parser(tokens, fileName).ParseProgram();
         var variables = new Dictionary<string, object?>(StringComparer.Ordinal);
         ExecuteStatements(program, variables, input, output, cancellationToken);
     }
@@ -154,8 +155,9 @@ public sealed class ZipLangV03Runtime
     private sealed record Binary(Expression Left, string Operator, Expression Right) : Expression;
     private sealed record Call(string Name, IReadOnlyList<Expression> Arguments) : Expression;
 
-    private sealed class Parser(IReadOnlyList<ZipLangToken> tokens)
+    private sealed class Parser(IReadOnlyList<ZipLangToken> tokens, string fileName)
     {
+        private readonly string _fileName = string.IsNullOrWhiteSpace(fileName) ? "<memory>" : fileName;
         private int _position;
         private ZipLangToken Current => tokens[Math.Min(_position, tokens.Count - 1)];
         private bool AtEnd => Current.Kind == ZipLangTokenKind.EndOfFile;
@@ -344,8 +346,8 @@ public sealed class ZipLangV03Runtime
         private void Throw(string message) => ThrowAt(Current, message);
 
         [System.Diagnostics.CodeAnalysis.DoesNotReturn]
-        private static void ThrowAt(ZipLangToken token, string message) =>
-            throw new ZipLangParseException("<v0.3>", token.StartLine, token.StartColumn, message);
+        private void ThrowAt(ZipLangToken token, string message) =>
+            throw new ZipLangParseException(_fileName, token.StartLine, token.StartColumn, message);
         private static bool TryGetOperator(ZipLangTokenKind kind, out string op, out int precedence)
         {
             (op, precedence) = kind switch
