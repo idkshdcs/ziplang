@@ -446,7 +446,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         if (!CommandAvailable("java")) return;
         RunExternalLanguage("java", "https://github.com/openjdk/jdk", "master",
-            new[] { "java" }, new[] { "--source", "{source}" },
+            new[] { "java" }, new[] { "{source}" },
             """calcutol:java("class Main { public static void main(String[] args) { System.out.println(\"hello from Java\"); } }")""",
             "hello from Java");
     }
@@ -457,7 +457,7 @@ public sealed class ZipLangV03RuntimeTests
         if (!CommandAvailable("gcc") && !CommandAvailable("clang")) return;
         RunExternalLanguage("c", "https://github.com/gcc-mirror/gcc", "master",
             new[] { "gcc", "clang" }, new[] { "{source}", "-o", "{output}" },
-            """calcutol:c("#include <stdio.h>\nint main(void) { puts(\"hello from C\"); return 0; }")""",
+            """calcutol:c("int puts(const char*); int main(void) { puts(\"hello from C\"); return 0; }")""",
             "hello from C");
     }
 
@@ -467,7 +467,7 @@ public sealed class ZipLangV03RuntimeTests
         if (!CommandAvailable("g++") && !CommandAvailable("clang++")) return;
         RunExternalLanguage("cpp", "https://github.com/gcc-mirror/gcc", "master",
             new[] { "g++", "clang++" }, new[] { "-std=c++20", "{source}", "-o", "{output}" },
-            """calcutol:cpp("#include <iostream>\nint main() { std::cout << \"hello from C++\\n\"; }")""",
+            """calcutol:cpp("extern \"C\" int puts(const char*); int main() { puts(\"hello from C++\"); return 0; }")""",
             "hello from C++");
     }
 
@@ -477,7 +477,7 @@ public sealed class ZipLangV03RuntimeTests
         if (!CommandAvailable("go")) return;
         RunExternalLanguage("go", "https://github.com/golang/go", "master",
             new[] { "go" }, new[] { "run", "{source}" },
-            """calcutol:go("package main\nimport \"fmt\"\nfunc main() { fmt.Println(\"hello from Go\") }")""",
+            """calcutol:go("package main; import \"fmt\"; func main() { fmt.Println(\"hello from Go\") }")""",
             "hello from Go");
     }
 
