@@ -283,7 +283,6 @@ public sealed class ZipLangV03Runtime
         catch (OperationCanceledException) { }
         catch (InvalidOperationException) { }
         catch (System.IO.IOException) { }
-        catch (ObjectDisposedException) { }
     }
 
     private static void TryKillProcessTree(Process process)
