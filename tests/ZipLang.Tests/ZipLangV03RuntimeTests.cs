@@ -350,7 +350,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
             new ZipLangV03Runtime().Execute(
-                """calcutol:python(\"import sys; print('failure', file=sys.stderr); sys.exit(7)\")""",
+                """calcutol:python("import sys; print('failure', file=sys.stderr); sys.exit(7)")""",
                 output: new StringWriter()));
         Assert.Contains("code 7", error.Message);
         Assert.Contains("failure", error.Message);
