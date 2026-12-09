@@ -112,6 +112,12 @@ internal static class DoeaklandExternalRuntime
         };
         foreach (var argument in arguments)
             info.ArgumentList.Add(argument);
+        if (executable.Equals("go", StringComparison.Ordinal))
+        {
+            info.Environment["GOTOOLCHAIN"] = "local";
+            info.Environment["GOPROXY"] = "off";
+            info.Environment["GOSUMDB"] = "off";
+        }
 
         using var process = new Process { StartInfo = info };
         try
