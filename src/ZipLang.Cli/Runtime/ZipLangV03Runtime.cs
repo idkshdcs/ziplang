@@ -176,7 +176,10 @@ public sealed class ZipLangV03Runtime
             while (!AtEnd && !(stopAtBrace && Current.Kind == ZipLangTokenKind.RightBrace))
             {
                 statements.Add(ParseStatement());
-                if (Current.Kind is not (ZipLangTokenKind.NewLine or ZipLangTokenKind.RightBrace or ZipLangTokenKind.EndOfFile))
+                if (Current.Kind is not (
+                    ZipLangTokenKind.NewLine or ZipLangTokenKind.Indent or
+                    ZipLangTokenKind.Dedent or ZipLangTokenKind.RightBrace or
+                    ZipLangTokenKind.EndOfFile))
                     Throw("Expected the end of a statement.");
                 SkipNewLines();
             }
@@ -341,7 +344,11 @@ public sealed class ZipLangV03Runtime
         {
             if (!Match(kind, out _)) Throw(message);
         }
-        private void SkipNewLines() { while (Current.Kind == ZipLangTokenKind.NewLine) Advance(); }
+        private void SkipNewLines()
+        {
+            while (Current.Kind is ZipLangTokenKind.NewLine or ZipLangTokenKind.Indent or ZipLangTokenKind.Dedent)
+                Advance();
+        }
         [System.Diagnostics.CodeAnalysis.DoesNotReturn]
         private void Throw(string message) => ThrowAt(Current, message);
 
