@@ -72,4 +72,42 @@ public sealed class ZipLangV03RuntimeTests
         Assert.Contains("406-zipland", error.Message);
     }
 
+
+    [Fact]
+    public void RepSupportsIndentedMultilineBlocks()
+    {
+        var output = new StringWriter();
+        var source = "rep {\n    input(\"loop\")\n}:} riot 1 -> 2";
+        new ZipLangV03Runtime().Execute(source, output: output);
+        Assert.Equal(string.Concat(Enumerable.Repeat("loop" + Environment.NewLine, 2)), output.ToString());
+    }
+
+    [Fact]
+    public void ReAndRitSupportIndentedMultilineBlocks()
+    {
+        var output = new StringWriter();
+        var source = "score-ru = 2\nre(score-ru > 5) {\n    input(\"high\")\n}\nrit {\n    input(\"low\")\n}";
+        new ZipLangV03Runtime().Execute(source, output: output);
+        Assert.Equal("low" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void RuntimeHonorsCancellationAtStatementBoundary()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        Assert.Throws<OperationCanceledException>(() =>
+            new ZipLangV03Runtime().Execute("input(\"not reached\")", cancellationToken: cancellation.Token));
+    }
+
+    [Fact]
+    public void RepRunsSingleValueAtIntegerMaximumWithoutOverflow()
+    {
+        var output = new StringWriter();
+        new ZipLangV03Runtime().Execute(
+            "rep { input(\"once\") }:} riot 2147483647 -> 2147483647",
+            output: output);
+        Assert.Equal("once" + Environment.NewLine, output.ToString());
+    }
+
 }
