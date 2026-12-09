@@ -36,7 +36,7 @@ public sealed class ZipLangSourceMonitorTests
     {
         using var temp = new TemporaryDirectory();
         var source = Path.Combine(temp.Path, "main.zl");
-        await File.WriteAllTextAsync(source, "input(\\"source\\")");
+        await File.WriteAllTextAsync(source, "input(\"source\")");
 
         using var monitor = new ZipLangSourceMonitor(source);
         File.Delete(source);
@@ -50,7 +50,7 @@ public sealed class ZipLangSourceMonitorTests
     {
         using var temp = new TemporaryDirectory();
         var source = Path.Combine(temp.Path, "main.zl");
-        await File.WriteAllTextAsync(source, "input(\\"source\\")");
+        await File.WriteAllTextAsync(source, "input(\"source\")");
 
         using var monitor = new ZipLangSourceMonitor(source);
         File.Move(source, Path.Combine(temp.Path, "renamed.zl"));
