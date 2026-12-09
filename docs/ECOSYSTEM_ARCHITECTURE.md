@@ -1,6 +1,6 @@
 # ZipLang ecosystem architecture
 
-**Product direction:** an independent, local-first programming ecosystem with its own language, runtime, package system, developer tools, and AI-facing interfaces.
+**Product direction:** a local-first developer environment and code orchestration ecosystem. ZipLang owns the compact `.zl` control layer and safe tooling; external language runtimes remain their own languages. Doeakland is the catalog and snippet hub for adapters.
 
 ZipLang is not defined by ZIP creation. ZIP packaging remains a useful built-in capability, but it is one tool inside a larger ecosystem.
 
@@ -44,9 +44,9 @@ The diagram describes target boundaries, not a claim that every component is alr
 
 ## System layers
 
-### 1. ZipLang Language
+### 1. ZipLang source and orchestration layer
 
-Owns the source grammar and language contract:
+Owns the compact `.zl` grammar and the contract for coordinating project work and language adapters. It is not intended to replace Python, C++, Java, Node.js, or every other language with a parallel implementation:
 
 - Source-aware lexer and parser.
 - AST and semantic validation.
@@ -55,11 +55,11 @@ Owns the source grammar and language contract:
 - The agreed ZipLang vocabulary: `-ru`, `re`, `rit`, `rep`, `:}`, `riot`, and `ru`.
 - Compatibility rules for existing declarative `.zl` project files.
 
-The current `.zl` project-description behavior remains supported during migration. The general-purpose language features documented in `LANGUAGE_DESIGN_V0.3.md` are design work until implemented and tested end-to-end.
+The current `.zl` project-description behavior remains supported during migration. The v0.3 interpreter is experimental and opt-in; feature status and limitations are tracked in [LANGUAGE_DESIGN_V0.3.md](LANGUAGE_DESIGN_V0.3.md).
 
-### 2. ZipLang Runtime
+### 2. ZipLang Runtime and adapter host
 
-Owns execution, not grammar:
+Owns execution of `.zl` orchestration and the safe process boundary for external runtimes, not the grammar of those external languages:
 
 - Executes validated program representations.
 - Exposes a small, explicit standard-library surface.
@@ -68,7 +68,7 @@ Owns execution, not grammar:
 - Applies resource limits to recursion, concurrency, memory-sensitive operations, and file/archive work.
 - Cleans up handles and temporary resources deterministically.
 
-A compiler or bytecode backend may be added after the interpreter semantics and compatibility contract are stable. The runtime must not depend on Python, C++, Java, or Node.js being installed.
+A compiler or bytecode backend may be added after the interpreter semantics and compatibility contract are stable. The core `.zl` runtime and ZIP tools must not depend on external language runtimes. Only a program that explicitly calls an adapter requires that language's runtime.
 
 ### 3. Resource and Package System
 
@@ -92,7 +92,11 @@ Owns the human-facing workflow:
 
 ZIP creation remains local and offline-capable. Generated project ZIPs are not uploaded to GitHub by default.
 
-### 5. AI Interface
+### 5. Doeakland integration catalog
+
+[Doeakland](https://github.com/idkshdcs/doeakland) owns the machine-readable language registry, upstream repository and branch links, adapter metadata, and reusable snippets. ZipLang may consume this metadata, but the registry is data rather than executable code. Every adapter remains explicit about runtime installation, permissions, cancellation, output, and resource limits.
+
+### 6. AI Interface
 
 Owns a documented way for AI tools to work with ZipLang:
 
@@ -104,7 +108,7 @@ Owns a documented way for AI tools to work with ZipLang:
 
 AI tools must use the same validation and safety checks as human-facing CLI commands. An AI integration must not become a privileged bypass.
 
-### 6. Security and identity
+### 7. Security and identity
 
 Owns local secrets, permissions, and optional remote identity:
 
@@ -144,8 +148,8 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 | GitHub project import | Implemented | Keep separate from runtime installation |
 | Workspace | Local developer UI | Evolve into the human-facing developer surface |
 | Lexer / parser / AST | Foundations and existing declarative parser | Complete a tested general-purpose language pipeline |
-| General-purpose language | Design draft | Interpreter first; compiler only when justified |
-| `ru` module loading | Design draft | Versioned resolver, verified cache, lifecycle |
+| v0.3 orchestration runtime | Experimental opt-in interpreter; typed variables, Python adapter, and local Doeakland registry consumption are staged | Stabilize semantics and compatibility before default use |
+| `ru` module loading | Experimental local `.zl` loader with path guards and limits | Versioned resolver, verified cache, lifecycle |
 | AI interface | CLI can be invoked by automation | Stable structured interface with least privilege |
 | Monthly token and `.zlp` rotation | Design discussion only | Optional remote identity with safe recovery |
 | On-demand GitHub modules | Design target | Bootstrap, integrity checks, pinning, cache, offline reuse |
@@ -153,13 +157,13 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 ## Migration strategy
 
 1. Stabilize the existing CLI, ZIP, import, package, and Workspace behavior.
-2. Finalize the language grammar and compatibility boundary.
-3. Complete lexer, parser, AST, semantic checks, and interpreter in small tested increments.
-4. Separate runtime services and the `ru` module resolver behind explicit interfaces.
-5. Add the package and developer-tool APIs.
-6. Add the AI interface with the same permission model as the CLI.
-7. Design and independently review remote token issuance and `.zlp` rotation.
-8. Add optional network module access and community integrations.
+2. Preserve the 0.2.2 compatibility path while the opt-in v0.3 control layer matures.
+3. Stabilize typed variables, diagnostics, conditions, repetition, and local module loading.
+4. Harden and document the explicit external-runtime adapter boundary.
+5. Consume Doeakland's local, inspectable registry with strict validation and no execution of registry data; add remote syncing only with explicit pinning and integrity checks.
+6. Add the package and developer-tool APIs.
+7. Add the AI interface with the same permission model as the CLI.
+8. Design and independently review remote token issuance and `.zlp` rotation.
 9. Release only after Windows and Linux CI, security tests, documentation, and reproducible performance measurements pass.
 
 See [ROADMAP.md](ROADMAP.md), [LANGUAGE_DESIGN_V0.3.md](LANGUAGE_DESIGN_V0.3.md), [USAGE_MODES.md](USAGE_MODES.md), and [SPECIFICATION.md](SPECIFICATION.md).
