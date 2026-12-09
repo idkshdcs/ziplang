@@ -13,7 +13,8 @@ public sealed class ZipLangSemanticAnalyzer
 
     public ZipLangSemanticResult Analyze(
         IReadOnlyList<ZipLangToken> tokens,
-        string fileName = "<memory>")
+        string fileName = "<memory>",
+        bool requireExplicitTypes = false)
     {
         ArgumentNullException.ThrowIfNull(tokens);
         fileName = string.IsNullOrWhiteSpace(fileName) ? "<memory>" : fileName;
@@ -63,9 +64,18 @@ public sealed class ZipLangSemanticAnalyzer
             {
                 if (tokens[index + 1].Kind == ZipLangTokenKind.Equals)
                 {
-                    diagnostics.Add(new ZipLangDiagnostic(
-                        "407-zipland", fileName, token.StartLine, token.StartColumn,
-                        $"Variable '{token.Value}' requires an explicit type, e.g. {token.Value}: number = 0."));
+                    if (requireExplicitTypes)
+                    {
+                        diagnostics.Add(new ZipLangDiagnostic(
+                            "407-zipland", fileName, token.StartLine, token.StartColumn,
+                            $"Variable '{token.Value}' requires an explicit type, e.g. {token.Value}: number = 0."));
+                        continue;
+                    }
+
+                    if (!declarations.TryAdd(variableName, (token, index)))
+                        diagnostics.Add(new ZipLangDiagnostic(
+                            "405-zipland", fileName, token.StartLine, token.StartColumn,
+                            $"Variable '{variableName}-ru' is already declared."));
                     continue;
                 }
 
