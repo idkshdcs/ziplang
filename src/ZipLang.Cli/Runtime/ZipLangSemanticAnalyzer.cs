@@ -7,7 +7,7 @@ public sealed class ZipLangSemanticAnalyzer
 {
     private static readonly HashSet<string> LanguageWords = new(StringComparer.Ordinal)
     {
-        "input", "output", "re", "rit", "rep", "riot", "ru",
+        "input", "output", "re", "rit", "rep", "riot", "ru", "calcutol",
         "True", "False", "true", "false", "number", "string", "boolean", "any"
     };
 
