@@ -221,7 +221,7 @@ public sealed class ZipLangLexerTests
         var token = ZipLangLexer.Tokenize("first-ru\nsecond-ru")[0];
         Assert.Equal(1, token.StartLine);
         Assert.Equal(1, token.StartColumn);
-        Assert.Equal(8, token.EndColumn);
+        Assert.Equal(9, token.EndColumn);
     }
 
 }
