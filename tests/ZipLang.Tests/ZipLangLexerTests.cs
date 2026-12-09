@@ -224,5 +224,17 @@ public sealed class ZipLangLexerTests
         Assert.Equal(9, token.EndColumn);
     }
 
+    [Theory]
+    [InlineData("name-ru2", "ru2")]
+    [InlineData("name-ru_suffix", "ru_suffix")]
+    public void DoesNotConsumeRuSuffixWhenIdentifierContinues(string source, string remainder)
+    {
+        var tokens = ZipLangLexer.Tokenize(source);
+
+        Assert.Equal("name", tokens[0].Value);
+        Assert.Equal(ZipLangTokenKind.Minus, tokens[1].Kind);
+        Assert.Equal(remainder, tokens[2].Value);
+    }
+
 }
 
