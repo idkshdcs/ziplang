@@ -4,11 +4,11 @@
   <img src="assets/brand/ziplang-avatar.svg" alt="ZipLang monochrome avatar" width="180" />
 </p>
 
-**ZipLang** is an open-source, local-first project builder and ZIP packaging tool. Its `.zl` files use a small, Python-inspired declarative syntax to describe project files and optional UI; it is not yet a general-purpose programming language.
+**ZipLang** is an open-source, local-first programming ecosystem in development, designed for both humans and AI tools and intended to grow around its own general-purpose language, runtime, module system, and developer tools. ZIP creation remains a built-in offline capability, not the whole product.
 
-> Current status: **v0.2.2 Phase 11 security hardening**. The CLI, declarative `.zl` project workflow, UI generation, GitHub integrations, Package Manager, Workspace, and local preview are included. The IP quota service is optional and experimental. ZipLang remains an early foundation, not yet a general-purpose programming language or production hosted service.
+> Current implementation status: **v0.2.2 foundation with the v0.3 language pipeline in progress**. The repository currently includes the declarative `.zl` project workflow, CLI, UI generation, GitHub integrations, Package Manager, Workspace, local preview, and ZIP tools. The general-purpose language, full ecosystem APIs, AI interface, and monthly token/`.zlp` reset system are design or implementation targets, not released features.
 
-> Project direction: see [the stabilization plan](docs/PROJECT_PLAN.md) for product scope, priorities, security boundaries, and the staged architecture refactor.
+> Product direction and boundaries: read the [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md), [ecosystem roadmap](docs/ROADMAP.md), and [language design draft](docs/LANGUAGE_DESIGN_V0.3.md). Existing local ZIP and project workflows must remain usable offline.
 
 ## Runtime modes
 
