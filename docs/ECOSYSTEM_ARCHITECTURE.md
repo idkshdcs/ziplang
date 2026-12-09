@@ -17,8 +17,8 @@ ZipLang is not defined by ZIP creation. ZIP packaging remains a useful built-in 
 
 ```text
                     HUMAN TOOLS       AI INTERFACE
-                         \\                 /
-                          \\               /
+                         \                 /
+                          \               /
                        CLI / Workspace / SDK
                                   |
                          ZIPLANG ECOSYSTEM API
@@ -115,9 +115,55 @@ Owns local secrets, permissions, and optional remote identity:
 - Keep credentials out of source files, Git history, project ZIPs, logs, and public manifests.
 - Use the operating system's protected credential store where available.
 - Use least-privilege credentials for GitHub and remote services.
-- Treat downloaded manifests and modules as untrusted until integrity and policy checks pass.
-- Keep token expiry separate from offline local execution and ZIP creation.
+- Treat downloaded manifests and modules as untrusted until integrity and compatibility checks pass.
+- A public keyword such as `tokenprivate-active` is not a secret; security must come from cryptographic credentials and server-side validation.
 
-## Release principle
+#### Monthly token concept — design only
 
-A feature is not stable merely because it builds. Stable status requires documented behavior, regression tests, Windows and Linux coverage, safe failure modes, and compatibility checks for existing projects. Experimental features remain clearly labeled until those gates are met.
+The proposed remote token is intended for authenticated network capabilities, not for local language execution or ZIP creation. The requested display format is a 15-character alphanumeric segment, a hyphen, then a segment containing digits and symbols only. Tokens are intended to expire after one month.
+
+The `.zlp` reset flow is a separate declarative control file, not arbitrary Batch/C++ execution. Its proposed header is `@zipland-echo`, followed by explicit ZipLang operations for `zipland`, `reset token`, `token active`, and `network`. The reset directive may accept a token supplied at run time; a real token must never be committed to the repository or embedded in a public example.
+
+The requested rotation behavior is that the old token is revoked when reset begins and the new token becomes active only after the replacement is safely stored. Because immediate revocation can otherwise lock a user out if the process or network fails, implementation requires a separately authenticated recovery/bootstrap path. The progress UI, 20-second completion window, and one-time copy display are UX requirements to validate, not security controls.
+
+No token service or `.zlp` reset command is claimed to exist yet. The design must be reviewed and tested before implementation.
+
+## Trust boundaries and non-negotiable rules
+
+- Local language execution, local project editing, and ZIP packaging must not require a monthly token.
+- A token expiry may block only the remote service that requires that token.
+- Network loss must not corrupt local projects or delete the last usable local runtime.
+- GitHub import downloads project content; it does not install ZipLang or execute imported scripts.
+- On-demand module retrieval must verify a signed or otherwise trusted manifest and module digest before loading.
+- Secrets must never be printed in diagnostics, progress output, telemetry, or logs.
+- `.zlp` files must use a strict allowlisted command grammar; never pass their contents to `cmd.exe`, PowerShell, a C++ compiler, or a shell.
+- Workspace remains loopback-only by default. LAN access is a separate explicit opt-in with authentication.
+- ZIP and archive paths must remain within their intended roots; links and reparse points must not be followed outside those roots.
+
+## Current implementation versus target
+
+| Area | Current state | Target |
+|---|---|---|
+| CLI and local ZIP tools | Existing implementation and tests | Keep offline, safe, and reliable |
+| GitHub project import | Implemented | Keep separate from runtime installation |
+| Workspace | Local developer UI | Evolve into the human-facing developer surface |
+| Lexer / parser / AST | Foundations and existing declarative parser | Complete a tested general-purpose language pipeline |
+| v0.3 orchestration runtime | Experimental opt-in interpreter; typed variables and Python adapter are staged | Stabilize semantics and compatibility before default use |
+| `ru` module loading | Experimental local `.zl` loader with path guards and limits | Versioned resolver, verified cache, lifecycle |
+| AI interface | CLI can be invoked by automation | Stable structured interface with least privilege |
+| Monthly token and `.zlp` rotation | Design discussion only | Optional remote identity with safe recovery |
+| On-demand GitHub modules | Design target | Bootstrap, integrity checks, pinning, cache, offline reuse |
+
+## Migration strategy
+
+1. Stabilize the existing CLI, ZIP, import, package, and Workspace behavior.
+2. Preserve the 0.2.2 compatibility path while the opt-in v0.3 control layer matures.
+3. Stabilize typed variables, diagnostics, conditions, repetition, and local module loading.
+4. Harden and document the explicit external-runtime adapter boundary.
+5. Connect ZipLang to Doeakland's versioned, inspectable registry without executing registry data.
+6. Add the package and developer-tool APIs.
+7. Add the AI interface with the same permission model as the CLI.
+8. Design and independently review remote token issuance and `.zlp` rotation.
+9. Release only after Windows and Linux CI, security tests, documentation, and reproducible performance measurements pass.
+
+See [ROADMAP.md](ROADMAP.md), [LANGUAGE_DESIGN_V0.3.md](LANGUAGE_DESIGN_V0.3.md), [USAGE_MODES.md](USAGE_MODES.md), and [SPECIFICATION.md](SPECIFICATION.md).
