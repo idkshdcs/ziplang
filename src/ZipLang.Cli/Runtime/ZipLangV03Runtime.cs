@@ -292,11 +292,11 @@ public sealed class ZipLangV03Runtime
                 var call = ParseCallAfterName(name);
                 if (call.Arguments.Count != 1)
                     Throw("ru syntax is ru(\"relative/module.zl\").");
-                if (call.Arguments[0] is not Literal literal)
-                    Throw("ru syntax is ru(\"relative/module.zl\").");
-                if (literal.Value is not string)
-                    Throw("ru syntax is ru(\"relative/module.zl\").");
-                return new LoadModule((string)literal.Value);
+                var modulePath = (call.Arguments[0] as Literal)?.Value as string;
+                if (modulePath is null)
+                    throw new ZipLangParseException(_fileName, Current.StartLine, Current.StartColumn,
+                        "ru syntax is ru(\"relative/module.zl\").");
+                return new LoadModule(modulePath);
             }
 
             if (name == "re")
