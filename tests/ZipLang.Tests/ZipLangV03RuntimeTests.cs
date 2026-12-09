@@ -110,4 +110,111 @@ public sealed class ZipLangV03RuntimeTests
         Assert.Equal("once" + Environment.NewLine, output.ToString());
     }
 
+
+    [Fact]
+    public void RuLoadsLocalModuleOnlyOnce()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "module.zl"), "input(\"module loaded\")");
+            var output = new StringWriter();
+            new ZipLangV03Runtime().Execute(
+                "ru(\"module.zl\")\nru(\"module.zl\")",
+                output: output,
+                fileName: Path.Combine(root, "main.zl"));
+            Assert.Equal("module loaded" + Environment.NewLine, output.ToString());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RuResolvesNestedModulesRelativeToTheirParentModule()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-nested-" + Guid.NewGuid().ToString("N"));
+        var nested = Path.Combine(root, "modules");
+        Directory.CreateDirectory(nested);
+        try
+        {
+            File.WriteAllText(Path.Combine(nested, "first.zl"), "ru(\"second.zl\")");
+            File.WriteAllText(Path.Combine(nested, "second.zl"), "input(\"nested module\")");
+            var output = new StringWriter();
+            new ZipLangV03Runtime().Execute(
+                "ru(\"modules/first.zl\")",
+                output: output,
+                fileName: Path.Combine(root, "main.zl"));
+            Assert.Equal("nested module" + Environment.NewLine, output.ToString());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RuRejectsPathsOutsideProjectRoot()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-guard-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    "ru(\"../outside.zl\")",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("escapes", error.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RuRejectsModuleCycles()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-cycle-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "a.zl"), "ru(\"b.zl\")");
+            File.WriteAllText(Path.Combine(root, "b.zl"), "ru(\"a.zl\")");
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    "ru(\"a.zl\")",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("cycle", error.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RuRejectsNonZipLangModuleExtensions()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-extension-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "module.txt"), "input(\"not loaded\")");
+            Assert.Throws<InvalidOperationException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    "ru(\"module.txt\")",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
 }
