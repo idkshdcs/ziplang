@@ -66,7 +66,7 @@ internal static class DoeaklandLanguageRegistry
         {
             throw new InvalidDataException("Doeakland language registry is missing a required field.", ex);
         }
-        catch (InvalidOperationException ex) when (ex is not InvalidDataException)
+        catch (InvalidOperationException ex)
         {
             throw new InvalidDataException("Doeakland language registry contains a field with the wrong type.", ex);
         }
@@ -84,8 +84,9 @@ internal static class DoeaklandLanguageRegistry
 
     private static DoeaklandPythonAdapter ParsePythonAdapter(JsonElement language)
     {
-        if (RequiredString(language, "status") == "deprecated")
-            throw new InvalidDataException("The Doeakland Python adapter is deprecated.");
+        var status = RequiredString(language, "status");
+        if (status is not ("experimental" or "supported"))
+            throw new InvalidDataException($"Doeakland Python adapter status '{status}' is not executable.");
 
         var upstream = RequiredObject(language, "upstream");
         var repository = RequiredString(upstream, "repository");
@@ -99,9 +100,13 @@ internal static class DoeaklandLanguageRegistry
             throw new InvalidDataException("Doeakland Python upstream repository and branch provenance are invalid.");
 
         var ziplang = RequiredObject(language, "ziplang");
+        var adapterStatus = RequiredString(ziplang, "adapterStatus");
         if (RequiredString(ziplang, "syntax") != "calcutol:python(code)" ||
-            RequiredString(ziplang, "adapterStatus") == "deprecated")
+            adapterStatus is not ("experimental" or "supported"))
             throw new InvalidDataException("Doeakland Python ZipLang adapter metadata is unsupported.");
+        _ = RequiredString(ziplang, "minimumVersion");
+        if (!IsHttpsGitHubUrl(RequiredString(language, "documentation")))
+            throw new InvalidDataException("Doeakland adapter documentation must link to GitHub over HTTPS.");
 
         var runtime = RequiredObject(language, "runtime");
         if (RequiredBool(runtime, "automaticInstall"))
