@@ -58,12 +58,14 @@ public sealed class ZipLangV03Runtime
             switch (statement)
             {
                 case Assign assign:
+                {
                     var assignedValue = Evaluate(assign.Value, variables, input, output, cancellationToken);
                     if (!MatchesType(assign.Type, assignedValue))
                         throw new InvalidOperationException(
                             $"Type error: '{assign.Name}-ru' expects {assign.Type}, received {GetTypeName(assignedValue)}.");
                     variables[assign.Name] = assignedValue;
                     break;
+                }
                 case ForeignCode foreign:
                     ExecutePython(foreign.Code, output, cancellationToken, projectRoot);
                     break;
