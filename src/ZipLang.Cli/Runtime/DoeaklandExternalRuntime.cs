@@ -131,7 +131,11 @@ internal static class DoeaklandExternalRuntime
         var exitTask = process.WaitForExitAsync(timeout.Token);
         try
         {
-            Task.WhenAll(stdoutTask, stderrTask, exitTask).GetAwaiter().GetResult();
+            var firstCompleted = Task.WhenAny(exitTask, stdoutTask, stderrTask).GetAwaiter().GetResult();
+            if (firstCompleted != exitTask)
+                firstCompleted.GetAwaiter().GetResult();
+
+            exitTask.GetAwaiter().GetResult();
             return new ProcessResult(process.ExitCode, stdoutTask.GetAwaiter().GetResult(), stderrTask.GetAwaiter().GetResult());
         }
         catch (OperationCanceledException)
