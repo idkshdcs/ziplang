@@ -30,7 +30,7 @@ Each Doeakland language entry records:
 - invocation syntax and adapter status;
 - security notes and whether runtime installation is automatic (currently false).
 
-Adapters are explicit child-process boundaries. They must not invoke a shell with interpolated source, must capture output and errors, support cancellation, enforce a time/resource limit, and document that foreign code inherits the user's OS permissions.
+Adapters are explicit child-process boundaries. They must not invoke a shell with interpolated source, must capture output and errors, support cancellation, enforce a 30-second execution limit and a 1 MiB cap for each output stream, terminate the child process tree on cancellation/timeout/output overflow, and document that foreign code inherits the user's OS permissions.
 
 ## Scope
 
