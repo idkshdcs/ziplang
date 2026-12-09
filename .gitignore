@@ -1,0 +1,34 @@
+# .NET build output
+**/bin/
+**/obj/
+**/TestResults/
+.vs/
+*.user
+*.suo
+
+# IDE and editor state
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local runtime and generated artifacts
+.artifacts/
+artifacts/
+coverage/
+*.coverage
+*.coveragexml
+
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
+*.token
+*.secret
+.ziplang/secrets/
+.ziplang/credentials/
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini

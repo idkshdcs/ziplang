@@ -26,6 +26,8 @@ public sealed class ZipLangLexerTests
     [InlineData("camelCase")]
     [InlineData("snake_case")]
     [InlineData("value2")]
+    [InlineData("name-ru")]
+    [InlineData("score-ru")]
     public void TokenizesIdentifiers(string source)
     {
         var token = ZipLangLexer.Tokenize(source)[0];
@@ -82,6 +84,7 @@ public sealed class ZipLangLexerTests
     [InlineData("**", ZipLangTokenKind.Power)]
     [InlineData("//", ZipLangTokenKind.FloorDivide)]
     [InlineData("->", ZipLangTokenKind.Arrow)]
+    [InlineData(":}", ZipLangTokenKind.RepTerminator)]
     public void TokenizesTwoCharacterOperators(string source, ZipLangTokenKind expected)
     {
         var token = ZipLangLexer.Tokenize(source)[0];
@@ -203,4 +206,35 @@ public sealed class ZipLangLexerTests
         Assert.Contains(tokens, x => x.Kind == ZipLangTokenKind.Identifier && x.Value == "createfolder");
         Assert.Equal(ZipLangTokenKind.EndOfFile, tokens[^1].Kind);
     }
+    [Fact]
+    public void KeepsRuSuffixInsideIdentifierWithoutChangingSubtraction()
+    {
+        var tokens = ZipLangLexer.Tokenize("total-ru = price-ru - discount");
+        Assert.Equal("total-ru", tokens[0].Value);
+        Assert.Equal(ZipLangTokenKind.Minus, tokens[3].Kind);
+        Assert.Equal("discount", tokens[4].Value);
+    }
+
+    [Fact]
+    public void TracksSourceLocationForRuIdentifier()
+    {
+        var token = ZipLangLexer.Tokenize("first-ru\nsecond-ru")[0];
+        Assert.Equal(1, token.StartLine);
+        Assert.Equal(1, token.StartColumn);
+        Assert.Equal(9, token.EndColumn);
+    }
+
+    [Theory]
+    [InlineData("name-ru2", "ru2")]
+    [InlineData("name-ru_suffix", "ru_suffix")]
+    public void DoesNotConsumeRuSuffixWhenIdentifierContinues(string source, string remainder)
+    {
+        var tokens = ZipLangLexer.Tokenize(source);
+
+        Assert.Equal("name", tokens[0].Value);
+        Assert.Equal(ZipLangTokenKind.Minus, tokens[1].Kind);
+        Assert.Equal(remainder, tokens[2].Value);
+    }
+
 }
+

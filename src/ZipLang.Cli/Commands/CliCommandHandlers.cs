@@ -1,0 +1,63 @@
+internal static class CliCommandHandlers
+{
+    internal static async Task<int> ZipAsync(string[] args)
+    {
+        if (args.Length < 2)
+            throw new ArgumentException("Usage: ziplang zip <folder> [--output file.zip] [--force]");
+
+        var outputIndex = Array.IndexOf(args, "--output");
+        if (outputIndex >= 0 && (outputIndex + 1 >= args.Length || args[outputIndex + 1].StartsWith("--", StringComparison.Ordinal)))
+            throw new ArgumentException("--output requires a ZIP file path.");
+
+        var output = Value(args, "--output");
+        if (output is null)
+        {
+            var folder = new DirectoryInfo(Path.GetFullPath(args[1])).Name;
+            output = (string.IsNullOrWhiteSpace(folder) ? "Project" : folder) + ".zip";
+        }
+
+        for (var i = 2; i < args.Length; i++)
+        {
+            if (args[i].Equals("--output", StringComparison.OrdinalIgnoreCase)) { i++; continue; }
+            if (!args[i].Equals("--force", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException($"Unknown zip option: {args[i]}");
+        }
+
+        await ZipLangPacker.PackDirectoryAsync(args[1], output, args.Contains("--force", StringComparer.OrdinalIgnoreCase));
+        return 0;
+    }
+
+    internal static async Task<int> BuildAsync(string[] args)
+    {
+        var command = args[0].ToLowerInvariant();
+        var file = args.Length > 1 ? args[1] : "main.zl";
+        if (!File.Exists(file)) throw new FileNotFoundException($"Không tìm thấy file: {file}");
+
+        var fullPath = Path.GetFullPath(file);
+        await ZipLangSyntax.CheckAsync(fullPath);
+        var result = await new ZipLangInterpreter().ExecuteAsync(fullPath, Value(args, "--target") ?? "both");
+
+        if (command == "run") Console.WriteLine("✓ Đã chạy ZipLang và tạo output.");
+        else if (command == "build") Console.WriteLine("✓ Build hoàn tất trong thư mục dist/.");
+        else if (command == "pack")
+            await ZipLangPacker.PackAsync(Value(args, "--name") ?? result.NameZip, result.NameZip);
+
+        return 0;
+    }
+
+    internal static async Task<int> ImportAsync(string[] args)
+    {
+        if (args.Length < 2)
+            throw new ArgumentException("Usage: ziplang use <github-url> [destination] [--template]");
+
+        var destination = args.Skip(2).FirstOrDefault(x => !x.StartsWith("--", StringComparison.Ordinal));
+        await GitHubImporter.ImportAsync(args[1], destination, args.Contains("--template", StringComparer.OrdinalIgnoreCase));
+        return 0;
+    }
+
+    private static string? Value(string[] args, string option)
+    {
+        var index = Array.IndexOf(args, option);
+        return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
+    }
+}

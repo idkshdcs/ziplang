@@ -1,0 +1,286 @@
+using Xunit;
+
+public sealed class ZipLangV03RuntimeTests
+{
+    [Fact]
+    public void InputWritesToConsole()
+    {
+        var output = new StringWriter();
+        new ZipLangV03Runtime().Execute("input(\"hello\")", output: output);
+        Assert.Equal("hello" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void OutputPromptsAndReturnsEnteredValue()
+    {
+        var output = new StringWriter();
+        var input = new StringReader("Ada\n");
+        new ZipLangV03Runtime().Execute("name-ru = output(\"Name: \")\ninput(name-ru)", input, output);
+        Assert.Equal("Name: Ada" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void ReAndRitChooseOneBranch()
+    {
+        var output = new StringWriter();
+        var source = "score-ru = 5\nre(score-ru > 10) { input(\"high\") }\nrit { input(\"low\") }";
+        new ZipLangV03Runtime().Execute(source, output: output);
+        Assert.Equal("low" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void RepRunsInclusiveRiotRange()
+    {
+        var output = new StringWriter();
+        var source = "rep { input(\"again\") }:} riot 1 -> 3";
+        new ZipLangV03Runtime().Execute(source, output: output);
+        Assert.Equal(string.Concat(Enumerable.Repeat("again" + Environment.NewLine, 3)), output.ToString());
+    }
+
+    [Fact]
+    public void EqualsIsEqualityInsideCondition()
+    {
+        var output = new StringWriter();
+        var source = "answer-ru = 42\nre(answer-ru = 42) { input(\"yes\") }";
+        new ZipLangV03Runtime().Execute(source, output: output);
+        Assert.Equal("yes" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void RejectsUnsuffixedVariableReference()
+    {
+        var runtime = new ZipLangV03Runtime();
+        var error = Assert.Throws<InvalidOperationException>(() => runtime.Execute("value-ru = 1\ninput(value)"));
+        Assert.Contains("404-zipland", error.Message);
+    }
+
+    [Fact]
+    public void RejectsUseBeforeDeclarationBeforeRunning()
+    {
+        var runtime = new ZipLangV03Runtime();
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            runtime.Execute("input(value-ru)\nvalue-ru = 1"));
+        Assert.Contains("406-zipland", error.Message);
+    }
+    [Fact]
+    public void RuntimeDiagnosticsIncludeSourceFileAndLocation()
+    {
+        var runtime = new ZipLangV03Runtime();
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            runtime.Execute("input(missing-ru)", fileName: "sample.zl"));
+        Assert.Contains("sample.zl:1:", error.Message);
+        Assert.Contains("406-zipland", error.Message);
+    }
+
+
+    [Fact]
+    public void RepSupportsIndentedMultilineBlocks()
+    {
+        var output = new StringWriter();
+        var source = "rep {\n    input(\"loop\")\n}:} riot 1 -> 2";
+        new ZipLangV03Runtime().Execute(source, output: output);
+        Assert.Equal(string.Concat(Enumerable.Repeat("loop" + Environment.NewLine, 2)), output.ToString());
+    }
+
+    [Fact]
+    public void ReAndRitSupportIndentedMultilineBlocks()
+    {
+        var output = new StringWriter();
+        var source = "score-ru = 2\nre(score-ru > 5) {\n    input(\"high\")\n}\nrit {\n    input(\"low\")\n}";
+        new ZipLangV03Runtime().Execute(source, output: output);
+        Assert.Equal("low" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void RuntimeHonorsCancellationAtStatementBoundary()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        Assert.Throws<OperationCanceledException>(() =>
+            new ZipLangV03Runtime().Execute("input(\"not reached\")", cancellationToken: cancellation.Token));
+    }
+
+    [Fact]
+    public void RepRunsSingleValueAtIntegerMaximumWithoutOverflow()
+    {
+        var output = new StringWriter();
+        new ZipLangV03Runtime().Execute(
+            "rep { input(\"once\") }:} riot 2147483647 -> 2147483647",
+            output: output);
+        Assert.Equal("once" + Environment.NewLine, output.ToString());
+    }
+
+
+    [Fact]
+    public void RuLoadsLocalModuleOnlyOnce()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "module.zl"), "input(\"module loaded\")");
+            var output = new StringWriter();
+            new ZipLangV03Runtime().Execute(
+                "ru(\"module.zl\")\nru(\"module.zl\")",
+                output: output,
+                fileName: Path.Combine(root, "main.zl"));
+            Assert.Equal("module loaded" + Environment.NewLine, output.ToString());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RuResolvesNestedModulesRelativeToTheirParentModule()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-nested-" + Guid.NewGuid().ToString("N"));
+        var nested = Path.Combine(root, "modules");
+        Directory.CreateDirectory(nested);
+        try
+        {
+            File.WriteAllText(Path.Combine(nested, "first.zl"), "ru(\"second.zl\")");
+            File.WriteAllText(Path.Combine(nested, "second.zl"), "input(\"nested module\")");
+            var output = new StringWriter();
+            new ZipLangV03Runtime().Execute(
+                "ru(\"modules/first.zl\")",
+                output: output,
+                fileName: Path.Combine(root, "main.zl"));
+            Assert.Equal("nested module" + Environment.NewLine, output.ToString());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RuRejectsPathsOutsideProjectRoot()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-guard-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    "ru(\"../outside.zl\")",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("escapes", error.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RuRejectsModuleCycles()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-cycle-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "a.zl"), "ru(\"b.zl\")");
+            File.WriteAllText(Path.Combine(root, "b.zl"), "ru(\"a.zl\")");
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    "ru(\"a.zl\")",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("cycle", error.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RuRejectsNonZipLangModuleExtensions()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-extension-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "module.txt"), "input(\"not loaded\")");
+            Assert.Throws<InvalidOperationException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    "ru(\"module.txt\")",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+
+    [Fact]
+    public void RuRejectsAbsoluteModulePaths()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-absolute-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var module = Path.Combine(root, "module.zl");
+        File.WriteAllText(module, "input(\"not loaded\")");
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    $"ru(\"{module.Replace("\\", "\\\\")}\")",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RuRejectsOversizedModuleSources()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-size-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "large.zl"), new string('x', 2 * 1024 * 1024 + 1));
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    "ru(\"large.zl\")",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("2 MiB", error.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+
+    [Fact]
+    public void RuCanLoadAnInstalledPackageModuleByProjectRelativePath()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-ru-package-" + Guid.NewGuid().ToString("N"));
+        var packageSource = Path.Combine(root, "packages", "demo", "src");
+        Directory.CreateDirectory(packageSource);
+        try
+        {
+            File.WriteAllText(Path.Combine(packageSource, "main.zl"), "input(\"package module\")");
+            var output = new StringWriter();
+            new ZipLangV03Runtime().Execute(
+                "ru(\"packages/demo/src/main.zl\")",
+                output: output,
+                fileName: Path.Combine(root, "main.zl"));
+            Assert.Equal("package module" + Environment.NewLine, output.ToString());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+}

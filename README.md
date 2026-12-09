@@ -4,11 +4,11 @@
   <img src="assets/brand/ziplang-avatar.svg" alt="ZipLang monochrome avatar" width="180" />
 </p>
 
-**ZipLang** is an open-source, local-first project builder and ZIP packaging tool. Its `.zl` files use a small, Python-inspired declarative syntax to describe project files and optional UI; it is not yet a general-purpose programming language.
+**ZipLang** is an open-source, local-first programming ecosystem in development, designed for both humans and AI tools and intended to grow around its own general-purpose language, runtime, module system, and developer tools. ZIP creation remains a built-in offline capability, not the whole product.
 
-> Current status: **v0.2.2 Phase 11 security hardening**. The CLI, declarative `.zl` project workflow, UI generation, GitHub integrations, Package Manager, Workspace, and local preview are included. The IP quota service is optional and experimental. ZipLang remains an early foundation, not yet a general-purpose programming language or production hosted service.
+> Current implementation status: **v0.2.2 foundation with the v0.3 language pipeline in progress**. The repository currently includes the declarative `.zl` project workflow, CLI, UI generation, GitHub integrations, Package Manager, Workspace, local preview, and ZIP tools. The v0.3 language has an experimental opt-in interpreter for suffixed variables, console I/O, `re`/`rit`, and `rep`/`riot`; it is not yet the default project execution path. The `ru("relative/module.zl")` form is now available experimentally for safe local module loading. Cross-module variable exports, package-backed resolution, the AI interface, and monthly token/`.zlp` reset system remain design or implementation targets, not released features.
 
-> Project direction: see [the stabilization plan](docs/PROJECT_PLAN.md) for product scope, priorities, security boundaries, and the staged architecture refactor.
+> Product direction and boundaries: read the [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md), [ecosystem roadmap](docs/ROADMAP.md), and [language design draft](docs/LANGUAGE_DESIGN_V0.3.md). Existing local ZIP and project workflows must remain usable offline.
 
 ## Runtime modes
 
@@ -57,6 +57,28 @@ cd HelloZipLang
 dotnet ../src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll build main.zl --target both
 dotnet ../src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll pack main.zl
 ```
+
+## Experimental ZipLang 0.3 language
+
+The next language layer can be tried without changing the existing 0.2.2 project workflow:
+
+```zl
+name-ru = output("Your name: ")
+input("Hello, " + name-ru)
+
+re(name-ru = "Alex") {
+    input("Welcome back")
+}
+rit {
+    input("Nice to meet you")
+}
+
+rep {
+    input("ZipLang repeats this")
+}:} riot 1 -> 3
+```
+
+Run it with `ziplang run-v03 main.zl` and check variable declarations/references with `ziplang analyze main.zl`. This interpreter is experimental. To load a local module, add `ru("modules/greetings.zl")`; module paths are relative to the calling file, nested modules resolve relative to their parent, and each module runs at most once per execution. Only relative `.zl` files inside the project root are allowed; path traversal and symlink escapes are rejected. The loader currently limits a run to 128 modules and each module to 2 MiB. Modules are self-contained for now; cross-module variable exports and package-registry resolution are not implemented. Existing `ziplang run` and 0.2.2 project files keep their current behavior.
 
 ## Create a ZIP from any folder
 
@@ -393,7 +415,7 @@ src/ZipLang.Cli/
 src/ZipLang.LimitServer/  optional experimental quota API
 tests/                    dedicated unit tests and integration smoke scripts
 examples/                 sample .zl programs
-docs/                     architecture, language, and project plan
+docs/                     ecosystem architecture, roadmap, and language specifications
 .github/workflows/        CI and runtime release workflows
 ```
 
@@ -428,7 +450,8 @@ docs/                     architecture, language, and project plan
 - [Current language specification](docs/SPECIFICATION.md)
 - [Language guide and examples](docs/LANGUAGE.md)
 - [Architecture and trust boundaries](docs/ARCHITECTURE.md)
-- [Implementation plan](docs/PROJECT_PLAN.md)
+- [Ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md)
+- [Ecosystem roadmap](docs/ROADMAP.md)
 
 ## License
 

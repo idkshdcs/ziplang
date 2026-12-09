@@ -1,9 +1,5 @@
-using System.Diagnostics;
-using System.IO.Compression;
-using System.Net.Http.Json;
+using ZipLang.Runtime;
 using System.Text;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 
 static class Cli
 {
@@ -16,12 +12,40 @@ static class Cli
             switch (args[0].ToLowerInvariant())
             {
                 case "version": Console.WriteLine("ZipLang 0.2.2"); return 0;
+                case "run-v03":
+                {
+                    var source = args.Length > 1 ? args[1] : "main.zl";
+                    if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
+                    var fullPath = Path.GetFullPath(source);
+                    using var monitor = new ZipLangSourceMonitor(fullPath);
+                    var program = await File.ReadAllTextAsync(fullPath);
+                    new ZipLangV03Runtime().Execute(program, cancellationToken: monitor.Token, fileName: fullPath);
+                    return 0;
+                }
+                case "analyze":
+                {
+                    var source = args.Length > 1 ? args[1] : "main.zl";
+                    if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
+                    var fullPath = Path.GetFullPath(source);
+                    var text = await File.ReadAllTextAsync(fullPath);
+                    var tokens = ZipLangLexer.Tokenize(text, fullPath);
+                    var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens, fullPath);
+                    if (!analysis.Success)
+                    {
+                        foreach (var diagnostic in analysis.Diagnostics)
+                            Console.Error.WriteLine(diagnostic);
+                        return 1;
+                    }
+                    Console.WriteLine($"✓ Semantic analysis OK: {fullPath}");
+                    return 0;
+                }
                 case "check":
                 {
                     var source = args.Length > 1 ? args[1] : "main.zl";
                     if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
-                    await ZipLangSyntax.CheckAsync(Path.GetFullPath(source));
-                    Console.WriteLine($"✓ Syntax OK: {Path.GetFullPath(source)}");
+                    var fullPath = Path.GetFullPath(source);
+                    await ZipLangSyntax.CheckAsync(fullPath);
+                    Console.WriteLine($"✓ Syntax OK: {fullPath}");
                     return 0;
                 }
                 case "ui":
@@ -35,7 +59,7 @@ static class Cli
                 }
                 case "pkg":
                 case "package":
-                    if (args.Length >= 4 && args[1] == "add") await ZipLangPackages.AddAsync(args[2], args[3]);
+                    if (args.Length == 4 && args[1] == "add") await ZipLangPackages.AddAsync(args[2], args[3]);
                     else if (args.Length == 2 && args[1] == "list") await ZipLangPackages.ListAsync();
                     else if (args.Length >= 2 && args[1] == "search") await ZipLangCommunityRegistry.SearchAsync(string.Join(" ", args.Skip(2)));
                     else if (args.Length == 3 && args[1] == "info") await ZipLangCommunityRegistry.InfoAsync(args[2]);
@@ -78,47 +102,10 @@ static class Cli
                     Console.WriteLine($"  Uncompressed size: {FormatBytes(result.UncompressedBytes)}");
                     return 0;
                 }
-                case "zip":
-                {
-                    if (args.Length < 2)
-                        throw new ArgumentException("Usage: ziplang zip <folder> [--output file.zip] [--force]");
-                    var outputOption = Array.IndexOf(args, "--output");
-                    if (outputOption >= 0 && (outputOption + 1 >= args.Length || args[outputOption + 1].StartsWith("--", StringComparison.Ordinal)))
-                        throw new ArgumentException("--output requires a ZIP file path.");
-                    var output = ArgValue(args, "--output");
-                    if (output is null)
-                    {
-                        var folderName = new DirectoryInfo(Path.GetFullPath(args[1])).Name;
-                        output = (string.IsNullOrWhiteSpace(folderName) ? "Project" : folderName) + ".zip";
-                    }
-                    var allowedOptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "--output", "--force" };
-                    for (var i = 2; i < args.Length; i++)
-                    {
-                        if (args[i].Equals("--output", StringComparison.OrdinalIgnoreCase)) { i++; continue; }
-                        if (!allowedOptions.Contains(args[i]))
-                            throw new ArgumentException($"Unknown zip option: {args[i]}");
-                    }
-                    await ZipLangPacker.PackDirectoryAsync(args[1], output, args.Contains("--force", StringComparer.OrdinalIgnoreCase));
-                    return 0;
-                }
+                case "zip": return await CliCommandHandlers.ZipAsync(args);
                 case "run":
                 case "build":
-                case "pack":
-                {
-                    var file = args.Length > 1 ? args[1] : "main.zl";
-                    if (!File.Exists(file)) throw new FileNotFoundException($"Không tìm thấy file: {file}");
-                    var target = ArgValue(args, "--target") ?? "both";
-                    await ZipLangSyntax.CheckAsync(Path.GetFullPath(file));
-                    var result = await new ZipLangInterpreter().ExecuteAsync(Path.GetFullPath(file), target);
-                    if (args[0] == "run") Console.WriteLine("✓ Đã chạy ZipLang và tạo output.");
-                    if (args[0] == "build") Console.WriteLine("✓ Build hoàn tất trong thư mục dist/.");
-                    if (args[0] == "pack")
-                    {
-                        var zipName = ArgValue(args, "--name") ?? result.NameZip;
-                        await ZipLangPacker.PackAsync(zipName, result.NameZip);
-                    }
-                    return 0;
-                }
+                case "pack": return await CliCommandHandlers.BuildAsync(args);
                 case "vault":
                 {
                     if (args.Length < 4 || args[1] is not ("encrypt" or "decrypt"))
@@ -140,18 +127,14 @@ static class Cli
                 {
                     var file = args.Skip(1).FirstOrDefault(x => !x.StartsWith("--", StringComparison.Ordinal)) ?? "main.zl";
                     if (!File.Exists(file)) throw new FileNotFoundException($"Không tìm thấy file: {file}");
-                    await ZipLangSyntax.CheckAsync(Path.GetFullPath(file));
-                    await new ZipLangInterpreter().ExecuteAsync(Path.GetFullPath(file), "web");
+                    var fullPath = Path.GetFullPath(file);
+                    await ZipLangSyntax.CheckAsync(fullPath);
+                    await new ZipLangInterpreter().ExecuteAsync(fullPath, "web");
                     await PreviewServer.RunAsync(args.Skip(1).ToArray());
                     return 0;
                 }
                 case "import":
-                case "use":
-                    if (args.Length < 2) throw new ArgumentException("Usage: ziplang use <github-url> [destination] [--template]");
-                    var destination = args.Skip(2).FirstOrDefault(x => !x.StartsWith("--", StringComparison.Ordinal));
-                    var extractTemplate = args.Contains("--template", StringComparer.OrdinalIgnoreCase);
-                    await GitHubImporter.ImportAsync(args[1], destination, extractTemplate);
-                    return 0;
+                case "use": return await CliCommandHandlers.ImportAsync(args);
                 case "push":
                     await Git.PushAsync(args.Length > 1 ? string.Join(' ', args.Skip(1)) : "Update from ZipLang"); return 0;
                 default:
@@ -166,9 +149,6 @@ static class Cli
         catch (Exception ex) { Console.Error.WriteLine("[ZipLang Error] " + ex.Message); return 1; }
     }
 
-    static string? ArgValue(string[] args, string key)
-    { var i = Array.IndexOf(args, key); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
-
     static void Init(string name)
     {
         Directory.CreateDirectory(name);
@@ -182,6 +162,8 @@ static class Cli
 ZipLang 0.2.2 — local-first project builder and ZIP packaging tool
 
   ziplang "<github-repository-url>" Khởi tạo registry, Project ID và secret key ngẫu nhiên
+  ziplang analyze [file.zl]          Kiểm tra khai báo và tham chiếu biến v0.3
+  ziplang run-v03 [file.zl]          Chạy chương trình ZipLang v0.3 (thử nghiệm)
   ziplang branch add <file> <branch> <source-path>  Gán một file vào branch riêng
   ziplang branch list               Liệt kê mapping file/branch
   ziplang sync                      Tải từng file từ branch đã chọn
