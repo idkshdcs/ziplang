@@ -33,11 +33,12 @@ This document records the language direction discussed for ZipLang. Features exp
 The declaration marker is mandatory in both declarations and every reference:
 
 ~~~zl
-name-ru = "Alex"
-age-ru = 18
+name-ru: string = "Alex"
+age-ru: number = 18
+active-ru: boolean = true
 ~~~
 
-A declaration and every reference must retain the -ru suffix. For example, use name-ru both when assigning and when reading the variable. Omitting the suffix is a semantic error with a source line and column.
+A declaration and every reference must retain the -ru suffix. For example, use name-ru both when assigning and when reading the variable. Declarations must include an explicit type before the equals sign. Supported types are `number`, `string`, `boolean`, and `any`. A missing type or mismatched value is a source-located error.
 
 ### 2.2 Conditions
 
@@ -171,3 +172,25 @@ These are architectural targets. They do not claim that ZipLang currently outper
 9. Only then route the new source mode through ziplang run; preserve a compatibility path for existing 0.2.2 project files.
 
 Every feature must have Windows and Ubuntu tests before it is described as supported. Do not claim lower RAM usage until measured against a documented workload and baseline.
+
+
+## 2.6 Explicit types and external language adapters
+
+Variable declarations use an explicit type annotation:
+
+~~~zl
+age-ru: number = 18
+name-ru: string = "Ada"
+active-ru: boolean = true
+payload-ru: any = "text or another supported value"
+~~~
+
+The runtime validates the assigned value against the declared type. The current supported types are `number`, `string`, `boolean`, and `any`.
+
+ZipLang can delegate a clearly marked code snippet to an installed external runtime:
+
+~~~zl
+calcutol:python("print('Hello from Python')")
+~~~
+
+The Python adapter starts the local `python` (Windows) or `python3` (Linux/macOS) executable directly without invoking a shell. It requires Python to be installed and available on PATH, captures standard output, reports non-zero exits, honors ZipLang cancellation, and enforces a 30-second execution limit. ZipLang does not download runtimes automatically. Foreign code executes with the current user's operating-system permissions and must be treated as arbitrary code; only run trusted source. The adapter manifest and canonical source branch are tracked in [Doeakland integration](DOEAKLAND_INTEGRATION.md).
