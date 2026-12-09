@@ -34,8 +34,7 @@ public sealed class ZipLangSemanticAnalyzer
                     IsPropertyName(tokens, index))
                     continue;
 
-                var isAssignment = index + 1 < tokens.Count &&
-                    tokens[index + 1].Kind == ZipLangTokenKind.Equals;
+                var isAssignment = IsDeclaration(tokens, index);
 
                 diagnostics.Add(new ZipLangDiagnostic(
                     "404-zipland",
@@ -57,8 +56,7 @@ public sealed class ZipLangSemanticAnalyzer
                 continue;
             }
 
-            var isDeclaration = index + 1 < tokens.Count &&
-                tokens[index + 1].Kind == ZipLangTokenKind.Equals;
+            var isDeclaration = IsDeclaration(tokens, index);
 
             if (isDeclaration)
             {
@@ -93,6 +91,20 @@ public sealed class ZipLangSemanticAnalyzer
         }
 
         return new ZipLangSemanticResult(diagnostics);
+    }
+
+
+    private static bool IsDeclaration(IReadOnlyList<ZipLangToken> tokens, int index)
+    {
+        if (index + 1 >= tokens.Count || tokens[index + 1].Kind != ZipLangTokenKind.Equals)
+            return false;
+
+        if (index == 0)
+            return true;
+
+        return tokens[index - 1].Kind is
+            ZipLangTokenKind.NewLine or ZipLangTokenKind.Indent or
+            ZipLangTokenKind.Dedent or ZipLangTokenKind.LeftBrace;
     }
 
     private static bool IsCallableName(IReadOnlyList<ZipLangToken> tokens, int index) =>
