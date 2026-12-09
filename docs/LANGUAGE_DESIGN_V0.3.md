@@ -1,6 +1,6 @@
 # ZipLang 0.3 Language Design
 
-**Status:** Design draft — approved direction, not implemented yet  
+**Status:** Incremental implementation — lexer and variable semantic analysis are available; parser/runtime support remains in progress  
 **Baseline:** ZipLang 0.2.2  
 **Target:** The next general-purpose language layer, developed without breaking existing project-description files.
 
@@ -30,7 +30,7 @@ This document records the language direction discussed for ZipLang. It is a desi
 
 ### 2.1 Variables
 
-The declaration marker is mandatory:
+The declaration marker is mandatory in both declarations and every reference:
 
 ~~~zl
 name-ru = "Alex"
@@ -42,7 +42,7 @@ A declaration and every reference must retain the -ru suffix. For example, use n
 ### 2.2 Conditions
 
 ~~~zl
-re score > 50 {
+re score-ru > 50 {
     input("Passed")
 } rit {
     input("Try again")
@@ -156,7 +156,7 @@ These are architectural targets. They do not claim that ZipLang currently outper
 2. Finalize remaining grammar decisions: loop counter name/scope, ru path grammar and lifetime, inclusive range boundaries, and operator set. Variable declarations and references both use the full name-ru spelling.
 3. Add lexer support and source-location tests for the -ru identifier suffix and :} marker.
 4. Add AST nodes and parser tests for declarations, calls, conditions, and rep ... :} riot ....
-5. Add semantic validation for required -ru declarations and useful 404-zipland diagnostics.
+5. Expand the implemented semantic validation for required -ru declarations, duplicate declarations, use-before-declaration, and source-located ZipLang diagnostics.
 6. Implement expression evaluation and a small interpreter for the new language subset.
 7. Implement selective resource resolution/loading with cache and lifetime tests.
 8. Add safe source-change cancellation and cross-platform tests.
