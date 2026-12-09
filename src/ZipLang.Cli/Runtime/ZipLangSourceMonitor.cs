@@ -23,7 +23,7 @@ public sealed class ZipLangSourceMonitor : IDisposable
         var directory = Path.GetDirectoryName(_sourcePath)
             ?? throw new ArgumentException("Source path must include a directory.", nameof(sourcePath));
 
-        _watcher = new FileSystemWatcher(directory, Path.GetFileName(_sourcePath))
+        _watcher = new FileSystemWatcher(directory, "*")
         {
             NotifyFilter = NotifyFilters.FileName
                 | NotifyFilters.LastWrite
@@ -46,7 +46,11 @@ public sealed class ZipLangSourceMonitor : IDisposable
 
     public bool HasChanged => _changed.IsCancellationRequested;
 
-    private void OnChanged(object sender, FileSystemEventArgs args) => Cancel();
+    private void OnChanged(object sender, FileSystemEventArgs args)
+    {
+        if (Matches(args.Name))
+            Cancel();
+    }
 
     private void OnRenamed(object sender, RenamedEventArgs args)
     {
