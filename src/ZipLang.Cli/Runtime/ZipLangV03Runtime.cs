@@ -11,7 +11,11 @@ public sealed class ZipLangV03Runtime
         ArgumentNullException.ThrowIfNull(source);
         input ??= Console.In;
         output ??= Console.Out;
-        var program = new Parser(ZipLangLexer.Tokenize(source)).ParseProgram();
+        var tokens = ZipLangLexer.Tokenize(source);
+        var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens);
+        if (!analysis.Success)
+            throw new InvalidOperationException(string.Join(Environment.NewLine, analysis.Diagnostics));
+        var program = new Parser(tokens).ParseProgram();
         var variables = new Dictionary<string, object?>(StringComparer.Ordinal);
         ExecuteStatements(program, variables, input, output, cancellationToken);
     }
