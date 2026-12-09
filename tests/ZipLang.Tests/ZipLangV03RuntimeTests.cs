@@ -332,7 +332,7 @@ public sealed class ZipLangV03RuntimeTests
     public void RejectsValueThatDoesNotMatchDeclaredType()
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
-            new ZipLangV03Runtime().Execute("""age-ru: number = "eighteen""""));
+            new ZipLangV03Runtime().Execute("age-ru: number = \"eighteen\""));
         Assert.Contains("expects number", error.Message);
     }
 
