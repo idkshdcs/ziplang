@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ZipLang.Runtime;
 
 sealed class ZipLangInterpreter
 {
@@ -13,14 +14,24 @@ sealed class ZipLangInterpreter
     readonly Dictionary<string, string> _uiProperties = new(StringComparer.OrdinalIgnoreCase);
     bool _downloadButton;
     bool _hasDownloadAction;
+    private CancellationToken _sourceChangeToken;
+    private string _activeSourcePath = string.Empty;
 
     public async Task<BuildResult> ExecuteAsync(string sourcePath, string target)
     {
+        _activeSourcePath = Path.GetFullPath(sourcePath);
+        using var sourceMonitor = new ZipLangSourceMonitor(_activeSourcePath);
+        _sourceChangeToken = sourceMonitor.Token;
+        EnsureSourceUnchanged();
+
         await ZipLangThemes.ApplyAsync(_uiProperties);
-        var lines = await File.ReadAllLinesAsync(sourcePath);
+        EnsureSourceUnchanged();
+        var lines = await File.ReadAllLinesAsync(_activeSourcePath);
+        EnsureSourceUnchanged();
         var i = 0;
         while (i < lines.Length)
         {
+            EnsureSourceUnchanged();
             var raw = lines[i]; var line = raw.Trim(); i++;
             if (line.Length == 0 || line.StartsWith('#')) continue;
             if (line.StartsWith("namezip", StringComparison.Ordinal)) { _nameZip = ValueAfterEquals(line); continue; }
@@ -62,9 +73,12 @@ sealed class ZipLangInterpreter
             throw Syntax(i, $"Lệnh chưa hỗ trợ: {line}");
         }
         if (target is not ("web" or "desktop" or "both")) throw new ArgumentException("--target chỉ nhận web, desktop hoặc both.");
+        EnsureSourceUnchanged();
         var dist = Path.Combine(_root, "dist"); Directory.CreateDirectory(dist);
         if (target is "web" or "both" or "desktop") await WriteWebAsync(Path.Combine(dist, "web"));
+        EnsureSourceUnchanged();
         if (target is "desktop" or "both") await WriteDesktopAsync(Path.Combine(dist, "desktop"));
+        EnsureSourceUnchanged();
         return new BuildResult(_nameZip);
     }
 
@@ -72,6 +86,7 @@ sealed class ZipLangInterpreter
     {
         while (index < lines.Length)
         {
+            EnsureSourceUnchanged();
             var line = lines[index++].Trim();
             if (line == "}" || line == "},") break;
             if (line.Length == 0 || line.StartsWith('#')) continue;
@@ -86,6 +101,7 @@ sealed class ZipLangInterpreter
     {
         while (index < lines.Length)
         {
+            EnsureSourceUnchanged();
             var line = lines[index++].Trim();
             if (line == "}" || line == "},") break;
             if (line.Length == 0 || line.StartsWith('#')) continue;
@@ -117,6 +133,7 @@ sealed class ZipLangInterpreter
     {
         while (index < lines.Length)
         {
+            EnsureSourceUnchanged();
             var raw = lines[index]; if (string.IsNullOrWhiteSpace(raw) || raw.TrimStart().StartsWith('#')) { index++; continue; }
             var indent = raw.Length - raw.TrimStart().Length; if (indent <= parentIndent) break;
             var line = raw.Trim(); index++;
@@ -137,6 +154,13 @@ sealed class ZipLangInterpreter
         return index;
     }
 
+    private void EnsureSourceUnchanged()
+    {
+        if (_sourceChangeToken.IsCancellationRequested)
+            throw new InvalidOperationException(
+                $"ZipLang execution stopped because the source file changed: {_activeSourcePath}");
+    }
+
     string SafePath(string relative) =>
         ZipLangPathGuard.EnsureWithinRoot(_root, Path.Combine(_root, relative));
 
@@ -148,7 +172,11 @@ sealed class ZipLangInterpreter
     {
         Directory.CreateDirectory(folder);
         var body = new StringBuilder();
-        foreach (var n in _nodes) RenderNode(n, body);
+        foreach (var n in _nodes)
+        {
+            EnsureSourceUnchanged();
+            RenderNode(n, body);
+        }
         if (_downloadButton && !_hasDownloadAction) body.Append("<button data-action='downloadzip'>Download ZIP</button>");
         var html = $$$$"""
         <!doctype html>
@@ -156,11 +184,14 @@ sealed class ZipLangInterpreter
         :root{color-scheme:{{{{E(_uiProperties.GetValueOrDefault("theme", "dark"))}}}};--bg:{{{{E(_uiProperties.GetValueOrDefault("background", "#10131c"))}}}};--panel:{{{{E(_uiProperties.GetValueOrDefault("panel", "#1b2030"))}}}};--accent:{{{{E(_uiProperties.GetValueOrDefault("accent", "#7857ff"))}}}};--text:{{{{E(_uiProperties.GetValueOrDefault("color", "#f4f5fb"))}}}};--muted:#aab0c0;--radius:{{{{E(_uiProperties.GetValueOrDefault("radius", "14"))}}}}px}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px {{{{E(_uiProperties.GetValueOrDefault("font", "Inter,system-ui,sans-serif"))}}}};padding:32px}.app{max-width:{{{{E(_uiProperties.GetValueOrDefault("maxwidth", "960"))}}}}px;margin:auto}.panel{background:var(--panel);border:1px solid #30364a;border-radius:var(--radius);padding:20px;margin:12px 0}.muted{color:var(--muted)}.zl-image,.zl-video{display:block;max-width:100%;height:auto;border-radius:var(--radius);margin:12px 0}.zl-video{width:100%;background:#000}.zl-link{display:inline-block;color:var(--accent);font-weight:650;margin:8px 0}.zl-badge{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;margin:4px 0}.zl-divider{border:0;border-top:1px solid #48506a;margin:20px 0}button{background:var(--accent);color:white;border:0;border-radius:var(--radius);padding:11px 17px;font-weight:650;cursor:pointer}input{padding:11px;border-radius:9px;border:1px solid #48506a;background:#111522;color:white}h1{margin-top:0}
         </style></head><body><main class="app">{{{{body}}}}</main><script>document.querySelectorAll('button[data-action]').forEach(b=>b.addEventListener('click',()=>{const action=b.dataset.action;if(action==='downloadzip'){const a=document.createElement('a');a.href='{{{{E(_nameZip)}}}}.zip';a.download='{{{{E(_nameZip)}}}}.zip';a.click();}else if(action==='alert'){alert(b.dataset.message||'ZipLang action');}else if(action==='openurl'&&b.dataset.url){window.open(b.dataset.url,'_blank','noopener');}}));</script></body></html>
         """;
+        EnsureSourceUnchanged();
         await File.WriteAllTextAsync(Path.Combine(folder, "index.html"), html, new UTF8Encoding(false));
+        EnsureSourceUnchanged();
     }
 
     void RenderNode(UiNode n, StringBuilder b)
     {
+        EnsureSourceUnchanged();
         string prop(string k, string fallback = "") => n.Properties.TryGetValue(k, out var v) ? v : fallback;
         switch (n.Kind)
         {
@@ -188,9 +219,11 @@ sealed class ZipLangInterpreter
 
     async Task WriteDesktopAsync(string folder)
     {
+        EnsureSourceUnchanged();
         Directory.CreateDirectory(folder);
         var project = """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><Nullable>enable</Nullable></PropertyGroup><ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" /><Content Include="web\index.html" CopyToOutputDirectory="PreserveNewest" /></ItemGroup></Project>""";
         await File.WriteAllTextAsync(Path.Combine(folder, "ZipLangDesktop.csproj"), project);
+        EnsureSourceUnchanged();
         await File.WriteAllTextAsync(Path.Combine(folder, "App.xaml"), "<Application x:Class=\"ZipLangDesktop.App\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"><Application.StartupUri>MainWindow.xaml</Application.StartupUri></Application>");
         await File.WriteAllTextAsync(Path.Combine(folder, "App.xaml.cs"), "namespace ZipLangDesktop; public partial class App : System.Windows.Application { }");
         await File.WriteAllTextAsync(Path.Combine(folder, "MainWindow.xaml"), "<Window x:Class=\"ZipLangDesktop.MainWindow\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" xmlns:wv2=\"clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf\" Title=\"ZipLang App\" Width=\"1000\" Height=\"720\"><Grid><wv2:WebView2 x:Name=\"Browser\" /></Grid></Window>");
@@ -199,6 +232,7 @@ sealed class ZipLangInterpreter
         if (File.Exists(webIndex)) File.Copy(webIndex, Path.Combine(folder, "web", "index.html"), true);
         await File.WriteAllTextAsync(Path.Combine(folder, "MainWindow.xaml.cs"), "using System; using System.IO; using System.Windows; namespace ZipLangDesktop; public partial class MainWindow : Window { public MainWindow(){ InitializeComponent(); Loaded += async (_,__) => { var p=Path.Combine(AppContext.BaseDirectory, \"web\", \"index.html\"); if(File.Exists(p)){ await Browser.EnsureCoreWebView2Async(); Browser.Source=new Uri(p); } }; } }");
         await File.WriteAllTextAsync(Path.Combine(folder, "README.md"), "# ZipLang Desktop output\nBuild on Windows 10/11 with .NET 10 SDK: `dotnet build -c Release`. Requires WebView2 Runtime. Copy `dist/web` next to the desktop output as documented in the root README.\n");
+        EnsureSourceUnchanged();
     }
 }
 
