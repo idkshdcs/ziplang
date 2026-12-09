@@ -18,7 +18,25 @@ public sealed class ZipLangV03Runtime
             throw new InvalidOperationException(string.Join(Environment.NewLine, analysis.Diagnostics));
         var program = new Parser(tokens, fileName).ParseProgram();
         var variables = new Dictionary<string, object?>(StringComparer.Ordinal);
-        ExecuteStatements(program, variables, input, output, cancellationToken);
+        var fullFileName = fileName == "<memory>"
+            ? Path.Combine(Directory.GetCurrentDirectory(), "<memory>")
+            : Path.GetFullPath(fileName);
+        var projectRoot = Path.GetDirectoryName(fullFileName) ?? Directory.GetCurrentDirectory();
+        var loadedModules = new HashSet<string>(OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var loadingModules = new HashSet<string>(OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        loadedModules.Add(fullFileName);
+        loadingModules.Add(fullFileName);
+        try
+        {
+            ExecuteStatements(program, variables, input, output, cancellationToken,
+                projectRoot, fullFileName, loadedModules, loadingModules);
+        }
+        finally
+        {
+            loadingModules.Remove(fullFileName);
+        }
     }
 
     private static void ExecuteStatements(
@@ -26,7 +44,11 @@ public sealed class ZipLangV03Runtime
         Dictionary<string, object?> variables,
         TextReader input,
         TextWriter output,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string projectRoot,
+        string currentFile,
+        HashSet<string> loadedModules,
+        HashSet<string> loadingModules)
     {
         foreach (var statement in statements)
         {
@@ -41,17 +63,76 @@ public sealed class ZipLangV03Runtime
                     break;
                 case Conditional conditional:
                     var condition = IsTrue(Evaluate(conditional.Condition, variables, input, output, cancellationToken));
-                    ExecuteStatements(condition ? conditional.Then : conditional.Else, variables, input, output, cancellationToken);
+                    ExecuteStatements(condition ? conditional.Then : conditional.Else, variables, input, output,
+                        cancellationToken, projectRoot, currentFile, loadedModules, loadingModules);
                     break;
                 case Repeat repeat:
                     for (var index = repeat.Start; ; index++)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        ExecuteStatements(repeat.Body, variables, input, output, cancellationToken);
+                        ExecuteStatements(repeat.Body, variables, input, output, cancellationToken,
+                            projectRoot, currentFile, loadedModules, loadingModules);
                         if (index == repeat.End) break;
                     }
                     break;
+                case LoadModule load:
+                    ExecuteModule(load.Path, variables, input, output, cancellationToken,
+                        projectRoot, currentFile, loadedModules, loadingModules);
+                    break;
             }
+        }
+    }
+
+    private static void ExecuteModule(
+        string relativePath,
+        Dictionary<string, object?> variables,
+        TextReader input,
+        TextWriter output,
+        CancellationToken cancellationToken,
+        string projectRoot,
+        string currentFile,
+        HashSet<string> loadedModules,
+        HashSet<string> loadingModules)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Path.IsPathRooted(relativePath) || !Path.GetExtension(relativePath).Equals(".zl", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("ru accepts only a relative .zl module path.");
+
+        var currentDirectory = Path.GetDirectoryName(currentFile) ?? projectRoot;
+        var modulePath = ZipLangPathGuard.EnsureWithinRoot(projectRoot, Path.Combine(currentDirectory, relativePath));
+        if (!File.Exists(modulePath))
+            throw new FileNotFoundException($"ZipLang module was not found: {relativePath}", modulePath);
+        if (loadedModules.Contains(modulePath))
+            return;
+        if (loadingModules.Contains(modulePath))
+            throw new InvalidOperationException($"Module cycle detected while loading '{relativePath}'.");
+        if (loadedModules.Count >= 128)
+            throw new InvalidOperationException("A v0.3 program cannot load more than 128 modules.");
+        if (new FileInfo(modulePath).Length > 2 * 1024 * 1024)
+            throw new InvalidOperationException("ZipLang module exceeds the 2 MiB source limit.");
+
+        loadingModules.Add(modulePath);
+        try
+        {
+            using var moduleMonitor = new ZipLangSourceMonitor(modulePath);
+            using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken, moduleMonitor.Token);
+            var moduleToken = linkedCancellation.Token;
+            var moduleSource = File.ReadAllText(modulePath);
+            moduleToken.ThrowIfCancellationRequested();
+            var moduleTokens = ZipLangLexer.Tokenize(moduleSource, modulePath);
+            var analysis = new ZipLangSemanticAnalyzer().Analyze(moduleTokens, modulePath);
+            if (!analysis.Success)
+                throw new InvalidOperationException(string.Join(Environment.NewLine, analysis.Diagnostics));
+            var moduleProgram = new Parser(moduleTokens, modulePath).ParseProgram();
+            ExecuteStatements(moduleProgram, variables, input, output, moduleToken,
+                projectRoot, modulePath, loadedModules, loadingModules);
+            moduleToken.ThrowIfCancellationRequested();
+            loadedModules.Add(modulePath);
+        }
+        finally
+        {
+            loadingModules.Remove(modulePath);
         }
     }
 
@@ -146,6 +227,7 @@ public sealed class ZipLangV03Runtime
     private abstract record Statement;
     private sealed record Assign(string Name, Expression Value) : Statement;
     private sealed record CallStatement(Call Call) : Statement;
+    private sealed record LoadModule(string Path) : Statement;
     private sealed record Conditional(Expression Condition, IReadOnlyList<Statement> Then, IReadOnlyList<Statement> Else) : Statement;
     private sealed record Repeat(int Start, int End, IReadOnlyList<Statement> Body) : Statement;
     private abstract record Expression;
@@ -201,6 +283,15 @@ public sealed class ZipLangV03Runtime
             {
                 var call = ParseCall();
                 return new CallStatement(call);
+            }
+
+            if (name == "ru")
+            {
+                Advance();
+                var call = ParseCallAfterName(name);
+                if (call.Arguments.Count != 1 || call.Arguments[0] is not Literal { Value: string modulePath })
+                    Throw("ru syntax is ru(\"relative/module.zl\").");
+                return new LoadModule(modulePath);
             }
 
             if (name == "re")
