@@ -194,7 +194,7 @@ public sealed class ZipLangLexerTests
     {
         var token = ZipLangLexer.Tokenize("namezip")[0];
         Assert.Equal(1, token.StartColumn);
-        Assert.Equal(9, token.EndColumn);
+        Assert.Equal(8, token.EndColumn);
     }
 
     [Fact]
