@@ -1,5 +1,6 @@
 using ZipLang.Runtime;
 using System.Globalization;
+using System.Diagnostics;
 
 public sealed class ZipLangV03Runtime
 {
@@ -57,7 +58,14 @@ public sealed class ZipLangV03Runtime
             switch (statement)
             {
                 case Assign assign:
-                    variables[assign.Name] = Evaluate(assign.Value, variables, input, output, cancellationToken);
+                    var assignedValue = Evaluate(assign.Value, variables, input, output, cancellationToken);
+                    if (!MatchesType(assign.Type, assignedValue))
+                        throw new InvalidOperationException(
+                            $"Type error: '{assign.Name}-ru' expects {assign.Type}, received {GetTypeName(assignedValue)}.");
+                    variables[assign.Name] = assignedValue;
+                    break;
+                case ForeignCode foreign:
+                    ExecutePython(foreign.Code, output, cancellationToken, projectRoot);
                     break;
                 case CallStatement call:
                     _ = Evaluate(call.Call, variables, input, output, cancellationToken);
@@ -135,6 +143,76 @@ public sealed class ZipLangV03Runtime
         {
             loadingModules.Remove(modulePath);
         }
+    }
+
+    private static bool MatchesType(string type, object? value) => type switch
+    {
+        "any" => true,
+        "number" => value is double or int or long,
+        "string" => value is string,
+        "boolean" => value is bool,
+        _ => false
+    };
+
+    private static string GetTypeName(object? value) => value switch
+    {
+        double or int or long => "number",
+        string => "string",
+        bool => "boolean",
+        null => "null",
+        _ => value.GetType().Name
+    };
+
+    private static void ExecutePython(string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory)
+    {
+        var executable = OperatingSystem.IsWindows() ? "python" : "python3";
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = executable,
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add(code);
+
+        using var process = new Process { StartInfo = startInfo };
+        try
+        {
+            if (!process.Start())
+                throw new InvalidOperationException("Could not start the Python runtime.");
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            throw new InvalidOperationException(
+                $"Python runtime '{executable}' was not found. Install Python and add it to PATH; ZipLang does not download runtimes automatically.", ex);
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
+        var stderrTask = process.StandardError.ReadToEndAsync(timeout.Token);
+        try
+        {
+            process.WaitForExitAsync(timeout.Token).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            if (cancellationToken.IsCancellationRequested)
+                throw;
+            throw new TimeoutException("Python code exceeded ZipLang's 30-second execution limit.");
+        }
+
+        var stdout = stdoutTask.GetAwaiter().GetResult();
+        var stderr = stderrTask.GetAwaiter().GetResult();
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException($"Python exited with code {process.ExitCode}: {stderr.Trim()}");
+        output.Write(stdout);
+        if (!string.IsNullOrWhiteSpace(stderr))
+            output.Write(stderr);
     }
 
     private static object? Evaluate(
@@ -226,8 +304,9 @@ public sealed class ZipLangV03Runtime
     };
 
     private abstract record Statement;
-    private sealed record Assign(string Name, Expression Value) : Statement;
+    private sealed record Assign(string Name, string Type, Expression Value) : Statement;
     private sealed record CallStatement(Call Call) : Statement;
+    private sealed record ForeignCode(string Language, string Code) : Statement;
     private sealed record LoadModule(string Path) : Statement;
     private sealed record Conditional(Expression Condition, IReadOnlyList<Statement> Then, IReadOnlyList<Statement> Else) : Statement;
     private sealed record Repeat(int Start, int End, IReadOnlyList<Statement> Body) : Statement;
@@ -273,11 +352,41 @@ public sealed class ZipLangV03Runtime
         {
             if (Current.Kind != ZipLangTokenKind.Identifier) Throw("Expected a ZipLang statement.");
             var name = Current.Value;
-            if (name.EndsWith("-ru", StringComparison.Ordinal) && Peek(1).Kind == ZipLangTokenKind.Equals)
+            if (name.EndsWith("-ru", StringComparison.Ordinal) &&
+                (Peek(1).Kind == ZipLangTokenKind.Colon || Peek(1).Kind == ZipLangTokenKind.Equals))
             {
                 Advance();
+                string type;
+                if (Match(ZipLangTokenKind.Colon, out _))
+                {
+                    if (Current.Kind != ZipLangTokenKind.Identifier)
+                        Throw("Expected an explicit variable type after ':'.");
+                    type = Advance().Value;
+                    if (type is not ("number" or "string" or "boolean" or "any"))
+                        Throw($"Unsupported variable type '{type}'. Use number, string, boolean, or any.");
+                    Consume(ZipLangTokenKind.Equals, "Expected '=' after variable type.");
+                }
+                else
+                {
+                    Throw("Variable declarations require an explicit type, e.g. age-ru: number = 18.");
+                    type = "any";
+                }
+                return new Assign(name[..^3], type, ParseExpression());
+            }
+
+            if (name == "calcutol")
+            {
                 Advance();
-                return new Assign(name[..^3], ParseExpression());
+                Consume(ZipLangTokenKind.Colon, "Expected ':language' after calcutol.");
+                if (Current.Kind != ZipLangTokenKind.Identifier)
+                    Throw("Expected a language name after calcutol:.");
+                var language = Advance().Value;
+                var call = ParseCallAfterName(language);
+                if (language != "python")
+                    Throw($"Language adapter '{language}' is not installed. Available adapter: python.");
+                if (call.Arguments.Count != 1 || call.Arguments[0] is not Literal { Value: string code })
+                    Throw("calcutol:python expects one string or multiline-string code argument.");
+                return new ForeignCode(language, code);
             }
 
             if (name == "input" || name == "output")
