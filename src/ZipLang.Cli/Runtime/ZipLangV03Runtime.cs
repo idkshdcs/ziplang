@@ -15,7 +15,7 @@ public sealed class ZipLangV03Runtime
         input ??= Console.In;
         output ??= Console.Out;
         var tokens = ZipLangLexer.Tokenize(source, fileName);
-        var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens, fileName);
+        var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens, fileName, requireExplicitTypes: true);
         if (!analysis.Success)
             throw new InvalidOperationException(string.Join(Environment.NewLine, analysis.Diagnostics));
         var program = new Parser(tokens, fileName).ParseProgram();
@@ -132,7 +132,7 @@ public sealed class ZipLangV03Runtime
             var moduleSource = File.ReadAllText(modulePath);
             moduleToken.ThrowIfCancellationRequested();
             var moduleTokens = ZipLangLexer.Tokenize(moduleSource, modulePath);
-            var analysis = new ZipLangSemanticAnalyzer().Analyze(moduleTokens, modulePath);
+            var analysis = new ZipLangSemanticAnalyzer().Analyze(moduleTokens, modulePath, requireExplicitTypes: true);
             if (!analysis.Success)
                 throw new InvalidOperationException(string.Join(Environment.NewLine, analysis.Diagnostics));
             var moduleProgram = new Parser(moduleTokens, modulePath).ParseProgram();
