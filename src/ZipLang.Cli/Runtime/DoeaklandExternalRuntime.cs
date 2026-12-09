@@ -42,7 +42,7 @@ internal static class DoeaklandExternalRuntime
                     result = Run(primary, new[] { "-e", code }, workingDirectory, deadline, cancellationToken);
                     break;
                 case "java":
-                    result = Run(primary, new[] { "--source", sourcePath }, workingDirectory, deadline, cancellationToken);
+                    result = Run(primary, new[] { sourcePath }, workingDirectory, deadline, cancellationToken);
                     break;
                 case "go":
                     result = Run(primary, new[] { "run", sourcePath }, workingDirectory, deadline, cancellationToken);
@@ -225,7 +225,7 @@ internal static class DoeaklandExternalRuntime
         var expected = language switch
         {
             "nodejs" => ("https://github.com/nodejs/node", "main", new[] { "-e", "{code}" }),
-            "java" => ("https://github.com/openjdk/jdk", "master", new[] { "--source", "{source}" }),
+            "java" => ("https://github.com/openjdk/jdk", "master", new[] { "{source}" }),
             "c" => ("https://github.com/gcc-mirror/gcc", "master", new[] { "{source}", "-o", "{output}" }),
             "cpp" => ("https://github.com/gcc-mirror/gcc", "master", new[] { "-std=c++20", "{source}", "-o", "{output}" }),
             "go" => ("https://github.com/golang/go", "master", new[] { "run", "{source}" }),
