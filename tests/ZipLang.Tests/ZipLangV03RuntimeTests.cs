@@ -344,4 +344,15 @@ public sealed class ZipLangV03RuntimeTests
         new ZipLangV03Runtime().Execute(source, output: output);
         Assert.Equal("hello from Python" + Environment.NewLine, output.ToString());
     }
+
+    [Fact]
+    public void CalcutolPythonReportsNonZeroExitAndStandardError()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new ZipLangV03Runtime().Execute(
+                `calcutol:python("import sys; print('failure', file=sys.stderr); sys.exit(7)")`,
+                output: new StringWriter()));
+        Assert.Contains("code 7", error.Message);
+        Assert.Contains("failure", error.Message);
+    }
 }
