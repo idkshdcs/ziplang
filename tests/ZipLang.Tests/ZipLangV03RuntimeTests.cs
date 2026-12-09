@@ -62,4 +62,14 @@ public sealed class ZipLangV03RuntimeTests
             runtime.Execute("input(value-ru)\nvalue-ru = 1"));
         Assert.Contains("406-zipland", error.Message);
     }
+    [Fact]
+    public void RuntimeDiagnosticsIncludeSourceFileAndLocation()
+    {
+        var runtime = new ZipLangV03Runtime();
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            runtime.Execute("input(missing-ru)", fileName: "sample.zl"));
+        Assert.Contains("sample.zl:1:", error.Message);
+        Assert.Contains("406-zipland", error.Message);
+    }
+
 }
