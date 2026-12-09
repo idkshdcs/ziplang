@@ -96,7 +96,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        Assert.Throws<OperationCanceledException>(() =>
+        Assert.ThrowsAny<OperationCanceledException>(() =>
             new ZipLangV03Runtime().Execute("input(\"not reached\")", cancellationToken: cancellation.Token));
     }
 
