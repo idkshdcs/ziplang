@@ -1,3 +1,4 @@
+using ZipLang.Runtime;
 using System.Text;
 
 static class Cli
