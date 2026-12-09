@@ -355,4 +355,25 @@ public sealed class ZipLangV03RuntimeTests
         Assert.Contains("code 7", error.Message);
         Assert.Contains("failure", error.Message);
     }
+    [Fact]
+    public void CalcutolPythonStopsWhenOutputExceedsLimit()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new ZipLangV03Runtime().Execute(
+                """calcutol:python("print('x' * 1048577)")""",
+                output: new StringWriter()));
+        Assert.Contains("1 MiB", error.Message);
+    }
+
+    [Fact]
+    public void CalcutolPythonHonorsCancellation()
+    {
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+        Assert.Throws<OperationCanceledException>(() =>
+            new ZipLangV03Runtime().Execute(
+                """calcutol:python("import time; time.sleep(10)")""",
+                output: new StringWriter(),
+                cancellationToken: cancellation.Token));
+    }
+
 }
