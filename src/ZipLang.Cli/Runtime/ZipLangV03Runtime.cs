@@ -168,12 +168,14 @@ public sealed class ZipLangV03Runtime
     private static void ExecuteForeign(
         string language, string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory)
     {
-        if (language != "python")
-            throw new InvalidOperationException(
-                $"Doeakland adapter '{language}' is registered as metadata only; this ZipLang runtime currently executes Python adapters.");
+        if (language == "python")
+        {
+            var adapter = DoeaklandLanguageRegistry.LoadPython(workingDirectory);
+            ExecutePython(code, output, cancellationToken, workingDirectory, adapter);
+            return;
+        }
 
-        var adapter = DoeaklandLanguageRegistry.LoadPython(workingDirectory);
-        ExecutePython(code, output, cancellationToken, workingDirectory, adapter);
+        DoeaklandExternalRuntime.Execute(language, code, output, cancellationToken, workingDirectory);
     }
 
     private static void ExecutePython(
@@ -465,11 +467,11 @@ public sealed class ZipLangV03Runtime
                 var language = Advance().Value;
                 var call = ParseCallAfterName(language);
                 if (call.Arguments.Count != 1)
-                    Throw("calcutol:python expects one string or multiline-string code argument.");
+                    Throw("calcutol:<language> expects one string or multiline-string code argument.");
                 var code = (call.Arguments[0] as Literal)?.Value as string;
                 if (code is null)
                     throw new ZipLangParseException(_fileName, Current.StartLine, Current.StartColumn,
-                        "calcutol:python expects one string or multiline-string code argument.");
+                        "calcutol:<language> expects one string or multiline-string code argument.");
                 return new ForeignCode(language, code);
             }
 

@@ -1,0 +1,303 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+
+internal static class DoeaklandExternalRuntime
+{
+    private const int MaxCodeBytes = 64 * 1024;
+    private const int MaxOutputBytes = 1024 * 1024;
+
+    private sealed record Adapter(string Id, string[] Executables, int TimeoutSeconds, string Repository, string BranchUrl);
+
+    public static void Execute(string language, string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory)
+    {
+        if (Encoding.UTF8.GetByteCount(code) > MaxCodeBytes)
+            throw new InvalidOperationException($"{language} code snippets are limited to 64 KiB.");
+
+        var adapter = Load(language, workingDirectory);
+        cancellationToken.ThrowIfCancellationRequested();
+        var tempRoot = Path.Combine(Path.GetTempPath(), "ziplang-" + language + "-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            var sourcePath = Path.Combine(tempRoot, language switch
+            {
+                "java" => "Main.java",
+                "c" => "main.c",
+                "cpp" => "main.cpp",
+                "go" => "main.go",
+                _ => "source.txt"
+            });
+            var outputPath = Path.Combine(tempRoot, OperatingSystem.IsWindows() ? "program.exe" : "program");
+            if (language != "nodejs")
+                File.WriteAllText(sourcePath, code, new UTF8Encoding(false));
+
+            var deadline = DateTime.UtcNow.AddSeconds(adapter.TimeoutSeconds);
+            var executables = adapter.Executables;
+            var primary = executables[0];
+            ProcessResult result;
+            switch (language)
+            {
+                case "nodejs":
+                    result = Run(primary, new[] { "-e", code }, workingDirectory, deadline, cancellationToken);
+                    break;
+                case "java":
+                    result = Run(primary, new[] { sourcePath }, workingDirectory, deadline, cancellationToken);
+                    break;
+                case "go":
+                    result = Run(primary, new[] { "run", sourcePath }, workingDirectory, deadline, cancellationToken);
+                    break;
+                case "c":
+                case "cpp":
+                {
+                    var compileArgs = language == "c"
+                        ? new[] { sourcePath, "-o", outputPath }
+                        : new[] { "-std=c++20", sourcePath, "-o", outputPath };
+                    var compilerResult = RunWithFallback(executables, compileArgs, workingDirectory, deadline, cancellationToken);
+                    if (compilerResult.ExitCode != 0)
+                        throw new InvalidOperationException($"{language} compilation failed with code {compilerResult.ExitCode}: {compilerResult.Stderr.Trim()}");
+                    result = Run(outputPath, Array.Empty<string>(), workingDirectory, deadline, cancellationToken);
+                    break;
+                }
+                default:
+                    throw new InvalidOperationException($"Unsupported Doeakland language adapter '{language}'.");
+            }
+
+            if (result.ExitCode != 0)
+                throw new InvalidOperationException($"{language} exited with code {result.ExitCode}: {result.Stderr.Trim()}");
+            output.Write(result.Stdout);
+            if (!string.IsNullOrWhiteSpace(result.Stderr))
+                output.Write(result.Stderr);
+        }
+        finally
+        {
+            try { Directory.Delete(tempRoot, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private sealed record ProcessResult(int ExitCode, string Stdout, string Stderr);
+
+    private static ProcessResult RunWithFallback(
+        IReadOnlyList<string> executables, IReadOnlyList<string> arguments, string workingDirectory,
+        DateTime deadline, CancellationToken cancellationToken)
+    {
+        System.ComponentModel.Win32Exception? lastError = null;
+        foreach (var executable in executables)
+        {
+            try { return Run(executable, arguments, workingDirectory, deadline, cancellationToken); }
+            catch (System.ComponentModel.Win32Exception ex) { lastError = ex; }
+        }
+        throw new InvalidOperationException("Required local compiler was not found on PATH. Install the toolchain manually; ZipLang never downloads it.", lastError);
+    }
+
+    private static ProcessResult Run(
+        string executable, IReadOnlyList<string> arguments, string workingDirectory,
+        DateTime deadline, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var remaining = deadline - DateTime.UtcNow;
+        if (remaining <= TimeSpan.Zero)
+            throw new TimeoutException("Doeakland execution exceeded its configured time limit.");
+
+        var info = new ProcessStartInfo
+        {
+            FileName = executable,
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        foreach (var argument in arguments)
+            info.ArgumentList.Add(argument);
+        if (executable.Equals("go", StringComparison.Ordinal))
+        {
+            info.Environment["GOTOOLCHAIN"] = "local";
+            info.Environment["GOPROXY"] = "off";
+            info.Environment["GOSUMDB"] = "off";
+        }
+
+        using var process = new Process { StartInfo = info };
+        try
+        {
+            if (!process.Start())
+                throw new InvalidOperationException($"Could not start local executable '{executable}'.");
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            throw;
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(remaining);
+        var stdoutTask = ReadBoundedAsync(process.StandardOutput, timeout.Token);
+        var stderrTask = ReadBoundedAsync(process.StandardError, timeout.Token);
+        var exitTask = process.WaitForExitAsync(timeout.Token);
+        try
+        {
+            var firstCompleted = Task.WhenAny(exitTask, stdoutTask, stderrTask).GetAwaiter().GetResult();
+            if (firstCompleted != exitTask)
+                firstCompleted.GetAwaiter().GetResult();
+
+            exitTask.GetAwaiter().GetResult();
+            return new ProcessResult(process.ExitCode, stdoutTask.GetAwaiter().GetResult(), stderrTask.GetAwaiter().GetResult());
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception) { }
+            try { process.WaitForExit(5000); } catch (InvalidOperationException) { }
+            Observe(stdoutTask, stderrTask, exitTask);
+            if (cancellationToken.IsCancellationRequested)
+                throw;
+            throw new TimeoutException("Doeakland execution exceeded its configured time limit.");
+        }
+        catch
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception) { }
+            try { process.WaitForExit(5000); } catch (InvalidOperationException) { }
+            Observe(stdoutTask, stderrTask, exitTask);
+            throw;
+        }
+    }
+
+    private static async Task<string> ReadBoundedAsync(StreamReader reader, CancellationToken token)
+    {
+        var builder = new StringBuilder();
+        var buffer = new char[8192];
+        var bytes = 0;
+        while (true)
+        {
+            var count = await reader.ReadAsync(buffer.AsMemory(), token).ConfigureAwait(false);
+            if (count == 0) return builder.ToString();
+            bytes += Encoding.UTF8.GetByteCount(buffer, 0, count);
+            if (bytes > MaxOutputBytes)
+                throw new InvalidOperationException("Doeakland stdout/stderr exceeded the 1 MiB per-stream UTF-8 output limit.");
+            builder.Append(buffer, 0, count);
+        }
+    }
+
+    private static void Observe(params Task[] tasks)
+    {
+        try { Task.WhenAll(tasks).GetAwaiter().GetResult(); }
+        catch (OperationCanceledException) { }
+        catch (InvalidOperationException) { }
+        catch (IOException) { }
+    }
+
+    private static Adapter Load(string language, string projectRoot)
+    {
+        var registryPath = Environment.GetEnvironmentVariable("DOEAKLAND_REGISTRY_PATH");
+        if (string.IsNullOrWhiteSpace(registryPath))
+        {
+            var candidates = new[]
+            {
+                Path.Combine(projectRoot, ".doeakland", "registry", "languages.json"),
+                Path.Combine(projectRoot, "registry", "languages.json")
+            };
+            registryPath = candidates.FirstOrDefault(File.Exists);
+        }
+        if (string.IsNullOrWhiteSpace(registryPath) || !File.Exists(registryPath))
+            throw new InvalidOperationException($"Doeakland registry entry '{language}' is required. Place languages.json in .doeakland/registry; ZipLang will not fetch it online.");
+        if (new FileInfo(registryPath).Length > 1024 * 1024)
+            throw new InvalidDataException("Doeakland registry exceeds the 1 MiB size limit.");
+
+        using var document = JsonDocument.Parse(File.ReadAllText(registryPath), new JsonDocumentOptions { MaxDepth = 16 });
+        var root = document.RootElement;
+        if (root.GetProperty("schemaVersion").GetInt32() != 1 ||
+            root.GetProperty("registry").GetString() != "Doeakland" ||
+            !root.TryGetProperty("languages", out var languages) ||
+            languages.ValueKind != JsonValueKind.Array || languages.GetArrayLength() > 128)
+            throw new InvalidDataException("Unsupported Doeakland registry format.");
+
+        JsonElement entry = default;
+        var found = false;
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in languages.EnumerateArray())
+        {
+            var id = RequiredString(item, "id");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-z][a-z0-9_-]*$") || !ids.Add(id))
+                throw new InvalidDataException($"Invalid or duplicate Doeakland language id '{id}'.");
+            if (id == language) { entry = item; found = true; }
+        }
+        if (!found)
+            throw new InvalidDataException($"Doeakland registry has no '{language}' adapter.");
+
+        var expected = language switch
+        {
+            "nodejs" => ("https://github.com/nodejs/node", "main", new[] { "-e", "{code}" }),
+            "java" => ("https://github.com/openjdk/jdk", "master", new[] { "{source}" }),
+            "c" => ("https://github.com/gcc-mirror/gcc", "master", new[] { "{source}", "-o", "{output}" }),
+            "cpp" => ("https://github.com/gcc-mirror/gcc", "master", new[] { "-std=c++20", "{source}", "-o", "{output}" }),
+            "go" => ("https://github.com/golang/go", "master", new[] { "run", "{source}" }),
+            _ => throw new InvalidOperationException($"Unsupported Doeakland language adapter '{language}'.")
+        };
+
+        var status = RequiredString(entry, "status");
+        if (status is not ("experimental" or "supported"))
+            throw new InvalidDataException($"Doeakland {language} adapter is not executable.");
+        var upstream = entry.GetProperty("upstream");
+        var repository = RequiredString(upstream, "repository");
+        var branch = RequiredString(upstream, "branch");
+        var branchUrl = RequiredString(upstream, "branchUrl");
+        if (repository != expected.Item1 || branch != expected.Item2 ||
+            branchUrl != repository + "/tree/" + branch)
+            throw new InvalidDataException($"Doeakland {language} upstream provenance is invalid.");
+
+        var ziplang = entry.GetProperty("ziplang");
+        if (RequiredString(ziplang, "syntax") != $"calcutol:{language}(code)" ||
+            RequiredString(ziplang, "adapterStatus") is not ("experimental" or "supported"))
+            throw new InvalidDataException($"Doeakland {language} ZipLang adapter metadata is unsupported.");
+        _ = RequiredString(entry, "documentation");
+
+        var runtime = entry.GetProperty("runtime");
+        if (runtime.GetProperty("automaticInstall").GetBoolean())
+            throw new InvalidDataException("Doeakland adapters must not install runtimes automatically.");
+        var args = runtime.GetProperty("arguments").EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
+        if (!args.SequenceEqual(expected.Item3, StringComparer.Ordinal))
+            throw new InvalidDataException($"Doeakland {language} argument contract is invalid.");
+
+        var os = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "macos" : "linux";
+        var executables = runtime.GetProperty("executables").GetProperty(os).EnumerateArray()
+            .Select(x => x.GetString() ?? "").ToArray();
+        var allowed = language switch
+        {
+            "nodejs" => new[] { "node" },
+            "java" => new[] { "java" },
+            "go" => new[] { "go" },
+            "c" => new[] { "gcc", "clang" },
+            "cpp" => new[] { "g++", "clang++" },
+            _ => Array.Empty<string>()
+        };
+        if (executables.Length == 0 || executables.Any(x => !allowed.Contains(x, StringComparer.Ordinal)))
+            throw new InvalidDataException($"Doeakland {language} executable allowlist is invalid for {os}.");
+
+        var execution = entry.GetProperty("execution");
+        if (RequiredString(execution, "mode") != "local-child-process" ||
+            execution.GetProperty("shell").GetBoolean() ||
+            !execution.GetProperty("supportsCancellation").GetBoolean() ||
+            !execution.GetProperty("inheritsUserPermissions").GetBoolean())
+            throw new InvalidDataException($"Doeakland {language} execution policy is unsafe.");
+        var captures = execution.GetProperty("captures").EnumerateArray().Select(x => x.GetString()).ToArray();
+        if (!captures.Contains("stdout") || !captures.Contains("stderr"))
+            throw new InvalidDataException($"Doeakland {language} must capture stdout and stderr.");
+        var timeout = execution.GetProperty("timeoutSeconds").GetInt32();
+        if (timeout is < 1 or > 30)
+            throw new InvalidDataException($"Doeakland {language} timeout must be between 1 and 30 seconds.");
+
+        return new Adapter(language, executables, timeout, repository, branchUrl);
+    }
+
+    private static string RequiredString(JsonElement parent, string name)
+    {
+        var value = parent.GetProperty(name);
+        if (value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
+            throw new InvalidDataException($"Doeakland field '{name}' must be a non-empty string.");
+        return value.GetString()!;
+    }
+}

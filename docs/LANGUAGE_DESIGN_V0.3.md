@@ -187,10 +187,15 @@ payload-ru: any = "text or another supported value"
 
 The runtime validates the assigned value against the declared type. The current supported types are `number`, `string`, `boolean`, and `any`.
 
-ZipLang can delegate a clearly marked code snippet to an installed external runtime:
+ZipLang delegates explicitly marked snippets to locally installed external runtimes:
 
 ~~~zl
 calcutol:python("print('Hello from Python')")
+calcutol:nodejs("console.log('Hello from Node.js')")
+calcutol:java("class Main { public static void main(String[] args) { System.out.println(\"Hello from Java\"); } }")
+calcutol:c("int puts(const char*); int main(void) { puts(\"Hello from C\"); return 0; }")
+calcutol:cpp("extern \"C\" int puts(const char*); int main() { puts(\"Hello from C++\"); return 0; }")
+calcutol:go("package main; import \"fmt\"; func main() { fmt.Println(\"Hello from Go\") }")
 ~~~
 
-The Python adapter starts the local `python` (Windows) or `python3` (Linux/macOS) executable directly without invoking a shell. It requires Python to be installed and available on PATH, captures standard output, reports non-zero exits, honors ZipLang cancellation, and enforces a 30-second execution limit. ZipLang does not download runtimes automatically. Foreign code executes with the current user's operating-system permissions and must be treated as arbitrary code; only run trusted source. The adapter manifest and canonical source branch are tracked in [Doeakland integration](DOEAKLAND_INTEGRATION.md).
+The adapters use the local `python`/`python3`, `node`, Java 11+ source-file launcher, GCC/Clang C and C++ compilers, or `go` toolchain as appropriate. All processes start directly without a shell, use fixed per-language argument contracts, capture stdout/stderr, honor cancellation, and share a 30-second overall limit. Snippets are limited to 64 KiB and each output stream to 1 MiB. ZipLang does not download runtimes or compilers. Foreign code inherits the current user's operating-system permissions and is not sandboxed; only run trusted source. The adapter manifests and canonical upstream branches are tracked in [Doeakland integration](DOEAKLAND_INTEGRATION.md).

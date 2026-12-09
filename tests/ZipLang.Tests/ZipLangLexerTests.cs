@@ -103,7 +103,7 @@ public sealed class ZipLangLexerTests
         var token = ZipLangLexer.Tokenize(source)[0];
         Assert.Equal(ZipLangTokenKind.String, token.Kind);
         Assert.StartsWith(source[..1], token.Lexeme);
-        Assert.Equal(source[1..^1], token.Value);
+        Assert.Equal(source[1..^1].Replace("\\\"", "\"", StringComparison.Ordinal), token.Value);
     }
 
     [Fact]

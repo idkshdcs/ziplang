@@ -236,7 +236,7 @@ public sealed class ZipLangLexer
 
             if (Current == quote)
             {
-                var content = Slice(contentStart, _index);
+                var content = DecodeEscapes(Slice(contentStart, _index));
                 Advance();
                 Emit(ZipLangTokenKind.String, start, Slice(start.Index, _index), content);
                 return;
@@ -247,6 +247,36 @@ public sealed class ZipLangLexer
 
         throw new ZipLangLexException(_fileName, start.Line, start.Column,
             multiline ? "Multiline string is missing its closing triple quote." : "String literal is not closed.");
+    }
+
+    private static string DecodeEscapes(string value)
+    {
+        var builder = new StringBuilder(value.Length);
+        for (var index = 0; index < value.Length; index++)
+        {
+            var current = value[index];
+            if (current != '\\' || index + 1 >= value.Length)
+            {
+                builder.Append(current);
+                continue;
+            }
+
+            var escaped = value[++index];
+            builder.Append(escaped switch
+            {
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                '0' => '\0',
+                '\\' => '\\',
+                '"' => '"',
+                '\'' => '\'',
+                _ => '\\'
+            });
+            if (escaped is not ('n' or 'r' or 't' or '0' or '\\' or '"' or '\''))
+                builder.Append(escaped);
+        }
+        return builder.ToString();
     }
 
     private void ReadPunctuation()
