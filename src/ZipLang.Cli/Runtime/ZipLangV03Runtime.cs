@@ -290,7 +290,9 @@ public sealed class ZipLangV03Runtime
             {
                 Advance();
                 var call = ParseCallAfterName(name);
-                if (call.Arguments.Count != 1 || call.Arguments[0] is not Literal { Value: string modulePath })
+                if (call.Arguments.Count != 1)
+                    Throw("ru syntax is ru(\"relative/module.zl\").");
+                if (call.Arguments[0] is not Literal literal || literal.Value is not string modulePath)
                     Throw("ru syntax is ru(\"relative/module.zl\").");
                 return new LoadModule(modulePath);
             }
