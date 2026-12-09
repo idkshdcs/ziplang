@@ -19,7 +19,7 @@ public sealed class ZipLangSemanticAnalyzer
         fileName = string.IsNullOrWhiteSpace(fileName) ? "<memory>" : fileName;
 
         var diagnostics = new List<ZipLangDiagnostic>();
-        var declarations = new Dictionary<string, ZipLangToken>(StringComparer.Ordinal);
+        var declarations = new Dictionary<string, (ZipLangToken Token, int Index)>(StringComparer.Ordinal);
         var identifiers = tokens
             .Select((token, index) => (token, index))
             .Where(item => item.token.Kind == ZipLangTokenKind.Identifier)
@@ -62,7 +62,7 @@ public sealed class ZipLangSemanticAnalyzer
 
             if (isDeclaration)
             {
-                if (!declarations.TryAdd(variableName, token))
+                if (!declarations.TryAdd(variableName, (token, index)))
                 {
                     diagnostics.Add(new ZipLangDiagnostic(
                         "405-zipland", fileName, token.StartLine, token.StartColumn,
@@ -83,7 +83,8 @@ public sealed class ZipLangSemanticAnalyzer
                 continue;
 
             var variableName = token.Value[..^3];
-            if (variableName.Length > 0 && !declarations.ContainsKey(variableName))
+            if (variableName.Length > 0 &&
+                (!declarations.TryGetValue(variableName, out var declaration) || declaration.Index > index))
             {
                 diagnostics.Add(new ZipLangDiagnostic(
                     "406-zipland", fileName, token.StartLine, token.StartColumn,
