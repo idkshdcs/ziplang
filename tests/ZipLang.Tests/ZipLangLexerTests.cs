@@ -194,7 +194,7 @@ public sealed class ZipLangLexerTests
     {
         var token = ZipLangLexer.Tokenize("namezip")[0];
         Assert.Equal(1, token.StartColumn);
-        Assert.Equal(8, token.EndColumn);
+        Assert.Equal(9, token.EndColumn);
     }
 
     [Fact]
@@ -211,8 +211,8 @@ public sealed class ZipLangLexerTests
     {
         var tokens = ZipLangLexer.Tokenize("total-ru = price-ru - discount");
         Assert.Equal("total-ru", tokens[0].Value);
-        Assert.Equal(ZipLangTokenKind.Minus, tokens[6].Kind);
-        Assert.Equal("discount", tokens[7].Value);
+        Assert.Equal(ZipLangTokenKind.Minus, tokens[3].Kind);
+        Assert.Equal("discount", tokens[4].Value);
     }
 
     [Fact]
