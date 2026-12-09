@@ -6,7 +6,7 @@
 
 **ZipLang** is an open-source, local-first programming ecosystem in development, designed for both humans and AI tools and intended to grow around its own general-purpose language, runtime, module system, and developer tools. ZIP creation remains a built-in offline capability, not the whole product.
 
-> Current implementation status: **v0.2.2 foundation with the v0.3 language pipeline in progress**. The repository currently includes the declarative `.zl` project workflow, CLI, UI generation, GitHub integrations, Package Manager, Workspace, local preview, and ZIP tools. The v0.3 language has an experimental opt-in interpreter for suffixed variables, console I/O, `re`/`rit`, and `rep`/`riot`; it is not yet the default project execution path. Full resource/package loading, AI interface, and monthly token/`.zlp` reset system remain design or implementation targets, not released features.
+> Current implementation status: **v0.2.2 foundation with the v0.3 language pipeline in progress**. The repository currently includes the declarative `.zl` project workflow, CLI, UI generation, GitHub integrations, Package Manager, Workspace, local preview, and ZIP tools. The v0.3 language has an experimental opt-in interpreter for suffixed variables, console I/O, `re`/`rit`, and `rep`/`riot`; it is not yet the default project execution path. The `ru("relative/module.zl")` form is now available experimentally for safe local module loading. Cross-module variable exports, package-backed resolution, the AI interface, and monthly token/`.zlp` reset system remain design or implementation targets, not released features.
 
 > Product direction and boundaries: read the [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md), [ecosystem roadmap](docs/ROADMAP.md), and [language design draft](docs/LANGUAGE_DESIGN_V0.3.md). Existing local ZIP and project workflows must remain usable offline.
 
@@ -78,7 +78,7 @@ rep {
 }:} riot 1 -> 3
 ```
 
-Run it with `ziplang run-v03 main.zl` and check variable declarations/references with `ziplang analyze main.zl`. This interpreter is experimental; `ru` module loading and broader type/runtime guarantees are not implemented yet. Existing `ziplang run` and 0.2.2 project files keep their current behavior.
+Run it with `ziplang run-v03 main.zl` and check variable declarations/references with `ziplang analyze main.zl`. This interpreter is experimental. To load a local module, add `ru("modules/greetings.zl")`; module paths are relative to the calling file, nested modules resolve relative to their parent, and each module runs at most once per execution. Only relative `.zl` files inside the project root are allowed; path traversal and symlink escapes are rejected. The loader currently limits a run to 128 modules and each module to 2 MiB. Modules are self-contained for now; cross-module variable exports and package-registry resolution are not implemented. Existing `ziplang run` and 0.2.2 project files keep their current behavior.
 
 ## Create a ZIP from any folder
 
