@@ -369,7 +369,7 @@ public sealed class ZipLangV03RuntimeTests
     public void CalcutolPythonHonorsCancellation()
     {
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
-        Assert.Throws<OperationCanceledException>(() =>
+        Assert.ThrowsAny<OperationCanceledException>(() =>
             new ZipLangV03Runtime().Execute(
                 """calcutol:python("import time; time.sleep(10)")""",
                 output: new StringWriter(),
