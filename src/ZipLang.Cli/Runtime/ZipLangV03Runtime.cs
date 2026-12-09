@@ -340,7 +340,10 @@ public sealed class ZipLangV03Runtime
             if (!Match(kind, out _)) Throw(message);
         }
         private void SkipNewLines() { while (Current.Kind == ZipLangTokenKind.NewLine) Advance(); }
+        [System.Diagnostics.CodeAnalysis.DoesNotReturn]
         private void Throw(string message) => ThrowAt(Current, message);
+
+        [System.Diagnostics.CodeAnalysis.DoesNotReturn]
         private static void ThrowAt(ZipLangToken token, string message) =>
             throw new ZipLangParseException("<v0.3>", token.StartLine, token.StartColumn, message);
         private static bool TryGetOperator(ZipLangTokenKind kind, out string op, out int precedence)
