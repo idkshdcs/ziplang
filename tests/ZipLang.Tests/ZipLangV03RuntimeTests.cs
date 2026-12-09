@@ -366,6 +366,16 @@ public sealed class ZipLangV03RuntimeTests
     }
 
     [Fact]
+    public void CalcutolPythonEnforcesOutputLimitInUtf8Bytes()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new ZipLangV03Runtime().Execute(
+                """calcutol:python("print('é' * 600000)")""",
+                output: new StringWriter()));
+        Assert.Contains("UTF-8", error.Message);
+    }
+
+    [Fact]
     public void CalcutolPythonHonorsCancellation()
     {
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
