@@ -167,30 +167,48 @@ public sealed class ZipLangV03Runtime
 
     private static void ExecutePython(string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory)
     {
-        var executable = OperatingSystem.IsWindows() ? "python" : "python3";
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = executable,
-            WorkingDirectory = workingDirectory,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-        startInfo.ArgumentList.Add("-c");
-        startInfo.ArgumentList.Add(code);
+        if (code.Length > 64 * 1024)
+            throw new InvalidOperationException("Python code snippets are limited to 64 KiB.");
 
-        using var process = new Process { StartInfo = startInfo };
-        try
+        var executables = OperatingSystem.IsWindows() ? new[] { "python" } : new[] { "python3", "python" };
+        Process? process = null;
+        System.ComponentModel.Win32Exception? startError = null;
+        foreach (var executable in executables)
         {
-            if (!process.Start())
-                throw new InvalidOperationException("Could not start the Python runtime.");
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = executable,
+                WorkingDirectory = workingDirectory,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            startInfo.ArgumentList.Add("-c");
+            startInfo.ArgumentList.Add(code);
+            var candidate = new Process { StartInfo = startInfo };
+            try
+            {
+                if (candidate.Start())
+                {
+                    process = candidate;
+                    break;
+                }
+                candidate.Dispose();
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                startError = ex;
+                candidate.Dispose();
+            }
         }
-        catch (System.ComponentModel.Win32Exception ex)
-        {
+
+        if (process is null)
             throw new InvalidOperationException(
-                $"Python runtime '{executable}' was not found. Install Python and add it to PATH; ZipLang does not download runtimes automatically.", ex);
-        }
+                "Python runtime was not found. Install Python and add python/python3 to PATH; ZipLang does not download runtimes automatically.",
+                startError);
+
+        using (process)
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
