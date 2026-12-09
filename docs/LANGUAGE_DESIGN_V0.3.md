@@ -1,0 +1,140 @@
+# ZipLang 0.3 Language Design
+
+**Status:** Design draft — approved direction, not implemented yet  
+**Baseline:** ZipLang 0.2.2  
+**Target:** The next general-purpose language layer, developed without breaking existing project-description files.
+
+This document records the language direction discussed for ZipLang. It is a design contract for staged implementation, not a claim that the current parser or runtime already supports these constructs.
+
+## 1. Design principles
+
+- Keep useful, familiar syntax where it improves clarity; do not rename every Python construct just to look different.
+- Give ZipLang a distinct, compact vocabulary for the constructs that have been deliberately redesigned.
+- Keep the language learnable through a gradual feature set.
+- Prefer a small runtime and demand-loaded resources. Short source code alone does not guarantee low memory use; runtime architecture and module boundaries determine that.
+- Preserve existing 0.2.2 project-description syntax and behavior while the general-purpose language is introduced as a separately tested layer.
+
+## 2. Agreed ZipLang vocabulary
+
+| Syntax | Intended meaning | Notes |
+|---|---|---|
+| ru | Resource utilization / selective module loading | Load only the requested resource or component; exact module path grammar and lifetime rules remain to be specified. |
+| -ru | Required variable declaration marker | A variable declaration without this suffix must produce a source-located ZipLang error. |
+| re | Conditional branch (similar to if) | Used with a condition and a block. |
+| rit | Alternative branch (similar to else) | Paired with re. |
+| input("...") | Display text/output to the console | This is intentionally the reverse of Python's naming. |
+| output("...") | Read user input, using the string as the prompt | Returns the entered value. |
+| rep | Repetition block | Holds the body that is written once. |
+| :} | Closes the rep body header | The agreed marker immediately follows the closing brace. |
+| riot start -> end | Repetition range modifier for rep | The range is inclusive; e.g. 1 through 100 runs 100 times. |
+
+### 2.1 Variables
+
+The declaration marker is mandatory:
+
+~~~zl
+name-ru = "Alex"
+age-ru = 18
+~~~
+
+A declaration that omits -ru must fail with a diagnostic that identifies the source line. Whether references must retain the -ru suffix or may use a shorter reference spelling must be finalized in the grammar before implementation.
+
+### 2.2 Conditions
+
+~~~zl
+re score > 50 {
+    input("Passed")
+} rit {
+    input("Try again")
+}
+~~~
+
+The agreed comparison spellings are >, <, and =. Assignment and equality are distinguished by syntactic context: a variable declaration uses assignment position, while an expression inside a condition uses comparison position. The treatment of inclusive comparisons, inequality, and boolean operators remains compatible with the existing operator design until the full expression grammar is specified.
+
+### 2.3 Console input and output
+
+~~~zl
+input("Welcome to ZipLang")
+name-ru = output("Your name: ")
+input(name-ru)
+~~~
+
+- input(...) displays its argument.
+- output(...) prompts and reads a value.
+- Both use parentheses. String literals use quotes; expressions can be accepted as arguments once expression parsing is implemented.
+
+The existing 0.2.2 UI directive input "Placeholder" and project setting output = "web" must remain valid in their existing declarative contexts. The parser must distinguish them from the new function-call forms.
+
+### 2.4 Repetition and range
+
+~~~zl
+rep {
+    input("I love you")
+}:} riot 1 -> 100
+~~~
+
+- The body is authored once.
+- riot supplies an inclusive range.
+- The runtime executes the body for each range value.
+- The current iteration value is available through a built-in loop variable. Its final spelling and scope are not yet decided; do not invent a public variable name in the implementation.
+
+### 2.5 Resource utilization
+
+~~~zl
+ru "math"
+~~~
+
+The purpose of ru is narrower and more deliberate than loading an entire library: resolve and load only the requested module/component where the package layout supports it. The design must include deterministic resolution, duplicate-load behavior, error diagnostics, and resource lifetime/unloading rules. A dotted component example such as ru "math.sqrt" is illustrative only and is not yet a finalized grammar decision.
+
+## 3. Runtime behavior requirements
+
+### 3.1 Source-change stop
+
+When the source file currently being executed changes on disk, the runtime should detect the change and request a safe stop of that execution without requiring the user to press Ctrl+C. It must not forcibly interrupt an unsafe operation or silently execute the modified source. Automatic restart is not part of the agreed behavior.
+
+Implementation requirements:
+- Watch the active source file and handle editor save patterns such as temporary-file replacement.
+- Cancel at safe interpreter checkpoints.
+- Report that the source changed and identify the file.
+- Avoid leaving file handles, temporary resources, or partial runtime state behind.
+- Define whether loaded dependent source/module files are also watched before advertising full hot-reload coverage.
+
+### 3.2 Diagnostics
+
+A missing required -ru declaration should produce a ZipLang-specific diagnostic with the source line, for example:
+
+~~~text
+error 404-zipland:
+Missing required -ru declaration
+Line: 5
+~~~
+
+The 404-zipland label is a language-specific error family, not an HTTP status. Diagnostics should also retain file and column information internally and distinguish syntax, name-resolution, type, and runtime errors.
+
+## 4. Familiar syntax to retain
+
+ZipLang should not replace every Python-like construct. Keep established forms when they are useful and do not conflict with the agreed vocabulary. Candidate constructs for the later language core include:
+
+- arithmetic operators and parentheses;
+- lists, dictionaries, and strings;
+- functions and return values;
+- break, continue, and pass;
+- try / except / finally;
+- classes and object methods, if the runtime model justifies them;
+- async / await, only after a clear concurrency and cancellation model exists.
+
+These are candidates, not implemented features or final syntax commitments. The language should adopt only the subset that has a clear use case and tests.
+
+## 5. Implementation sequence
+
+1. Keep the 0.2.2 declarative parser and interpreter behavior stable.
+2. Finalize grammar decisions that are still open: variable-reference spelling, loop counter name/scope, ru path grammar and lifetime, inclusive range boundaries, and operator set.
+3. Add lexer support and source-location tests for the new tokens, including the -ru identifier suffix and :} marker.
+4. Add AST nodes and parser tests for declarations, calls, conditions, and rep ... :} riot ....
+5. Add semantic validation for required -ru declarations and useful 404-zipland diagnostics.
+6. Implement expression evaluation and a small interpreter for the new language subset.
+7. Implement selective resource resolution/loading with cache and lifetime tests.
+8. Add safe source-change cancellation and cross-platform tests.
+9. Only then route the new source mode through ziplang run; preserve a compatibility path for existing 0.2.2 project files.
+
+Every feature must have Windows and Ubuntu tests before it is described as supported. Do not claim lower RAM usage until measured against a documented workload and baseline.
