@@ -37,7 +37,7 @@ name-ru = "Alex"
 age-ru = 18
 ~~~
 
-A declaration that omits -ru must fail with a diagnostic that identifies the source line. Whether references must retain the -ru suffix or may use a shorter reference spelling must be finalized in the grammar before implementation.
+A declaration and every reference must retain the -ru suffix. For example, use name-ru both when assigning and when reading the variable. Omitting the suffix is a semantic error with a source line and column.
 
 ### 2.2 Conditions
 
@@ -76,7 +76,7 @@ rep {
 - The body is authored once.
 - riot supplies an inclusive range.
 - The runtime executes the body for each range value.
-- The current iteration value is available through a built-in loop variable. Its final spelling and scope are not yet decided; do not invent a public variable name in the implementation.
+- The range controls the iteration count and the body is written once. The built-in iteration value and its scope still need a finalized public spelling; do not invent a public variable name in the implementation.
 
 ### 2.5 Resource utilization
 
@@ -125,11 +125,36 @@ ZipLang should not replace every Python-like construct. Keep established forms w
 
 These are candidates, not implemented features or final syntax commitments. The language should adopt only the subset that has a clear use case and tests.
 
+
+## 4.1 Concepts to borrow from C++, Java, and Node.js
+
+ZipLang should combine selected engineering ideas, not embed three language runtimes or copy their entire syntax.
+
+| Inspiration | Useful concept for ZipLang | Guardrail |
+|---|---|---|
+| C++ | Predictable resource ownership, deterministic cleanup, efficient value handling, optional static types | Prefer safe ownership and scoped cleanup; do not expose unsafe pointers or manual memory operations as the default. |
+| Java | Explicit types where useful, clear interfaces, predictable exceptions, strong tooling and diagnostics | Do not require a heavyweight JVM or copy its runtime footprint. |
+| Node.js | Small modular packages, event-driven I/O, async workflows for network and file operations | Use bounded concurrency and cancellation; avoid an always-on event loop when a program does not need one. |
+| Python | Readable high-level collections, concise functions, approachable standard library | Keep only the constructs that fit ZipLang's grammar and runtime goals. |
+
+### 4.2 Performance, memory, and safety targets
+
+- Use one lexer/parser pipeline and a compact AST; avoid reparsing the same source during a single run.
+- Keep module loading lazy and component-aware through ru. Cache resolved modules within a run, avoid duplicate loads, and define explicit cleanup/lifetime behavior.
+- Prefer streaming file and archive operations over loading whole files into memory.
+- Bound parallel work, buffers, recursion, collection growth, and archive extraction sizes.
+- Use deterministic resource cleanup and safe filesystem APIs; never execute package install scripts implicitly.
+- Offer static type checks as an optional or gradual layer only after type inference and compatibility rules are defined.
+- Measure startup time, peak working set, allocation volume, and throughput against repeatable workloads before making performance claims.
+- Treat safety and reproducibility as requirements, not optional speed trade-offs.
+
+These are architectural targets. They do not claim that ZipLang currently outperforms Python, C++, Java, or Node.js.
+
 ## 5. Implementation sequence
 
 1. Keep the 0.2.2 declarative parser and interpreter behavior stable.
-2. Finalize grammar decisions that are still open: variable-reference spelling, loop counter name/scope, ru path grammar and lifetime, inclusive range boundaries, and operator set.
-3. Add lexer support and source-location tests for the new tokens, including the -ru identifier suffix and :} marker.
+2. Finalize remaining grammar decisions: loop counter name/scope, ru path grammar and lifetime, inclusive range boundaries, and operator set. Variable declarations and references both use the full name-ru spelling.
+3. Add lexer support and source-location tests for the -ru identifier suffix and :} marker.
 4. Add AST nodes and parser tests for declarations, calls, conditions, and rep ... :} riot ....
 5. Add semantic validation for required -ru declarations and useful 404-zipland diagnostics.
 6. Implement expression evaluation and a small interpreter for the new language subset.
