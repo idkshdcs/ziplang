@@ -208,8 +208,7 @@ public sealed class ZipLangV03Runtime
                 "Python runtime was not found. Install Python and add python/python3 to PATH; ZipLang does not download runtimes automatically.",
                 startError);
 
-        using (process)
-
+        using var runningProcess = process;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         var stdoutTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
