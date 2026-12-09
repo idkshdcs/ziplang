@@ -283,4 +283,61 @@ public sealed class ZipLangV03RuntimeTests
         }
     }
 
+
+    [Fact]
+    public void ExplicitNumberTypeRuns()
+    {
+        var output = new StringWriter();
+        new ZipLangV03Runtime().Execute(
+            "age-ru: number = 18\\ninput(age-ru)",
+            output: output);
+        Assert.Equal("18" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void ExplicitStringTypeRuns()
+    {
+        var output = new StringWriter();
+        new ZipLangV03Runtime().Execute(
+            "name-ru: string = \\"Ada\\"\\ninput(name-ru)",
+            output: output);
+        Assert.Equal("Ada" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void ExplicitBooleanTypeRuns()
+    {
+        var output = new StringWriter();
+        new ZipLangV03Runtime().Execute(
+            "active-ru: boolean = true\\nre(active-ru = true) { input(\\"yes\\") }",
+            output: output);
+        Assert.Equal("yes" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void RejectsVariableDeclarationWithoutExplicitType()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new ZipLangV03Runtime().Execute("age-ru = 18"));
+        Assert.Contains("407-zipland", error.Message);
+    }
+
+    [Fact]
+    public void RejectsValueThatDoesNotMatchDeclaredType()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new ZipLangV03Runtime().Execute("age-ru: number = \\"eighteen\\""));
+        Assert.Contains("expects number", error.Message);
+    }
+
+    [Fact]
+    public void CalcutolPythonExecutesThroughLocalPythonRuntime()
+    {
+        var output = new StringWriter();
+        new ZipLangV03Runtime().Execute(
+            "calcutol:python(\\"print('hello from Python')\\")",
+            output: output);
+        Assert.Equal("hello from Python" + Environment.NewLine, output.ToString());
+    }
+
 }
