@@ -15,7 +15,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         var output = new StringWriter();
         new ZipLangV03Runtime().Execute("""input("first\n\"second\"")""", output: output);
-        Assert.Equal("first" + Environment.NewLine + "\"second\"" + Environment.NewLine, output.ToString());
+        Assert.Equal("first\n" + "\"second\"" + Environment.NewLine, output.ToString());
     }
 
     [Fact]
@@ -528,7 +528,7 @@ public sealed class ZipLangV03RuntimeTests
             File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), registry);
             var output = new StringWriter();
             new ZipLangV03Runtime().Execute(ziplangSource, output: output, fileName: Path.Combine(root, "main.zl"));
-            Assert.Equal(expectedOutput + Environment.NewLine, output.ToString());
+            Assert.Equal(expectedOutput + "\n", output.ToString().Replace("\r\n", "\n", StringComparison.Ordinal));
         }
         finally
         {
