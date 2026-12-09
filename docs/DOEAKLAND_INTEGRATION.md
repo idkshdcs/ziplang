@@ -53,7 +53,7 @@ calcutol:cpp("extern \"C\" int puts(const char*); int main() { puts(\"Hello from
 calcutol:go("package main; import \"fmt\"; func main() { fmt.Println(\"Hello from Go\") }")
 ```
 
-Each snippet is delegated to its locally installed runtime/toolchain. Java requires Java 11+ source-file mode; C and C++ compile in a private temporary directory and then run the resulting executable. Every adapter uses direct argument arrays without a shell, a 30-second overall limit, cancellation, a 64 KiB source cap, and a 1 MiB UTF-8 cap for each output stream. ZipLang does not download or install runtimes. Foreign code inherits the current user's OS permissions and is not sandboxed, so only run trusted source.
+Each snippet is delegated to its locally installed runtime/toolchain. Java requires Java 11+ source-file mode; C and C++ compile in a private temporary directory and then run the resulting executable. Go runs with `GOTOOLCHAIN=local`, `GOPROXY=off`, and `GOSUMDB=off` so the Go command cannot download a toolchain or modules implicitly. Every adapter uses direct argument arrays without a shell, a 30-second overall limit, cancellation, a 64 KiB source cap, and a 1 MiB UTF-8 cap for each output stream. ZipLang does not download or install runtimes. Foreign code inherits the current user's OS permissions and is not sandboxed, so only run trusted source.
 
 ## Scope
 
