@@ -15,7 +15,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         var output = new StringWriter();
         var input = new StringReader("Ada\n");
-        new ZipLangV03Runtime().Execute("name-ru = output(\"Name: \")\ninput(name-ru)", input, output);
+        new ZipLangV03Runtime().Execute("name-ru: string = output(\"Name: \")\ninput(name-ru)", input, output);
         Assert.Equal("Name: Ada" + Environment.NewLine, output.ToString());
     }
 
@@ -23,7 +23,7 @@ public sealed class ZipLangV03RuntimeTests
     public void ReAndRitChooseOneBranch()
     {
         var output = new StringWriter();
-        var source = "score-ru = 5\nre(score-ru > 10) { input(\"high\") }\nrit { input(\"low\") }";
+        var source = "score-ru: number = 5\nre(score-ru > 10) { input(\"high\") }\nrit { input(\"low\") }";
         new ZipLangV03Runtime().Execute(source, output: output);
         Assert.Equal("low" + Environment.NewLine, output.ToString());
     }
@@ -41,7 +41,7 @@ public sealed class ZipLangV03RuntimeTests
     public void EqualsIsEqualityInsideCondition()
     {
         var output = new StringWriter();
-        var source = "answer-ru = 42\nre(answer-ru = 42) { input(\"yes\") }";
+        var source = "answer-ru: number = 42\nre(answer-ru: number = 42) { input(\"yes\") }";
         new ZipLangV03Runtime().Execute(source, output: output);
         Assert.Equal("yes" + Environment.NewLine, output.ToString());
     }
@@ -86,7 +86,7 @@ public sealed class ZipLangV03RuntimeTests
     public void ReAndRitSupportIndentedMultilineBlocks()
     {
         var output = new StringWriter();
-        var source = "score-ru = 2\nre(score-ru > 5) {\n    input(\"high\")\n}\nrit {\n    input(\"low\")\n}";
+        var source = "score-ru: number = 2\nre(score-ru > 5) {\n    input(\"high\")\n}\nrit {\n    input(\"low\")\n}";
         new ZipLangV03Runtime().Execute(source, output: output);
         Assert.Equal("low" + Environment.NewLine, output.ToString());
     }
