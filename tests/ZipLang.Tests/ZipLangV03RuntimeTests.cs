@@ -288,9 +288,11 @@ public sealed class ZipLangV03RuntimeTests
     public void ExplicitNumberTypeRuns()
     {
         var output = new StringWriter();
-        new ZipLangV03Runtime().Execute(
-            "age-ru: number = 18\\ninput(age-ru)",
-            output: output);
+        var source = """
+            age-ru: number = 18
+            input(age-ru)
+            """;
+        new ZipLangV03Runtime().Execute(source, output: output);
         Assert.Equal("18" + Environment.NewLine, output.ToString());
     }
 
@@ -298,9 +300,11 @@ public sealed class ZipLangV03RuntimeTests
     public void ExplicitStringTypeRuns()
     {
         var output = new StringWriter();
-        new ZipLangV03Runtime().Execute(
-            "name-ru: string = \\"Ada\\"\\ninput(name-ru)",
-            output: output);
+        var source = """
+            name-ru: string = "Ada"
+            input(name-ru)
+            """;
+        new ZipLangV03Runtime().Execute(source, output: output);
         Assert.Equal("Ada" + Environment.NewLine, output.ToString());
     }
 
@@ -308,9 +312,11 @@ public sealed class ZipLangV03RuntimeTests
     public void ExplicitBooleanTypeRuns()
     {
         var output = new StringWriter();
-        new ZipLangV03Runtime().Execute(
-            "active-ru: boolean = true\\nre(active-ru = true) { input(\\"yes\\") }",
-            output: output);
+        var source = """
+            active-ru: boolean = true
+            re(active-ru = true) { input("yes") }
+            """;
+        new ZipLangV03Runtime().Execute(source, output: output);
         Assert.Equal("yes" + Environment.NewLine, output.ToString());
     }
 
@@ -326,7 +332,7 @@ public sealed class ZipLangV03RuntimeTests
     public void RejectsValueThatDoesNotMatchDeclaredType()
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
-            new ZipLangV03Runtime().Execute("age-ru: number = \\"eighteen\\""));
+            new ZipLangV03Runtime().Execute("""age-ru: number = "eighteen""""));
         Assert.Contains("expects number", error.Message);
     }
 
@@ -334,10 +340,8 @@ public sealed class ZipLangV03RuntimeTests
     public void CalcutolPythonExecutesThroughLocalPythonRuntime()
     {
         var output = new StringWriter();
-        new ZipLangV03Runtime().Execute(
-            "calcutol:python(\\"print('hello from Python')\\")",
-            output: output);
+        var source = """calcutol:python("print('hello from Python')")""";
+        new ZipLangV03Runtime().Execute(source, output: output);
         Assert.Equal("hello from Python" + Environment.NewLine, output.ToString());
     }
-
 }
