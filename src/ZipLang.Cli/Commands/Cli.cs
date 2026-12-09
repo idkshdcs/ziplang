@@ -15,8 +15,9 @@ static class Cli
                 {
                     var source = args.Length > 1 ? args[1] : "main.zl";
                     if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
-                    await ZipLangSyntax.CheckAsync(Path.GetFullPath(source));
-                    Console.WriteLine($"✓ Syntax OK: {Path.GetFullPath(source)}");
+                    var fullPath = Path.GetFullPath(source);
+                    await ZipLangSyntax.CheckAsync(fullPath);
+                    Console.WriteLine($"✓ Syntax OK: {fullPath}");
                     return 0;
                 }
                 case "ui":
@@ -30,7 +31,7 @@ static class Cli
                 }
                 case "pkg":
                 case "package":
-                    if (args.Length >= 4 && args[1] == "add") await ZipLangPackages.AddAsync(args[2], args[3]);
+                    if (args.Length == 4 && args[1] == "add") await ZipLangPackages.AddAsync(args[2], args[3]);
                     else if (args.Length == 2 && args[1] == "list") await ZipLangPackages.ListAsync();
                     else if (args.Length >= 2 && args[1] == "search") await ZipLangCommunityRegistry.SearchAsync(string.Join(" ", args.Skip(2)));
                     else if (args.Length == 3 && args[1] == "info") await ZipLangCommunityRegistry.InfoAsync(args[2]);
@@ -98,8 +99,9 @@ static class Cli
                 {
                     var file = args.Skip(1).FirstOrDefault(x => !x.StartsWith("--", StringComparison.Ordinal)) ?? "main.zl";
                     if (!File.Exists(file)) throw new FileNotFoundException($"Không tìm thấy file: {file}");
-                    await ZipLangSyntax.CheckAsync(Path.GetFullPath(file));
-                    await new ZipLangInterpreter().ExecuteAsync(Path.GetFullPath(file), "web");
+                    var fullPath = Path.GetFullPath(file);
+                    await ZipLangSyntax.CheckAsync(fullPath);
+                    await new ZipLangInterpreter().ExecuteAsync(fullPath, "web");
                     await PreviewServer.RunAsync(args.Skip(1).ToArray());
                     return 0;
                 }
