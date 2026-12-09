@@ -299,8 +299,7 @@ public sealed class ZipLangLexer
             _ => (ZipLangTokenKind?)null
         };
 
-        if (kind is not { } tokenKind)
-            Throw($"Unexpected character '{Current}'.");
+        var tokenKind = kind ?? throw Error($"Unexpected character '{Current}'.");
 
         var lexeme = Current.ToString();
         Advance();
