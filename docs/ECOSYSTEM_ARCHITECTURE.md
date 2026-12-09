@@ -1,6 +1,6 @@
 # ZipLang ecosystem architecture
 
-**Product direction:** an independent, local-first programming ecosystem with its own language, runtime, package system, developer tools, and AI-facing interfaces.
+**Product direction:** a local-first developer environment and code orchestration ecosystem. ZipLang owns the compact `.zl` control layer and safe tooling; external language runtimes remain their own languages. Doeakland is the catalog and snippet hub for adapters.
 
 ZipLang is not defined by ZIP creation. ZIP packaging remains a useful built-in capability, but it is one tool inside a larger ecosystem.
 
@@ -44,9 +44,9 @@ The diagram describes target boundaries, not a claim that every component is alr
 
 ## System layers
 
-### 1. ZipLang Language
+### 1. ZipLang source and orchestration layer
 
-Owns the source grammar and language contract:
+Owns the compact `.zl` grammar and the contract for coordinating project work and language adapters. It is not intended to replace Python, C++, Java, Node.js, or every other language with a parallel implementation:
 
 - Source-aware lexer and parser.
 - AST and semantic validation.
@@ -57,9 +57,9 @@ Owns the source grammar and language contract:
 
 The current `.zl` project-description behavior remains supported during migration. The general-purpose language features documented in `LANGUAGE_DESIGN_V0.3.md` are design work until implemented and tested end-to-end.
 
-### 2. ZipLang Runtime
+### 2. ZipLang Runtime and adapter host
 
-Owns execution, not grammar:
+Owns execution of `.zl` orchestration and the safe process boundary for external runtimes, not the grammar of those external languages:
 
 - Executes validated program representations.
 - Exposes a small, explicit standard-library surface.
@@ -68,7 +68,7 @@ Owns execution, not grammar:
 - Applies resource limits to recursion, concurrency, memory-sensitive operations, and file/archive work.
 - Cleans up handles and temporary resources deterministically.
 
-A compiler or bytecode backend may be added after the interpreter semantics and compatibility contract are stable. The runtime must not depend on Python, C++, Java, or Node.js being installed.
+A compiler or bytecode backend may be added after the interpreter semantics and compatibility contract are stable. The core `.zl` runtime and ZIP tools must not depend on external language runtimes. Only a program that explicitly calls an adapter requires that language's runtime.
 
 ### 3. Resource and Package System
 
@@ -92,7 +92,7 @@ Owns the human-facing workflow:
 
 ZIP creation remains local and offline-capable. Generated project ZIPs are not uploaded to GitHub by default.
 
-### 5. AI Interface
+### 5. Doeakland integration catalog\n\nDoeakland (https://github.com/idkshdcs/doeakland) owns the machine-readable language registry, upstream repository and branch links, adapter metadata, and reusable snippets. ZipLang may consume this metadata, but the registry is data rather than executable code. Every adapter remains explicit about runtime installation, permissions, cancellation, output, and resource limits.\n\n### 6. AI Interface
 
 Owns a documented way for AI tools to work with ZipLang:
 
@@ -104,7 +104,7 @@ Owns a documented way for AI tools to work with ZipLang:
 
 AI tools must use the same validation and safety checks as human-facing CLI commands. An AI integration must not become a privileged bypass.
 
-### 6. Security and identity
+### 7. Security and identity
 
 Owns local secrets, permissions, and optional remote identity:
 
