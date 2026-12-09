@@ -1,0 +1,165 @@
+# ZipLang ecosystem architecture
+
+**Product direction:** an independent, local-first programming ecosystem with its own language, runtime, package system, developer tools, and AI-facing interfaces.
+
+ZipLang is not defined by ZIP creation. ZIP packaging remains a useful built-in capability, but it is one tool inside a larger ecosystem.
+
+## Product principles
+
+1. **One ecosystem, two primary audiences.** Humans and AI agents use the same documented language, runtime, project formats, and safe tools. AI is an interface/client, not a required service or hidden runtime dependency.
+2. **Local-first by default.** Core language execution, project work, and ZIP creation must work without a network connection after installation.
+3. **Network is an optional capability.** GitHub access, remote module retrieval, community services, and account/token validation may require a connection. Their failure must not disable offline local development.
+4. **Open and inspectable.** Syntax, file formats, module manifests, security boundaries, and build steps are documented. No security guarantee may depend on keeping public syntax secret.
+5. **Incremental compatibility.** Existing project-description files and working ZIP/import behavior are preserved while the general-purpose language and ecosystem services are built in tested stages.
+6. **Evidence before claims.** Performance, low memory use, security, and platform support are measured in repeatable tests before being advertised.
+
+## Logical architecture
+
+```text
+                    HUMAN TOOLS       AI INTERFACE
+                         \                 /
+                          \               /
+                       CLI / Workspace / SDK
+                                  |
+                         ZIPLANG ECOSYSTEM API
+                                  |
+       +----------------+--------+---------+----------------+
+       |                |                  |                |
+   LANGUAGE          RUNTIME          RESOURCE &        DEVELOPER
+   TOOLCHAIN         SERVICES          PACKAGES           TOOLS
+ Lexer / Parser      Execution         ru resolver       Workspace
+ AST / Checks        File / Process    Package manager   Debug / Test
+ Compiler (later)    Cancellation      Cache             ZIP / Import
+       |                |                  |                |
+       +----------------+--------+---------+----------------+
+                                  |
+                         SECURITY BOUNDARY
+                  Local identity / permissions / secrets
+                                  |
+                    OPTIONAL NETWORK CONNECTORS
+                  GitHub / Registry / Token validation
+```
+
+The diagram describes target boundaries, not a claim that every component is already implemented.
+
+## System layers
+
+### 1. ZipLang Language
+
+Owns the source grammar and language contract:
+
+- Source-aware lexer and parser.
+- AST and semantic validation.
+- Diagnostics with file, line, and column.
+- Expressions, variables, functions, conditions, and bounded repetition.
+- The agreed ZipLang vocabulary: `-ru`, `re`, `rit`, `rep`, `:}`, `riot`, and `ru`.
+- Compatibility rules for existing declarative `.zl` project files.
+
+The current `.zl` project-description behavior remains supported during migration. The general-purpose language features documented in `LANGUAGE_DESIGN_V0.3.md` are design work until implemented and tested end-to-end.
+
+### 2. ZipLang Runtime
+
+Owns execution, not grammar:
+
+- Executes validated program representations.
+- Exposes a small, explicit standard-library surface.
+- Provides cancellation and safe stop checkpoints.
+- Detects changes to the active source file and stops safely rather than silently running changed code.
+- Applies resource limits to recursion, concurrency, memory-sensitive operations, and file/archive work.
+- Cleans up handles and temporary resources deterministically.
+
+A compiler or bytecode backend may be added after the interpreter semantics and compatibility contract are stable. The runtime must not depend on Python, C++, Java, or Node.js being installed.
+
+### 3. Resource and Package System
+
+Owns modules and reusable capabilities:
+
+- `ru` resolves only requested resources; it is not a synonym for loading an entire package.
+- Module manifests are versioned and declare dependencies, entry points, supported runtime versions, and cryptographic digests.
+- Verified modules are cached locally and can be reused offline.
+- Duplicate resolution, version pinning, cache invalidation, module lifetime, and unload behavior are deterministic.
+- Community packages are treated as untrusted source. Installation never runs arbitrary package scripts automatically.
+
+### 4. Developer Tools
+
+Owns the human-facing workflow:
+
+- Full self-contained runtime install.
+- CLI for creating, checking, running, importing, and packaging projects.
+- Local Workspace, editor integration, diagnostics, and debugging.
+- ZIP Builder, verification, and safe extraction.
+- GitHub project import and optional on-demand module retrieval.
+
+ZIP creation remains local and offline-capable. Generated project ZIPs are not uploaded to GitHub by default.
+
+### 5. AI Interface
+
+Owns a documented way for AI tools to work with ZipLang:
+
+- Machine-readable command help and diagnostics.
+- Stable project inspection and editing operations.
+- Structured results and explicit permission boundaries.
+- Repeatable, non-interactive modes where safe.
+- No requirement for an AI provider, model API, or cloud account to use the core ecosystem.
+
+AI tools must use the same validation and safety checks as human-facing CLI commands. An AI integration must not become a privileged bypass.
+
+### 6. Security and identity
+
+Owns local secrets, permissions, and optional remote identity:
+
+- Keep credentials out of source files, Git history, project ZIPs, logs, and public manifests.
+- Use the operating system's protected credential store where available.
+- Use least-privilege credentials for GitHub and remote services.
+- Treat downloaded manifests and modules as untrusted until integrity and compatibility checks pass.
+- A public keyword such as `tokenprivate-active` is not a secret; security must come from cryptographic credentials and server-side validation.
+
+#### Monthly token concept — design only
+
+The proposed remote token is intended for authenticated network capabilities, not for local language execution or ZIP creation. The requested display format is a 15-character alphanumeric segment, a hyphen, then a segment containing digits and symbols only. Tokens are intended to expire after one month.
+
+The `.zlp` reset flow is a separate declarative control file, not arbitrary Batch/C++ execution. Its proposed header is `@zipland-echo`, followed by explicit ZipLang operations for `zipland`, `reset token`, `token active`, and `network`. The reset directive may accept a token supplied at run time; a real token must never be committed to the repository or embedded in a public example.
+
+The requested rotation behavior is that the old token is revoked when reset begins and the new token becomes active only after the replacement is safely stored. Because immediate revocation can otherwise lock a user out if the process or network fails, implementation requires a separately authenticated recovery/bootstrap path. The progress UI, 20-second completion window, and one-time copy display are UX requirements to validate, not security controls.
+
+No token service or `.zlp` reset command is claimed to exist yet. The design must be reviewed and tested before implementation.
+
+## Trust boundaries and non-negotiable rules
+
+- Local language execution, local project editing, and ZIP packaging must not require a monthly token.
+- A token expiry may block only the remote service that requires that token.
+- Network loss must not corrupt local projects or delete the last usable local runtime.
+- GitHub import downloads project content; it does not install ZipLang or execute imported scripts.
+- On-demand module retrieval must verify a signed or otherwise trusted manifest and module digest before loading.
+- Secrets must never be printed in diagnostics, progress output, telemetry, or logs.
+- `.zlp` files must use a strict allowlisted command grammar; never pass their contents to `cmd.exe`, PowerShell, a C++ compiler, or a shell.
+- Workspace remains loopback-only by default. LAN access is a separate explicit opt-in with authentication.
+- ZIP and archive paths must remain within their intended roots; links and reparse points must not be followed outside those roots.
+
+## Current implementation versus target
+
+| Area | Current state | Target |
+|---|---|---|
+| CLI and local ZIP tools | Existing implementation and tests | Keep offline, safe, and reliable |
+| GitHub project import | Implemented | Keep separate from runtime installation |
+| Workspace | Local developer UI | Evolve into the human-facing developer surface |
+| Lexer / parser / AST | Foundations and existing declarative parser | Complete a tested general-purpose language pipeline |
+| General-purpose language | Design draft | Interpreter first; compiler only when justified |
+| `ru` module loading | Design draft | Versioned resolver, verified cache, lifecycle |
+| AI interface | CLI can be invoked by automation | Stable structured interface with least privilege |
+| Monthly token and `.zlp` rotation | Design discussion only | Optional remote identity with safe recovery |
+| On-demand GitHub modules | Design target | Bootstrap, integrity checks, pinning, cache, offline reuse |
+
+## Migration strategy
+
+1. Stabilize the existing CLI, ZIP, import, package, and Workspace behavior.
+2. Finalize the language grammar and compatibility boundary.
+3. Complete lexer, parser, AST, semantic checks, and interpreter in small tested increments.
+4. Separate runtime services and the `ru` module resolver behind explicit interfaces.
+5. Add the package and developer-tool APIs.
+6. Add the AI interface with the same permission model as the CLI.
+7. Design and independently review remote token issuance and `.zlp` rotation.
+8. Add optional network module access and community integrations.
+9. Release only after Windows and Linux CI, security tests, documentation, and reproducible performance measurements pass.
+
+See [ROADMAP.md](ROADMAP.md), [LANGUAGE_DESIGN_V0.3.md](LANGUAGE_DESIGN_V0.3.md), [USAGE_MODES.md](USAGE_MODES.md), and [SPECIFICATION.md](SPECIFICATION.md).
