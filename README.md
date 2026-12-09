@@ -6,7 +6,7 @@
 
 **ZipLang** is an open-source, local-first programming ecosystem in development, designed for both humans and AI tools and intended to grow around its own general-purpose language, runtime, module system, and developer tools. ZIP creation remains a built-in offline capability, not the whole product.
 
-> Current implementation status: **v0.2.2 foundation with the v0.3 language pipeline in progress**. The repository currently includes the declarative `.zl` project workflow, CLI, UI generation, GitHub integrations, Package Manager, Workspace, local preview, and ZIP tools. The general-purpose language, full ecosystem APIs, AI interface, and monthly token/`.zlp` reset system are design or implementation targets, not released features.
+> Current implementation status: **v0.2.2 foundation with the v0.3 language pipeline in progress**. The repository currently includes the declarative `.zl` project workflow, CLI, UI generation, GitHub integrations, Package Manager, Workspace, local preview, and ZIP tools. The v0.3 language has an experimental opt-in interpreter for suffixed variables, console I/O, `re`/`rit`, and `rep`/`riot`; it is not yet the default project execution path. Full resource/package loading, AI interface, and monthly token/`.zlp` reset system remain design or implementation targets, not released features.
 
 > Product direction and boundaries: read the [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md), [ecosystem roadmap](docs/ROADMAP.md), and [language design draft](docs/LANGUAGE_DESIGN_V0.3.md). Existing local ZIP and project workflows must remain usable offline.
 
@@ -57,6 +57,28 @@ cd HelloZipLang
 dotnet ../src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll build main.zl --target both
 dotnet ../src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll pack main.zl
 ```
+
+## Experimental ZipLang 0.3 language
+
+The next language layer can be tried without changing the existing 0.2.2 project workflow:
+
+```zl
+name-ru = output("Your name: ")
+input("Hello, " + name-ru)
+
+re(name-ru = "Alex") {
+    input("Welcome back")
+}
+rit {
+    input("Nice to meet you")
+}
+
+rep {
+    input("ZipLang repeats this")
+}:} riot 1 -> 3
+```
+
+Run it with `ziplang run-v03 main.zl` and check variable declarations/references with `ziplang analyze main.zl`. This interpreter is experimental; `ru` module loading and broader type/runtime guarantees are not implemented yet. Existing `ziplang run` and 0.2.2 project files keep their current behavior.
 
 ## Create a ZIP from any folder
 
