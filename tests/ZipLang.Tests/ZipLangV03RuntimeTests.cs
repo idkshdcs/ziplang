@@ -50,6 +50,16 @@ public sealed class ZipLangV03RuntimeTests
     public void RejectsUnsuffixedVariableReference()
     {
         var runtime = new ZipLangV03Runtime();
-        Assert.Throws<ZipLangParseException>(() => runtime.Execute("value-ru = 1\ninput(value)"));
+        var error = Assert.Throws<InvalidOperationException>(() => runtime.Execute("value-ru = 1\ninput(value)"));
+        Assert.Contains("404-zipland", error.Message);
+    }
+
+    [Fact]
+    public void RejectsUseBeforeDeclarationBeforeRunning()
+    {
+        var runtime = new ZipLangV03Runtime();
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            runtime.Execute("input(value-ru)\nvalue-ru = 1"));
+        Assert.Contains("406-zipland", error.Message);
     }
 }
