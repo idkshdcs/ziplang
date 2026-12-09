@@ -4,9 +4,9 @@
   <img src="assets/brand/ziplang-avatar.svg" alt="ZipLang monochrome avatar" width="180" />
 </p>
 
-**ZipLang** is an open-source, local-first programming ecosystem in development, designed for both humans and AI tools and intended to grow around its own general-purpose language, runtime, module system, and developer tools. ZIP creation remains a built-in offline capability, not the whole product.
+**ZipLang** is an open-source, local-first developer environment and code orchestrator for humans and AI tools. It provides a compact `.zl` control layer, project/runtime tools, and safe adapters that can delegate code to installed languages such as Python. It does not need to replace every language with a separate general-purpose language of its own. ZIP creation remains a built-in offline capability, not the whole product.
 
-> Current implementation status: **v0.2.2 foundation with the v0.3 language pipeline in progress**. The repository currently includes the declarative `.zl` project workflow, CLI, UI generation, GitHub integrations, Package Manager, Workspace, local preview, and ZIP tools. The v0.3 language has an experimental opt-in interpreter for suffixed variables, console I/O, `re`/`rit`, and `rep`/`riot`; it is not yet the default project execution path. The `ru("relative/module.zl")` form is now available experimentally for safe local module loading. Cross-module variable exports, package-backed resolution, the AI interface, and monthly token/`.zlp` reset system remain design or implementation targets, not released features.
+> Current implementation status: **v0.2.2 foundation with experimental v0.3 orchestration features**. The repository currently includes the declarative `.zl` project workflow, CLI, UI generation, GitHub integrations, Package Manager, Workspace, local preview, and ZIP tools. The v0.3 `.zl` layer has an experimental opt-in interpreter for explicitly typed `-ru` variables, console I/O, `re`/`rit`, `rep`/`riot`, safe local `ru(...)` module loading, and `calcutol:python(...)` delegation to an installed Python runtime. It is not yet the default project execution path. Doeakland is the separate registry and snippet home for language adapters. Cross-module exports, additional runtime adapters, package-backed resolution, the AI interface, and monthly token/`.zlp` reset system remain design or implementation targets, not released features.
 
 > Product direction and boundaries: read the [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md), [ecosystem roadmap](docs/ROADMAP.md), and [language design draft](docs/LANGUAGE_DESIGN_V0.3.md). Existing local ZIP and project workflows must remain usable offline.
 
@@ -63,8 +63,11 @@ dotnet ../src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll pack main.zl
 The next language layer can be tried without changing the existing 0.2.2 project workflow:
 
 ```zl
-name-ru = output("Your name: ")
+name-ru: string = output("Your name: ")
 input("Hello, " + name-ru)
+
+age-ru: number = 18
+active-ru: boolean = true
 
 re(name-ru = "Alex") {
     input("Welcome back")
@@ -78,7 +81,7 @@ rep {
 }:} riot 1 -> 3
 ```
 
-Run it with `ziplang run-v03 main.zl` and check variable declarations/references with `ziplang analyze main.zl`. This interpreter is experimental. To load a local module, add `ru("modules/greetings.zl")`; module paths are relative to the calling file, nested modules resolve relative to their parent, and each module runs at most once per execution. Only relative `.zl` files inside the project root are allowed; path traversal and symlink escapes are rejected. The loader currently limits a run to 128 modules and each module to 2 MiB. Modules are self-contained for now; cross-module variable exports and package-registry resolution are not implemented. Existing `ziplang run` and 0.2.2 project files keep their current behavior.
+Run it with `ziplang run-v03 main.zl` and check variable declarations/references with `ziplang analyze main.zl`. Variables require explicit types: `number`, `string`, `boolean`, or `any`. This interpreter is experimental. To execute a Python snippet through the locally installed Python runtime, use `calcutol:python("print('hello')")` (multiline strings are also accepted). Python must be installed and available on PATH; ZipLang does not download it. Python code runs as a child process with a 30-second limit and can access the same permissions as the current user, so only run code you trust. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md) for the adapter repository and branch. To load a local module, add `ru("modules/greetings.zl")`; module paths are relative to the calling file, nested modules resolve relative to their parent, and each module runs at most once per execution. Only relative `.zl` files inside the project root are allowed; path traversal and symlink escapes are rejected. The loader currently limits a run to 128 modules and each module to 2 MiB. Modules are self-contained for now; cross-module variable exports and package-registry resolution are not implemented. Existing `ziplang run` and 0.2.2 project files keep their current behavior.
 
 ## Create a ZIP from any folder
 
