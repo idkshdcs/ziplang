@@ -432,6 +432,116 @@ public sealed class ZipLangV03RuntimeTests
         }
     }
 
+    [Fact]
+    public void CalcutolNodeJsExecutesThroughLocalNodeRuntime()
+    {
+        RunExternalLanguage("nodejs", "https://github.com/nodejs/node", "main",
+            new[] { "node" }, new[] { "-e", "{code}" },
+            """calcutol:nodejs("console.log('hello from Node.js')")""",
+            "hello from Node.js");
+    }
+
+    [Fact]
+    public void CalcutolJavaExecutesThroughLocalJavaRuntimeWhenInstalled()
+    {
+        if (!CommandAvailable("java")) return;
+        RunExternalLanguage("java", "https://github.com/openjdk/jdk", "master",
+            new[] { "java" }, new[] { "--source", "{source}" },
+            """calcutol:java("class Main { public static void main(String[] args) { System.out.println(\"hello from Java\"); } }")""",
+            "hello from Java");
+    }
+
+    [Fact]
+    public void CalcutolCCompilesAndRunsThroughLocalCompilerWhenInstalled()
+    {
+        if (!CommandAvailable("gcc") && !CommandAvailable("clang")) return;
+        RunExternalLanguage("c", "https://github.com/gcc-mirror/gcc", "master",
+            new[] { "gcc", "clang" }, new[] { "{source}", "-o", "{output}" },
+            """calcutol:c("#include <stdio.h>\nint main(void) { puts(\"hello from C\"); return 0; }")""",
+            "hello from C");
+    }
+
+    [Fact]
+    public void CalcutolCppCompilesAndRunsThroughLocalCompilerWhenInstalled()
+    {
+        if (!CommandAvailable("g++") && !CommandAvailable("clang++")) return;
+        RunExternalLanguage("cpp", "https://github.com/gcc-mirror/gcc", "master",
+            new[] { "g++", "clang++" }, new[] { "-std=c++20", "{source}", "-o", "{output}" },
+            """calcutol:cpp("#include <iostream>\nint main() { std::cout << \"hello from C++\\n\"; }")""",
+            "hello from C++");
+    }
+
+    [Fact]
+    public void CalcutolGoExecutesThroughLocalGoRuntimeWhenInstalled()
+    {
+        if (!CommandAvailable("go")) return;
+        RunExternalLanguage("go", "https://github.com/golang/go", "master",
+            new[] { "go" }, new[] { "run", "{source}" },
+            """calcutol:go("package main\nimport \"fmt\"\nfunc main() { fmt.Println(\"hello from Go\") }")""",
+            "hello from Go");
+    }
+
+    private static void RunExternalLanguage(
+        string language, string repository, string branch, string[] executables, string[] arguments,
+        string ziplangSource, string expectedOutput)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-external-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            var languageEntry = new
+            {
+                id = language,
+                displayName = language,
+                status = "experimental",
+                upstream = new { repository, branch, branchUrl = repository + "/tree/" + branch },
+                runtime = new
+                {
+                    executables = new Dictionary<string, string[]>
+                    {
+                        ["windows"] = executables, ["linux"] = executables, ["macos"] = executables
+                    },
+                    arguments,
+                    automaticInstall = false
+                },
+                ziplang = new { syntax = $"calcutol:{language}(code)", minimumVersion = "0.3.0", adapterStatus = "experimental" },
+                execution = new
+                {
+                    mode = "local-child-process", shell = false, timeoutSeconds = 30,
+                    captures = new[] { "stdout", "stderr" }, supportsCancellation = true, inheritsUserPermissions = true
+                },
+                documentation = "https://github.com/idkshdcs/doeakland/blob/main/README.md"
+            };
+            var registry = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                schemaVersion = 1, registry = "Doeakland", languages = new[] { languageEntry }
+            });
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), registry);
+            var output = new StringWriter();
+            new ZipLangV03Runtime().Execute(ziplangSource, output: output, fileName: Path.Combine(root, "main.zl"));
+            Assert.Equal(expectedOutput + Environment.NewLine, output.ToString());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static bool CommandAvailable(string command)
+    {
+        var path = Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (var directory in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (File.Exists(Path.Combine(directory, command))) return true;
+            if (OperatingSystem.IsWindows() &&
+                (File.Exists(Path.Combine(directory, command + ".exe")) ||
+                 File.Exists(Path.Combine(directory, command + ".cmd"))))
+                return true;
+        }
+        return false;
+    }
+
     private static string CreateDoeaklandRegistry(int timeoutSeconds = 30, bool shell = false) => $$"""
     {
       "schemaVersion": 1,
