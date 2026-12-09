@@ -9,6 +9,11 @@ static class GitHubImporter
     private const long MaxExpandedBytes = 1024L * 1024 * 1024;
     private const int MaxEntries = 20_000;
 
+    // ZIP paths collide case-insensitively on Windows, but Linux permits distinct casing.
+    internal static StringComparer PathComparer => OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal;
+
     public static async Task ImportAsync(string repositoryUrl, string? destination, bool extractTemplate = false)
     {
         var (owner, repo, requestedBranch) = ParseUrl(repositoryUrl);
@@ -39,6 +44,7 @@ static class GitHubImporter
             throw new IOException("Refusing to import into a symbolic-link/reparse-point destination.");
 
         var tempZip = Path.Combine(Path.GetTempPath(), $"ziplang-import-{Guid.NewGuid():N}.zip");
+        string? templateStage = null;
         try
         {
             using var archiveRequest = new HttpRequestMessage(HttpMethod.Get,
@@ -71,7 +77,7 @@ static class GitHubImporter
 
             long expanded = 0;
             var extractionBuffer = new byte[81920];
-            var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenPaths = new HashSet<string>(PathComparer);
             var prefix = archive.Entries.Select(e => e.FullName.Split('/')[0]).FirstOrDefault() + "/";
             foreach (var entry in archive.Entries)
             {
@@ -89,8 +95,8 @@ static class GitHubImporter
                 if (!seenPaths.Add(normalized))
                     throw new InvalidDataException("Archive chứa entry trùng đường dẫn: " + normalized);
                 var fullPath = Path.GetFullPath(Path.Combine(target, normalized.Replace('/', Path.DirectorySeparatorChar)));
-                if (!fullPath.StartsWith(target + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(fullPath, target, StringComparison.OrdinalIgnoreCase))
+                if (!fullPath.StartsWith(target + Path.DirectorySeparatorChar, PathComparison)
+                    && !string.Equals(fullPath, target, PathComparison))
                     throw new InvalidDataException("Archive chứa đường dẫn không an toàn.");
 
                 if (entry.Name.Length == 0) { Directory.CreateDirectory(fullPath); continue; }
@@ -115,9 +121,9 @@ static class GitHubImporter
 
                 // Stage the selected pack outside the imported tree, then replace the
                 // repository contents so --template produces a clean starter project.
-                var stage = Path.Combine(Path.GetTempPath(), $"ziplang-template-{Guid.NewGuid():N}");
-                Directory.CreateDirectory(stage);
-                CopyDirectoryContents(packs[0], stage);
+                templateStage = Path.Combine(Path.GetTempPath(), $"ziplang-template-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(templateStage);
+                CopyDirectoryContents(packs[0], templateStage);
 
                 foreach (var entry in Directory.EnumerateFileSystemEntries(target))
                 {
@@ -125,8 +131,7 @@ static class GitHubImporter
                     else File.Delete(entry);
                 }
 
-                CopyDirectoryContents(stage, target);
-                Directory.Delete(stage, true);
+                CopyDirectoryContents(templateStage, target);
             }
         }
         catch
@@ -143,6 +148,8 @@ static class GitHubImporter
         finally
         {
             if (File.Exists(tempZip)) File.Delete(tempZip);
+            if (templateStage is not null && Directory.Exists(templateStage))
+                Directory.Delete(templateStage, recursive: true);
         }
 
         Console.WriteLine($"✓ Imported https://github.com/{owner}/{repo}");
@@ -151,6 +158,10 @@ static class GitHubImporter
         if (extractTemplate) Console.WriteLine("  Template: extracted to project root.");
         Console.WriteLine("  Public repository: không cần GitHub account hoặc token.");
     }
+
+    private static StringComparison PathComparison => OperatingSystem.IsWindows()
+        ? StringComparison.OrdinalIgnoreCase
+        : StringComparison.Ordinal;
 
     private static void ClearImportEntries(string target)
     {
