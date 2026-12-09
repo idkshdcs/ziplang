@@ -1,6 +1,6 @@
 # ZipLang 0.3 Language Design
 
-**Status:** Incremental implementation — lexer and variable semantic analysis are available; parser/runtime support remains in progress  
+**Status:** Experimental implementation — lexer, variable semantic analysis, and an opt-in interpreter for variables, console I/O, conditions, and counted repetition are available; package/resource loading and production integration remain in progress  
 **Baseline:** ZipLang 0.2.2  
 **Target:** The next general-purpose language layer, developed without breaking existing project-description files.
 
@@ -42,14 +42,14 @@ A declaration and every reference must retain the -ru suffix. For example, use n
 ### 2.2 Conditions
 
 ~~~zl
-re score-ru > 50 {
+re(score-ru > 50) {
     input("Passed")
-} rit {
+}\nrit {
     input("Try again")
 }
 ~~~
 
-The agreed comparison spellings are >, <, and =. Assignment and equality are distinguished by syntactic context: a variable declaration uses assignment position, while an expression inside a condition uses comparison position. The treatment of inclusive comparisons, inequality, and boolean operators remains compatible with the existing operator design until the full expression grammar is specified.
+The runtime currently accepts >, <, >=, <=, =, !=, &&, and ||. The agreed equality spelling = is accepted in expression context. Assignment and equality are distinguished by syntactic context: a variable declaration uses assignment position, while an expression inside a condition uses comparison position. The treatment of inclusive comparisons, inequality, and boolean operators remains compatible with the existing operator design until the full expression grammar is specified.
 
 ### 2.3 Console input and output
 
@@ -63,7 +63,7 @@ input(name-ru)
 - output(...) prompts and reads a value.
 - Both use parentheses. String literals use quotes; expressions can be accepted as arguments once expression parsing is implemented.
 
-The existing 0.2.2 UI directive input "Placeholder" and project setting output = "web" must remain valid in their existing declarative contexts. The parser must distinguish them from the new function-call forms.
+The existing 0.2.2 UI directive input "Placeholder" and project setting output = "web" remain in the legacy parser. The v0.3 interpreter is opt-in through `ziplang run-v03` so the two language layers do not collide.
 
 ### 2.4 Repetition and range
 
@@ -75,7 +75,7 @@ rep {
 
 - The body is authored once.
 - riot supplies an inclusive range.
-- The runtime executes the body for each range value.
+- The runtime executes the body for each range value in the current experimental interpreter.
 - The range controls the iteration count and the body is written once. The built-in iteration value and its scope still need a finalized public spelling; do not invent a public variable name in the implementation.
 
 ### 2.5 Resource utilization
