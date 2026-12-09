@@ -107,7 +107,7 @@ public sealed class ZipLangV03Runtime
             return;
         if (loadingModules.Contains(modulePath))
             throw new InvalidOperationException($"Module cycle detected while loading '{relativePath}'.");
-        if (loadedModules.Count >= 128)
+        if (loadedModules.Count - 1 >= 128)
             throw new InvalidOperationException("A v0.3 program cannot load more than 128 modules.");
         if (new FileInfo(modulePath).Length > 2 * 1024 * 1024)
             throw new InvalidOperationException("ZipLang module exceeds the 2 MiB source limit.");
