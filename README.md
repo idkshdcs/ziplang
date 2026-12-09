@@ -393,7 +393,7 @@ src/ZipLang.Cli/
 src/ZipLang.LimitServer/  optional experimental quota API
 tests/                    dedicated unit tests and integration smoke scripts
 examples/                 sample .zl programs
-docs/                     architecture, language, and project plan
+docs/                     ecosystem architecture, roadmap, and language specifications
 .github/workflows/        CI and runtime release workflows
 ```
 
@@ -428,7 +428,8 @@ docs/                     architecture, language, and project plan
 - [Current language specification](docs/SPECIFICATION.md)
 - [Language guide and examples](docs/LANGUAGE.md)
 - [Architecture and trust boundaries](docs/ARCHITECTURE.md)
-- [Implementation plan](docs/PROJECT_PLAN.md)
+- [Ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md)
+- [Ecosystem roadmap](docs/ROADMAP.md)
 
 ## License
 
