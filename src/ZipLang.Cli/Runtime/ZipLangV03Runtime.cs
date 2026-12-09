@@ -168,12 +168,14 @@ public sealed class ZipLangV03Runtime
     private static void ExecuteForeign(
         string language, string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory)
     {
-        if (language != "python")
-            throw new InvalidOperationException(
-                $"Doeakland adapter '{language}' is registered as metadata only; this ZipLang runtime currently executes Python adapters.");
+        if (language == "python")
+        {
+            var adapter = DoeaklandLanguageRegistry.LoadPython(workingDirectory);
+            ExecutePython(code, output, cancellationToken, workingDirectory, adapter);
+            return;
+        }
 
-        var adapter = DoeaklandLanguageRegistry.LoadPython(workingDirectory);
-        ExecutePython(code, output, cancellationToken, workingDirectory, adapter);
+        DoeaklandExternalRuntime.Execute(language, code, output, cancellationToken, workingDirectory);
     }
 
     private static void ExecutePython(
