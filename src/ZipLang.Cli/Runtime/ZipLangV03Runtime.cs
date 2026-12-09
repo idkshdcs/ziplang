@@ -467,11 +467,11 @@ public sealed class ZipLangV03Runtime
                 var language = Advance().Value;
                 var call = ParseCallAfterName(language);
                 if (call.Arguments.Count != 1)
-                    Throw("calcutol:python expects one string or multiline-string code argument.");
+                    Throw("calcutol:<language> expects one string or multiline-string code argument.");
                 var code = (call.Arguments[0] as Literal)?.Value as string;
                 if (code is null)
                     throw new ZipLangParseException(_fileName, Current.StartLine, Current.StartColumn,
-                        "calcutol:python expects one string or multiline-string code argument.");
+                        "calcutol:<language> expects one string or multiline-string code argument.");
                 return new ForeignCode(language, code);
             }
 
