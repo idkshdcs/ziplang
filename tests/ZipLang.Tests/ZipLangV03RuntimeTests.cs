@@ -41,7 +41,7 @@ public sealed class ZipLangV03RuntimeTests
     public void EqualsIsEqualityInsideCondition()
     {
         var output = new StringWriter();
-        var source = "answer-ru: number = 42\nre(answer-ru: number = 42) { input(\"yes\") }";
+        var source = "answer-ru: number = 42\nre(answer-ru = 42) { input(\"yes\") }";
         new ZipLangV03Runtime().Execute(source, output: output);
         Assert.Equal("yes" + Environment.NewLine, output.ToString());
     }
