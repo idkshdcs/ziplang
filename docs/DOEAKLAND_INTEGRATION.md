@@ -4,9 +4,14 @@ Doeakland is the catalog and integration home for language adapters and reusable
 
 ## Canonical repositories
 
-| Language | Source repository | Branch | Runtime invocation |
+| Language | Source repository | Branch | Local runtime/toolchain |
 |---|---|---|---|
-| Python | https://github.com/python/cpython | https://github.com/python/cpython/tree/main | `python` on Windows; `python3` on Linux/macOS |
+| Python | https://github.com/python/cpython | https://github.com/python/cpython/tree/main | `python` / `python3` |
+| Node.js | https://github.com/nodejs/node | https://github.com/nodejs/node/tree/main | `node` |
+| Java | https://github.com/openjdk/jdk | https://github.com/openjdk/jdk/tree/master | `java` (JDK 11+ source-file mode) |
+| C | https://github.com/gcc-mirror/gcc | https://github.com/gcc-mirror/gcc/tree/master | `gcc` or `clang` |
+| C++ | https://github.com/gcc-mirror/gcc | https://github.com/gcc-mirror/gcc/tree/master | `g++` or `clang++` |
+| Go | https://github.com/golang/go | https://github.com/golang/go/tree/master | `go` |
 
 The machine-readable catalog is maintained in [Doeakland `registry/languages.json`](https://github.com/idkshdcs/doeakland/blob/main/registry/languages.json). Each entry records the upstream repository and exact branch URL so adapter provenance can be reviewed independently of the local runtime.
 
@@ -24,28 +29,31 @@ After Doeakland's registry PR is merged, a project can keep a local checkout alo
 git clone https://github.com/idkshdcs/doeakland .doeakland
 ```
 
-The registry is read at the time `calcutol:python(...)` executes, so local metadata changes take effect on the next run. No network request is made during program execution. If no local registry is present, ZipLang uses a small built-in Python metadata fallback so existing offline projects continue to work. A present but invalid registry fails closed; it does not silently fall back.
+The registry is read at the time a `calcutol:<language>(...)` call executes, so local metadata changes take effect on the next run. No network request is made during program execution. If no local registry is present, ZipLang uses a small built-in Python metadata fallback so existing offline projects continue to work. A present but invalid registry fails closed; it does not silently fall back.
 
 ## What is validated
 
 - Registry identity and schema version, JSON size (1 MiB), depth, language count, and unique language IDs.
-- Python upstream repository and explicit branch URL must be HTTPS GitHub links and match each other.
-- Adapter status, ZipLang syntax, runtime argument contract, and documentation link.
-- Runtime installation must remain manual; the runtime must be a local child process with shell execution disabled.
-- Executable names are restricted to `python` on Windows and `python3` / `python` on Linux/macOS.
+- Each language's upstream repository and exact branch URL are checked against the adapter's fixed provenance.
+- Adapter status, ZipLang syntax, exact argument contract, and documentation metadata are validated.
+- Runtime installation remains manual; every host is a local child process with shell execution disabled.
+- Executable names are restricted to a per-language, per-platform allowlist.
 - Timeout must be 1–30 seconds; stdout/stderr capture and cancellation are mandatory.
 
-The registry cannot choose arbitrary executable paths, shell commands, or argument templates. ZipLang currently has an execution host for Python only; other language entries can be catalogued, but they are not executable until a dedicated, reviewed host is implemented.
+The registry cannot choose arbitrary executable paths, shell commands, or argument templates. ZipLang has local execution hosts for all six catalogued languages. C and C++ compile to a temporary executable before running; Java, Go, and Node.js use their local runtime launchers.
 
 ## ZipLang syntax
 
 ```zl
-calcutol:python("""
-print("Hello from Python")
-""")
+calcutol:python("print('Hello from Python')")
+calcutol:nodejs("console.log('Hello from Node.js')")
+calcutol:java("class Main { public static void main(String[] args) { System.out.println(\"Hello from Java\"); } }")
+calcutol:c("int puts(const char*); int main(void) { puts(\"Hello from C\"); return 0; }")
+calcutol:cpp("extern \"C\" int puts(const char*); int main() { puts(\"Hello from C++\"); return 0; }")
+calcutol:go("package main; import \"fmt\"; func main() { fmt.Println(\"Hello from Go\") }")
 ```
 
-This delegates the snippet to a locally installed Python interpreter. Python must already be on PATH; ZipLang does not download or install it. Source snippets are limited to 64 KiB, each output stream is capped at 1 MiB, and the process tree is stopped on cancellation, timeout, or output overflow. Python code inherits the current user's operating-system permissions, so only run trusted source.
+Each snippet is delegated to its locally installed runtime/toolchain. Java requires Java 11+ source-file mode; C and C++ compile in a private temporary directory and then run the resulting executable. Every adapter uses direct argument arrays without a shell, a 30-second overall limit, cancellation, a 64 KiB source cap, and a 1 MiB UTF-8 cap for each output stream. ZipLang does not download or install runtimes. Foreign code inherits the current user's OS permissions and is not sandboxed, so only run trusted source.
 
 ## Scope
 
