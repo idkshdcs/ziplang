@@ -143,7 +143,7 @@ internal static class ProductKeyClient
                     var output = process.StandardOutput.ReadToEnd();
                     if (process.WaitForExit(3000))
                     {
-                        var match = Regex.Match(output, "\\"IOPlatformUUID\\"\\s*=\\s*\\"([^\\"]+)\\"");
+                        var match = Regex.Match(output, "\"IOPlatformUUID\"\\s*=\\s*\"([^\"]+)\"");
                         if (match.Success) return match.Groups[1].Value.ToLowerInvariant();
                     }
                 }
