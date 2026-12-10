@@ -91,12 +91,16 @@ static class Cli
                 case "init": Init(args.Length > 1 ? args[1] : "ZipLangProject"); return 0;
                 case "verify":
                 {
-                    if (args.Length != 2)
-                        throw new ArgumentException("Usage: ziplang verify <archive.zip>");
-                    var result = ZipLangArchiveVerifier.Verify(args[1]);
+                    if (args.Length is < 2 or > 3 ||
+                        (args.Length == 3 && args[2] != "--require-manifest"))
+                        throw new ArgumentException("Usage: ziplang verify <archive.zip> [--require-manifest]");
+                    var result = ZipLangArchiveVerifier.Verify(args[1], requireManifest: args.Contains("--require-manifest", StringComparer.Ordinal));
                     Console.WriteLine($"✓ ZIP verified: {Path.GetFullPath(args[1])}");
                     Console.WriteLine($"  Entries: {result.EntryCount}");
                     Console.WriteLine($"  Uncompressed size: {FormatBytes(result.UncompressedBytes)}");
+                    Console.WriteLine(result.ManifestVerified
+                        ? $"  SHA-256 manifest: VERIFIED ({result.HashedEntryCount} files)"
+                        : "  SHA-256 manifest: not present (legacy structural verification only)");
                     return 0;
                 }
                 case "zip": return await CliCommandHandlers.ZipAsync(args);
@@ -188,7 +192,7 @@ ZipLang 0.3.0 — local-first project builder, language runtime, and ZIP verific
   ziplang build main.zl --target web|desktop|both
   ziplang pack [file.zl] --name MyProject.zip
   ziplang zip <folder> [--output file.zip] [--force]  Create a ZIP without a .zl file
-  ziplang verify <archive.zip>        Verify ZIP structure, CRC-readable contents, and optional SHA-256 manifest
+  ziplang verify <archive.zip> [--require-manifest]  Verify ZIP paths, content, and SHA-256 manifest
   ziplang use <github-url> [dir] [--template] Import a GitHub branch; extract language starter files
   ziplang import <github-url> [dir] Alias of use (no git required)
   ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file
