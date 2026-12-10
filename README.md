@@ -476,6 +476,7 @@ ZipLang keeps its own .zl language and legacy calcutol:<language>(...) adapter s
 | Path | Languages / behavior | Monthly key |
 |---|---|---|
 | ZipLang-native .zl, project, Workspace, and ZIP features | Existing native functionality | ZipLang-scoped key required |
+| Existing calcutol adapters | Python, Node.js, Java, C, C++, Go | No — explicit compatibility exception |
 | Doeakland language/runtime | Doeakland syntax, direct Python, Windows Batch, PowerShell | Doeakland-scoped key required |
 | ZipLang's Doeakland integration | Opt-in use of Doeakland syntax/runtime from a ZipLang project | Doeakland-scoped key required |
 
@@ -491,6 +492,6 @@ resetkey --cd https://github.com/idkshdcs/ziplang
 resetkey --cd https://github.com/idkshdcs/doeakland
 ~~~
 
-The key service binds issuance to the requesting installation and the public IP observed by the service. IP changes require an explicit rebind/recovery flow. Protected Doeakland features must stop no later than 10 seconds after expiry while active; the expiry must not delete user files. summer.cmd is the planned double-clickable CMD launcher in this repository. It must use the official CLI/credential-store API and must not treat the presence of a local plaintext file as proof of a valid key.
+The key service binds issuance to the requesting installation and the public IP observed by the service. IP changes require an explicit rebind/recovery flow. Protected Doeakland features must stop no later than 10 seconds after expiry while active; the expiry must not delete user files. summer.cmd is included as a double-clickable persistent-CMD shell launcher. This first version only opens the ZipLang command environment and detects whether the CLI is on PATH; it does not validate keys. Auth status and cryptographic verification will be connected only after the trusted issuer and CLI auth commands exist.
 
 **Implementation status:** this PR records the accepted interface and security contract. It does not claim a production key issuer, renewal service, auth CLI commands, or a working summer.cmd key validator. ZipLang-native local project and ZIP workflows remain usable offline while a valid signed ZipLang key is cached. The legacy calcutol adapter path is exempt from the monthly key gate. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md) and [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md).
