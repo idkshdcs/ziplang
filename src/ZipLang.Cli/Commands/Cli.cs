@@ -70,8 +70,15 @@ static class Cli
                     else throw new ArgumentException("Usage: ziplang pkg search [query] | pkg info <name> | pkg add <name> <github-url> | pkg install [name] | pkg list | pkg verify [name] | pkg remove <name> | pkg uninstall <name> [--yes]");
                     return 0;
                 case "registry":
-                    if (args.Length == 3 && args[1] == "set") await ZipLangRegistry.SetRegistryAsync(args[2]);
-                    else throw new ArgumentException("Usage: ziplang registry set <github-repository-url>");
+                    if (args.Length == 2 && args[1] == "verify")
+                    {
+                        var verified = DoeaklandExternalRuntime.VerifyRegistry(Directory.GetCurrentDirectory());
+                        Console.WriteLine($"✓ Doeakland 0.202 registry contract verified ({verified.Count} adapters): {string.Join(", ", verified)}");
+                    }
+                    else if (args.Length == 3 && args[1] == "set")
+                        await ZipLangRegistry.SetRegistryAsync(args[2]);
+                    else
+                        throw new ArgumentException("Usage: ziplang registry verify | registry set <github-repository-url>");
                     return 0;
                 case "branch":
                     if (args.Length >= 2 && args[1] == "add") await ZipLangRegistry.AddFileAsync(args);
