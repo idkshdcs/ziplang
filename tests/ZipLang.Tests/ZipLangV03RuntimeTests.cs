@@ -580,15 +580,17 @@ public sealed class ZipLangV03RuntimeTests
                         ["windows"] = executables, ["linux"] = executables, ["macos"] = executables
                     },
                     arguments,
-                    automaticInstall = false
+                    automaticInstall = false,
+                    sourceTransport = language is "python" or "nodejs" ? "argument" : "temporary-file"
                 },
                 ziplang = new { syntax = $"calcutol:{language}(code)", minimumVersion = "0.3.0", adapterStatus = "supported" },
                 execution = new
                 {
                     mode = "local-child-process", shell = false, timeoutSeconds = 30,
-                    captures = new[] { "stdout", "stderr" }, supportsCancellation = true, inheritsUserPermissions = true
+                    captures = new[] { "stdout", "stderr" }, supportsCancellation = true, inheritsUserPermissions = true,
+                    maxSourceBytes = 65536, maxOutputBytesPerStream = 1048576, outputEncoding = "utf-8", workingDirectory = "project"
                 },
-                documentation = "https://github.com/idkshdcs/doeakland/blob/main/README.md"
+                documentation = $"https://github.com/idkshdcs/doeakland/blob/main/adapters/{language}/README.md"
             };
             var registry = System.Text.Json.JsonSerializer.Serialize(new
             {
@@ -656,7 +658,8 @@ public sealed class ZipLangV03RuntimeTests
             "macos": ["python3", "python"]
           },
           "arguments": ["-c", "{code}"],
-          "automaticInstall": false
+          "automaticInstall": false,
+          "sourceTransport": "argument"
         },
         "ziplang": {
           "syntax": "calcutol:python(code)",
@@ -669,7 +672,11 @@ public sealed class ZipLangV03RuntimeTests
           "timeoutSeconds": {{timeoutSeconds}},
           "captures": ["stdout", "stderr"],
           "supportsCancellation": true,
-          "inheritsUserPermissions": true
+          "inheritsUserPermissions": true,
+          "maxSourceBytes": 65536,
+          "maxOutputBytesPerStream": 1048576,
+          "outputEncoding": "utf-8",
+          "workingDirectory": "project"
         },
         "documentation": "https://github.com/idkshdcs/doeakland/blob/main/adapters/python/README.md"
       }]
