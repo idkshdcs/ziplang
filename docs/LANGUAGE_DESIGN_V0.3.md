@@ -1,10 +1,10 @@
 # ZipLang 0.3 Language Design
 
-**Status:** Implemented in ZipLang 0.3.0 — typed variables, console I/O, conditions, counted repetition, guarded local `ru` module loading, and local Doeakland adapters are available; package-backed resolution and cross-module exports remain future work  
-**Baseline:** ZipLang 0.3.0  
+**Status:** Implemented in ZipLang 0.3.1 — typed variables, console I/O, conditions, counted repetition, guarded local `ru` module loading, and local Doeakland adapters are available; package-backed resolution and cross-module exports remain future work  
+**Baseline:** ZipLang 0.3.1  
 **Target:** The next general-purpose language layer, developed without breaking existing project-description files.
 
-This document records the ZipLang 0.3.0 language contract. Items listed as implemented describe the supported language subset; candidates and future-work items are not promised syntax.
+This document records the ZipLang 0.3.1 language contract. Items listed as implemented describe the supported language subset; candidates and future-work items are not promised syntax.
 
 ## 1. Design principles
 
@@ -77,7 +77,7 @@ rep {
 
 - The body is authored once.
 - riot supplies an inclusive range.
-- The runtime executes the body for each range value in ZipLang 0.3.0.
+- The runtime executes the body for each range value in ZipLang 0.3.1.
 - The range controls the iteration count and the body is written once. The built-in iteration value and its scope still need a finalized public spelling; do not invent a public variable name in the implementation.
 
 ### 2.5 Resource utilization
@@ -161,7 +161,7 @@ These are architectural targets. They do not claim that ZipLang currently outper
 
 ## 5. Implementation status
 
-The following capabilities are implemented in ZipLang 0.3.0:
+The following capabilities are implemented in ZipLang 0.3.1:
 
 - [x] Preserve the declarative 0.2 project parser and interpreter as a compatibility path.
 - [x] Lex and parse typed declarations, suffixed variable references, console calls, conditions, repetition blocks, local module calls, and foreign adapter calls.
@@ -200,4 +200,4 @@ calcutol:cpp("extern \"C\" int puts(const char*); int main() { puts(\"Hello from
 calcutol:go("package main; import \"fmt\"; func main() { fmt.Println(\"Hello from Go\") }")
 ~~~
 
-The adapters use the local `python`/`python3`, `node`, Java 11+ source-file launcher, GCC/Clang C and C++ compilers, or `go` toolchain as appropriate. All processes start directly without a shell, use fixed per-language argument contracts, capture stdout/stderr, honor cancellation, and share a 30-second overall limit. Snippets are limited to 64 KiB and each output stream to 1 MiB. ZipLang does not download runtimes or compilers. Foreign code inherits the current user's operating-system permissions and is not sandboxed; only run trusted source. The adapter manifests and canonical upstream branches are tracked in [Doeakland integration](DOEAKLAND_INTEGRATION.md).
+The adapters use the local `python`/`python3`, `node`, Java 11+ source-file launcher, GCC/Clang C and C++ compilers, or `go` toolchain as appropriate. All processes start directly without a shell, use fixed per-language argument contracts, capture stdout/stderr, honor cancellation, and share a 30-second overall limit. Snippets are limited to 64 KiB and each output stream to 1 MiB. ZipLang does not download runtimes or compilers. Foreign code inherits the current user's operating-system permissions and is not sandboxed; only run trusted source. The adapter manifests and canonical upstream branches are tracked in [Doeakland integration](DOEAKLAND_INTEGRATION.md). Run `ziplang registry verify` to validate the complete Doeakland 0.202 contract.
