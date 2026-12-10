@@ -124,7 +124,7 @@ A ZipLang-scoped key authorizes ZipLang-native CLI/runtime, project, Workspace, 
 
 The initial CLI contract is createkey --zipland, createkey --doeakland, and resetkey --cd <canonical-repository-url>. The token is displayed once in CMD after issuance/reset and then stored in the OS credential store; status commands never reveal it. The reset URL selects one of the two official product repositories; it must never cause arbitrary repository code to execute. The primary ZipLang repository is intended to publish a double-clickable summer.cmd launcher that opens a persistent CMD window and delegates verification to the official CLI and credential store.
 
-A reset must authenticate the existing installation/recovery identity, obtain and verify a signed replacement, store it atomically, and only then retire the previous credential. A failed network request must not destroy the last usable credential. While a protected session is active, protected operations must be blocked no later than 10 seconds after expiry. Expiry must not delete local data.
+A reset must authenticate the existing installation/recovery identity, obtain and verify a signed replacement, store it atomically, and only then retire the previous credential. A failed network request must not destroy the stored credential. Tokens are valid for 30 days. Protected commands verify online before execution and repeat verification every five minutes while active; expiry, revocation, or an IP change may therefore take up to approximately five minutes to stop an already-running protected process. A failed heartbeat or unavailable issuer fails closed. Expiry must not delete local data.
 
 No token service or `.zlp` reset command is claimed to exist yet. The design must be reviewed and tested before implementation.
 
@@ -132,7 +132,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 
 - ZipLang-native CLI/runtime, project, Workspace, and ZIP features require a valid ZipLang-scoped key; existing legacy calcutol adapter calls are the explicit no-key exception.
 - Doeakland-native language, library, sandbox, and direct-runtime features require a valid Doeakland-scoped key.
-- A key for one product never authorizes the other. Signed cached keys permit offline use until expiry.
+- A key for one product never authorizes the other. Protected commands require online verification; offline mode is not implemented, and issuer failure must fail closed.
 - Network loss must not corrupt local projects or delete the last usable local runtime.
 - GitHub import downloads project content; it does not install ZipLang or execute imported scripts.
 - On-demand module retrieval must verify a signed or otherwise trusted manifest and module digest before loading.
