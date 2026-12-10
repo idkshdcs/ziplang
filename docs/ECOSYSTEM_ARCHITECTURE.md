@@ -118,7 +118,7 @@ Owns local secrets, permissions, and optional remote identity:
 - Treat downloaded manifests and modules as untrusted until integrity and compatibility checks pass.
 - A public keyword such as `tokenprivate-active` is not a secret; security must come from cryptographic credentials and server-side validation.
 
-#### Product-scoped monthly key — design only
+#### Product-scoped monthly key — implementation status
 
 A ZipLang-scoped key authorizes ZipLang-native CLI/runtime, project, Workspace, and ZIP features. A Doeakland-scoped key authorizes Doeakland language, library, sandbox, and direct-runtime features integrated into ZipLang or used standalone. The existing ZipLang calcutol:<language>(...) adapter path is the explicit no-key exception. Each key is scoped to exactly one product (zipland or doeakland) and expires 30 days after server issuance. The issuer records the public IP it observes and binds the key to the installation identity; IP changes require an explicit recovery/rebind flow.
 
