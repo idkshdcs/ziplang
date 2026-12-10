@@ -8,6 +8,7 @@
     <RootNamespace>ZipLang</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../VERSION" LogicalName="ZipLang.Version.txt" />
     <EmbeddedResource Include="../../assets/brand/ziplang-avatar.svg" LogicalName="ZipLang.Brand.Avatar.svg" />
     <EmbeddedResource Include="../../assets/workspace/index.html" LogicalName="ZipLang.Workspace.index.html" />
   </ItemGroup>
