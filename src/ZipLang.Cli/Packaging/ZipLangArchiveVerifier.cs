@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -34,6 +35,8 @@ public static class ZipLangArchiveVerifier
             throw new InvalidDataException($"ZIP contains more than {MaximumEntries} entries.");
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var directoryNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var verified = new Dictionary<string, VerifiedEntry>(StringComparer.OrdinalIgnoreCase);
         long totalBytes = 0;
         byte[]? manifestBytes = null;
@@ -44,6 +47,29 @@ public static class ZipLangArchiveVerifier
             var normalized = ValidateEntryName(entry.FullName);
             if (!names.Add(normalized))
                 throw new InvalidDataException($"Duplicate ZIP entry: {entry.FullName}");
+
+            var isDirectory = normalized.EndsWith("/", StringComparison.Ordinal);
+            var logicalName = isDirectory ? normalized[..^1] : normalized;
+            var segments = logicalName.Split('/');
+            for (var index = 1; index < segments.Length; index++)
+            {
+                var parent = string.Join("/", segments[..index]);
+                if (fileNames.Contains(parent))
+                    throw new InvalidDataException($"ZIP entry is nested beneath a file entry: {entry.FullName}");
+            }
+            if (isDirectory)
+            {
+                if (fileNames.Contains(logicalName))
+                    throw new InvalidDataException($"ZIP path is declared as both a file and directory: {logicalName}");
+                directoryNames.Add(logicalName);
+            }
+            else
+            {
+                if (directoryNames.Contains(logicalName) ||
+                    names.Any(existing => existing.StartsWith(logicalName + "/", StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidDataException($"ZIP file path conflicts with an existing directory or child entry: {logicalName}");
+                fileNames.Add(logicalName);
+            }
 
             var unixMode = (entry.ExternalAttributes >> 16) & 0xF000;
             if (unixMode == 0xA000)
@@ -58,7 +84,7 @@ public static class ZipLangArchiveVerifier
             if (entry.CompressedLength == 0 && entry.Length > 0)
                 throw new InvalidDataException($"ZIP entry has an invalid compressed size: {entry.FullName}");
             if (entry.Length > 1024 * 1024 && entry.CompressedLength > 0 &&
-                entry.Length / Math.Max(1, entry.CompressedLength) > 1000)
+                (double)entry.Length / entry.CompressedLength > 1000)
                 throw new InvalidDataException($"ZIP entry exceeds the maximum compression ratio: {entry.FullName}");
 
             using var entryStream = entry.Open();
@@ -111,7 +137,7 @@ public static class ZipLangArchiveVerifier
 
     internal static string ValidateEntryName(string name)
     {
-        var normalized = name.Replace('\\', '/');
+        var normalized = name.Replace('\\', '/').Normalize(NormalizationForm.FormC);
         if (string.IsNullOrWhiteSpace(normalized) ||
             normalized.StartsWith("/", StringComparison.Ordinal) ||
             (normalized.Length >= 2 && char.IsLetter(normalized[0]) && normalized[1] == ':') ||
