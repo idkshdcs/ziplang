@@ -400,6 +400,7 @@ jobs:
           PY
           dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-Actions-Test.zip
           test -s ZipLang-Actions-Test.zip
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" verify ZipLang-Actions-Test.zip --require-manifest
           # Repacking to the same destination must not include the previous output
           # or its web copy inside the new archive.
           dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-Actions-Test.zip
@@ -463,6 +464,7 @@ jobs:
           after="$(sha256sum "$output_dir/project.zip" | cut -d' ' -f1)"
           test "$before" = "$after"
           dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" zip "$source_dir" --output "$output_dir/project.zip" --force
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" verify "$output_dir/project.zip" --require-manifest
           python3 - "$output_dir/project.zip" <<'PY'
           import sys, zipfile, io
           with zipfile.ZipFile(sys.argv[1]) as archive:
