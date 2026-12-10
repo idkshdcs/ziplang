@@ -419,11 +419,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
       - name: Start loopback-only mock key issuer
         shell: bash
         run: python3 .github/scripts/mock-key-issuer.py > "$RUNNER_TEMP/mock-issuer.log" 2>&1 &
-        with:
-          dotnet-version: "10.0.x"
       - name: Build CLI
         run: dotnet build src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release
       - name: Build and pack sample
