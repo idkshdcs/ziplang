@@ -120,9 +120,9 @@ Owns local secrets, permissions, and optional remote identity:
 
 #### Product-scoped monthly key — design only
 
-The new key is required for Doeakland-native language/runtime features and Doeakland use integrated into ZipLang. It is not required by ZipLang's existing calcutol:<language>(...) path. Each key is scoped to exactly one product (zipland or doeakland) and expires one month after server issuance. The issuer records the public IP it observes and binds the key to the installation identity; IP changes require an explicit recovery/rebind flow.
+A ZipLang-scoped key authorizes ZipLang-native CLI/runtime, project, Workspace, and ZIP features. A Doeakland-scoped key authorizes Doeakland language, library, sandbox, and direct-runtime features integrated into ZipLang or used standalone. The existing ZipLang calcutol:<language>(...) adapter path is the explicit no-key exception. Each key is scoped to exactly one product (zipland or doeakland) and expires one month after server issuance. The issuer records the public IP it observes and binds the key to the installation identity; IP changes require an explicit recovery/rebind flow.
 
-The initial CLI contract is createkey --zipland, createkey --doeakland, and resetkey --cd <canonical-repository-url>. The reset URL selects one of the two official product repositories; it must never cause arbitrary repository code to execute. The primary ZipLang repository is intended to publish a double-clickable summer.cmd launcher that opens a persistent CMD window and delegates verification to the official CLI and credential store.
+The initial CLI contract is createkey --zipland, createkey --doeakland, and resetkey --cd <canonical-repository-url>. The token is displayed once in CMD after issuance/reset and then stored in the OS credential store; status commands never reveal it. The reset URL selects one of the two official product repositories; it must never cause arbitrary repository code to execute. The primary ZipLang repository is intended to publish a double-clickable summer.cmd launcher that opens a persistent CMD window and delegates verification to the official CLI and credential store.
 
 A reset must authenticate the existing installation/recovery identity, obtain and verify a signed replacement, store it atomically, and only then retire the previous credential. A failed network request must not destroy the last usable credential. While a protected session is active, protected operations must be blocked no later than 10 seconds after expiry. Expiry must not delete local data.
 
@@ -130,9 +130,9 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 
 ## Trust boundaries and non-negotiable rules
 
-- Existing ZipLang calcutol calls and the existing local project/ZIP compatibility path do not require a Doeakland key.
-- Doeakland-native language/runtime features and the new ZipLang-to-Doeakland path require a valid Doeakland-scoped key.
-- A key for one product never authorizes the other.
+- ZipLang-native CLI/runtime, project, Workspace, and ZIP features require a valid ZipLang-scoped key; existing legacy calcutol adapter calls are the explicit no-key exception.
+- Doeakland-native language, library, sandbox, and direct-runtime features require a valid Doeakland-scoped key.
+- A key for one product never authorizes the other. Signed cached keys permit offline use until expiry.
 - Network loss must not corrupt local projects or delete the last usable local runtime.
 - GitHub import downloads project content; it does not install ZipLang or execute imported scripts.
 - On-demand module retrieval must verify a signed or otherwise trusted manifest and module digest before loading.
@@ -164,7 +164,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 5. Consume Doeakland's local, inspectable registry with strict validation and no execution of registry data; add remote syncing only with explicit pinning and integrity checks.
 6. Add the package and developer-tool APIs.
 7. Add the AI interface with the same permission model as the CLI.
-8. Implement and independently review the product-scoped monthly key issuer, createkey/resetkey commands, IP/installation binding, and summer.cmd launcher.
+8. Implement and independently review the product-scoped monthly key issuer, one-time CMD token display, createkey/resetkey commands, IP/installation binding, and summer.cmd launcher.
 9. Release only after Windows and Linux CI, security tests, documentation, and reproducible performance measurements pass.
 
 See [ROADMAP.md](ROADMAP.md), [LANGUAGE_DESIGN_V0.3.md](LANGUAGE_DESIGN_V0.3.md), [USAGE_MODES.md](USAGE_MODES.md), and [SPECIFICATION.md](SPECIFICATION.md).
