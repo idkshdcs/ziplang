@@ -406,6 +406,22 @@ public sealed class ZipLangV03RuntimeTests
 
 
     [Fact]
+    public void RegistryVerificationRejectsIncompleteDoeaklandRelease()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-verify-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), CreateDoeaklandRegistry());
+            var error = Assert.Throws<InvalidDataException>(() =>
+                DoeaklandExternalRuntime.VerifyRegistry(root));
+            Assert.Contains("exactly the six supported", error.Message);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
     public void CalcutolPythonReadsDoeaklandRegistryFromProject()
     {
         var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-" + Guid.NewGuid().ToString("N"));
