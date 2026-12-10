@@ -1,6 +1,6 @@
 # ZipLang ecosystem architecture
 
-**Product direction:** a local-first language ecosystem. Doeakland is the primary language foundation with its own syntax/runtime, library system, and foreign-language sandbox. ZipLang owns its `.zl` control language and project/ZIP workflow while consuming selected Doeakland capabilities; `calcutol:<language>(...)` remains ZipLang-specific adapter syntax.
+**Intended product direction (not a completed implementation):** a local-first language ecosystem. Doeakland is intended to become an independent language foundation with its own syntax/runtime, library system, and foreign-language sandbox. ZipLang keeps its `.zl` language and project/ZIP workflow while consuming selected Doeakland capabilities; `calcutol:<language>(...)` remains ZipLang-specific adapter syntax. The accepted Doeakland vocabulary is recorded in the Doeakland repository; its lexer, parser, and full runtime are not delivered by this bridge PR.
 
 ZipLang is not defined by ZIP creation. ZIP packaging remains a useful built-in capability, but it is one tool inside a larger ecosystem.
 
@@ -94,7 +94,7 @@ ZIP creation remains local and offline-capable. Generated project ZIPs are not u
 
 ### 5. Doeakland language foundation
 
-[Doeakland](https://github.com/idkshdcs/doeakland) is the primary language foundation: it owns its own language grammar/runtime (being implemented in stages), the six-language adapter catalog, verified library format, and Docker-backed sandbox. ZipLang consumes selected Doeakland capabilities while keeping its own `.zl` syntax and `calcutol:<language>(...)` adapter syntax. Registry metadata remains data rather than executable code.
+[Doeakland](https://github.com/idkshdcs/doeakland) is the intended independent language foundation. Its accepted vocabulary and implementation gates are documented in [Doeakland's language design](https://github.com/idkshdcs/doeakland/blob/feat/doeakland-language-core-sandbox-libraries/docs/DOEAKLAND_LANGUAGE.md). The current Doeakland tooling branch provides a verified library format and Docker-backed sandbox, but does not yet provide a complete Doeakland lexer/parser/runtime. ZipLang consumes selected Doeakland capabilities while keeping its own `.zl` syntax and `calcutol:<language>(...)` adapter syntax. Registry metadata remains data rather than executable code.
 
 ### 6. AI Interface
 
