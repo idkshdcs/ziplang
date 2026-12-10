@@ -8,7 +8,7 @@ Doeakland is the catalog and integration home for language adapters and reusable
 |---|---|---|---|
 | Python | https://github.com/python/cpython | https://github.com/python/cpython/tree/main | `python` / `python3` |
 | Node.js | https://github.com/nodejs/node | https://github.com/nodejs/node/tree/main | `node` |
-| Java | https://github.com/openjdk/jdk | https://github.com/openjdk/jdk/tree/master | `java` (JDK 11+ source-file mode) |
+| Java | https://github.com/openjdk/jdk | https://github.com/openjdk/jdk/tree/master | `java -Dfile.encoding=UTF-8` (JDK 11+ source-file mode) |
 | C | https://github.com/gcc-mirror/gcc | https://github.com/gcc-mirror/gcc/tree/master | `gcc` or `clang` |
 | C++ | https://github.com/gcc-mirror/gcc | https://github.com/gcc-mirror/gcc/tree/master | `g++` or `clang++` |
 | Go | https://github.com/golang/go | https://github.com/golang/go/tree/master | `go` |
