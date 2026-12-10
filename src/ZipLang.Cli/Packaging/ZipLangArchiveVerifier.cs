@@ -48,6 +48,10 @@ public static class ZipLangArchiveVerifier
             var unixMode = (entry.ExternalAttributes >> 16) & 0xF000;
             if (unixMode == 0xA000)
                 throw new InvalidDataException($"Symbolic-link entry is not allowed: {entry.FullName}");
+            if (unixMode != 0 && unixMode is not (0x8000 or 0x4000))
+                throw new InvalidDataException($"Special filesystem entry is not allowed: {entry.FullName}");
+            if ((entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException($"Windows reparse-point entry is not allowed: {entry.FullName}");
 
             if (entry.Length < 0 || entry.Length > MaximumEntryBytes)
                 throw new InvalidDataException($"ZIP entry exceeds the 1 GiB per-entry limit: {entry.FullName}");
