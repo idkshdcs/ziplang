@@ -122,11 +122,11 @@ Owns local secrets, permissions, and optional remote identity:
 
 A ZipLang-scoped key authorizes ZipLang-native CLI/runtime, project, Workspace, and ZIP features. A Doeakland-scoped key authorizes Doeakland language, library, sandbox, and direct-runtime features integrated into ZipLang or used standalone. The existing ZipLang calcutol:<language>(...) adapter path is the explicit no-key exception. Each key is scoped to exactly one product (zipland or doeakland) and expires 30 days after server issuance. The issuer records the public IP it observes and binds the key to the installation identity; IP changes require an explicit recovery/rebind flow.
 
-The initial CLI contract is createkey --zipland, createkey --doeakland, and resetkey --cd <canonical-repository-url>. The token is displayed once in CMD after issuance/reset and then stored in the OS credential store; status commands never reveal it. The reset URL selects one of the two official product repositories; it must never cause arbitrary repository code to execute. The primary ZipLang repository is intended to publish a double-clickable summer.cmd launcher that opens a persistent CMD window and delegates verification to the official CLI and credential store.
+The CLI provides createkey --zipland, createkey --doeakland, and resetkey --cd <canonical-repository-url>. The token is displayed once in CMD after issuance/reset and then stored in the OS credential store; status commands never reveal it. The reset URL selects one of the two official product repositories; it must never cause arbitrary repository code to execute. The double-clickable summer.cmd launcher opens a persistent CMD window and delegates key status checks to the official CLI and credential store.
 
 A reset must authenticate the existing installation/recovery identity, obtain and verify a signed replacement, store it atomically, and only then retire the previous credential. A failed network request must not destroy the stored credential. Tokens are valid for 30 days. Protected commands verify online before execution and repeat verification every five minutes while active; expiry, revocation, or an IP change may therefore take up to approximately five minutes to stop an already-running protected process. A failed heartbeat or unavailable issuer fails closed. Expiry must not delete local data.
 
-No token service or `.zlp` reset command is claimed to exist yet. The design must be reviewed and tested before implementation.
+Issuer API and client-side key commands are implemented in source, but the Cloudflare Worker is not live until an account owner provisions D1, configures secrets, and deploys it. The `.zlp` reset-file workflow is not implemented and must not be advertised as supported.
 
 ## Trust boundaries and non-negotiable rules
 
@@ -152,7 +152,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 | v0.3 orchestration runtime | Experimental opt-in interpreter; typed variables, Python adapter, and local Doeakland registry consumption are staged | Stabilize semantics and compatibility before default use |
 | `ru` module loading | Experimental local `.zl` loader with path guards and limits | Versioned resolver, verified cache, lifecycle |
 | AI interface | CLI can be invoked by automation | Stable structured interface with least privilege |
-| Monthly product key, createkey, resetkey, and summer.cmd | Interface/security contract only; issuer and CLI auth handlers are not shipped | Product-scoped signed key, IP/installation binding, 30-day expiry, five-minute online heartbeat, fail-closed validation, safe renewal |
+| Monthly product key, createkey, resetkey, and summer.cmd | Issuer/client source, online validation, and launcher status checks implemented; live Worker deployment pending; `.zlp` reset workflow not shipped | Deploy and provision issuer, test live issue/reset/revocation/recovery and platform credential storage |
 | On-demand GitHub modules | Design target | Bootstrap, integrity checks, pinning, cache, offline reuse |
 
 ## Migration strategy
@@ -164,7 +164,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 5. Consume Doeakland's local, inspectable registry with strict validation and no execution of registry data; add remote syncing only with explicit pinning and integrity checks.
 6. Add the package and developer-tool APIs.
 7. Add the AI interface with the same permission model as the CLI.
-8. Implement and independently review the product-scoped monthly key issuer, one-time CMD token display, createkey/resetkey commands, IP/installation binding, and summer.cmd launcher.
+8. Deploy and independently review the product-scoped monthly key issuer; test live issue/reset/revocation/recovery, IP/installation binding, credential storage, and the summer.cmd launcher.
 9. Release only after Windows and Linux CI, security tests, documentation, and reproducible performance measurements pass.
 
 See [ROADMAP.md](ROADMAP.md), [LANGUAGE_DESIGN_V0.3.md](LANGUAGE_DESIGN_V0.3.md), [USAGE_MODES.md](USAGE_MODES.md), and [SPECIFICATION.md](SPECIFICATION.md).
