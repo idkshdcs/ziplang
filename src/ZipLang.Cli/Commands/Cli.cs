@@ -12,8 +12,34 @@ static class Cli
             switch (args[0].ToLowerInvariant())
             {
                 case "version": Console.WriteLine($"ZipLang {ZipLangVersion.Current}"); return 0;
+                case "key":
+                {
+                    var product = args.Contains("--doeakland", StringComparer.OrdinalIgnoreCase) ? "doeakland" : "ziplang";
+                    var action = args.Length > 1 ? args[1].ToLowerInvariant() : "status";
+                    if (action == "install") await ProductKeyClient.InstallAsync(product);
+                    else if (action == "status") await ProductKeyClient.StatusAsync(product);
+                    else if (action == "remove") ProductKeyClient.Remove(product);
+                    else throw new ArgumentException("Usage: ziplang key install|status|remove [--doeakland]");
+                    return 0;
+                }
+                case "createkey":
+                {
+                    var scope = args.Skip(1).Where(x => x is "--zipland" or "--doeakland").ToArray();
+                    if (scope.Length != 1 || args.Length != 2) throw new ArgumentException("Usage: createkey --zipland | createkey --doeakland");
+                    var product = scope[0] == "--zipland" ? "ziplang" : "doeakland";
+                    var repo = product == "ziplang" ? "https://github.com/idkshdcs/ziplang" : "https://github.com/idkshdcs/doeakland";
+                    await ProductKeyClient.CreateKeyAsync(product, repo, false);
+                    return 0;
+                }
+                case "resetkey":
+                {
+                    if (args.Length != 3 || args[1] != "--cd") throw new ArgumentException("Usage: resetkey --cd <canonical GitHub repository URL>");
+                    await ProductKeyClient.ResetFromRepositoryAsync(args[2]);
+                    return 0;
+                }
                 case "run-v03":
                 {
+                    await ProductKeyClient.EnsureValidAsync("ziplang");
                     var source = args.Length > 1 ? args[1] : "main.zl";
                     if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
                     var fullPath = Path.GetFullPath(source);
@@ -47,6 +73,7 @@ static class Cli
                 }
                 case "ui":
                 {
+                    await ProductKeyClient.EnsureValidAsync("ziplang");
                     if (args.Length == 2 && args[1] == "components") await ZipLangThemes.ComponentsAsync();
                     else if (args.Length == 3 && args[1] == "theme" && args[2] == "list") await ZipLangThemes.ListAsync();
                     else if (args.Length == 4 && args[1] == "theme" && args[2] == "use") await ZipLangThemes.UseAsync(args[3]);
@@ -56,6 +83,7 @@ static class Cli
                 }
                 case "pkg":
                 case "package":
+                    await ProductKeyClient.EnsureValidAsync("ziplang");
                     if (args.Length == 4 && args[1] == "add") await ZipLangPackages.AddAsync(args[2], args[3]);
                     else if (args.Length == 2 && args[1] == "list") await ZipLangPackages.ListAsync();
                     else if (args.Length >= 2 && args[1] == "search") await ZipLangCommunityRegistry.SearchAsync(string.Join(" ", args.Skip(2)));
@@ -97,9 +125,10 @@ static class Cli
                 case "secure-unpack":
                     if (args.Length != 3) throw new ArgumentException("Usage: ziplang secure-unpack <input.zlp> <output.zip>");
                     await ZipLangRegistry.SecureUnpackAsync(args[1], args[2]); return 0;
-                case "init": Init(args.Length > 1 ? args[1] : "ZipLangProject"); return 0;
+                case "init": await ProductKeyClient.EnsureValidAsync("ziplang"); Init(args.Length > 1 ? args[1] : "ZipLangProject"); return 0;
                 case "verify":
                 {
+                    await ProductKeyClient.EnsureValidAsync("ziplang");
                     if (args.Length is < 2 or > 3 ||
                         (args.Length == 3 && args[2] is not ("--require-manifest" or "--allow-legacy")))
                         throw new ArgumentException("Usage: ziplang verify <archive.zip> [--allow-legacy]");
@@ -114,10 +143,17 @@ static class Cli
                         : "  SHA-256 manifest: not present (legacy structural verification only)");
                     return 0;
                 }
-                case "zip": return await CliCommandHandlers.ZipAsync(args);
+                case "zip": await ProductKeyClient.EnsureValidAsync("ziplang"); return await CliCommandHandlers.ZipAsync(args);
                 case "run":
                 case "build":
-                case "pack": return await CliCommandHandlers.BuildAsync(args);
+                case "pack":
+                    if (args.Length > 1 && File.Exists(args[1]))
+                    {
+                        var sourceText = await File.ReadAllTextAsync(args[1]);
+                        if (!sourceText.Contains("calcutol:", StringComparison.Ordinal)) await ProductKeyClient.EnsureValidAsync("ziplang");
+                    }
+                    else await ProductKeyClient.EnsureValidAsync("ziplang");
+                    return await CliCommandHandlers.BuildAsync(args);
                 case "vault":
                 {
                     if (args.Length < 4 || args[1] is not ("encrypt" or "decrypt"))
@@ -133,10 +169,12 @@ static class Cli
                     return 0;
                 }
                 case "workspace":
+                    await ProductKeyClient.EnsureValidAsync("ziplang");
                     await WorkspaceServer.RunAsync(args.Skip(1).ToArray());
                     return 0;
                 case "preview":
                 {
+                    await ProductKeyClient.EnsureValidAsync("ziplang");
                     var file = args.Skip(1).FirstOrDefault(x => !x.StartsWith("--", StringComparison.Ordinal)) ?? "main.zl";
                     if (!File.Exists(file)) throw new FileNotFoundException($"Không tìm thấy file: {file}");
                     var fullPath = Path.GetFullPath(file);
@@ -146,7 +184,7 @@ static class Cli
                     return 0;
                 }
                 case "import":
-                case "use": return await CliCommandHandlers.ImportAsync(args);
+                case "use": await ProductKeyClient.EnsureValidAsync("ziplang"); return await CliCommandHandlers.ImportAsync(args);
                 case "push":
                     await Git.PushAsync(args.Length > 1 ? string.Join(' ', args.Skip(1)) : "Update from ZipLang"); return 0;
                 default:
@@ -196,7 +234,7 @@ static class Cli
   ziplang pkg remove <name>         Bỏ đăng ký package (giữ lại file đã cài)
   ziplang pkg uninstall <name>      Gỡ file package đã cài, xác nhận trước khi xóa
   ziplang pkg uninstall <name> --yes  Gỡ package không hỏi (dành cho AI/automation)
-  ziplang key                       Hiển thị secret key để chia sẻ riêng
+  ziplang key install|status|remove [--doeakland]  Quản lý key tháng trong Credential Manager\n  createkey --zipland|--doeakland  Cấp key (chỉ maintainer có admin secret)\n  resetkey --cd <GitHub repo URL>  Thu hồi key cũ và cấp lại
   ziplang secure-pack <zip> <zlp>   Mã hóa ZIP thành gói .zlp
   ziplang secure-unpack <zlp> <zip> Giải mã gói .zlp
   ziplang init [folder]             Tạo project mẫu
