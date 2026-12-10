@@ -729,7 +729,7 @@ public sealed class ZipLangV03RuntimeTests
         },
         "ziplang": {
           "syntax": "calcutol:python(code)",
-          "minimumVersion": "0.3.0",
+          "minimumVersion": "0.3.1",
           "adapterStatus": "supported"
         },
         "execution": {
