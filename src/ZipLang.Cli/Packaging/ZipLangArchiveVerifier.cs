@@ -37,6 +37,7 @@ public static class ZipLangArchiveVerifier
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var directoryNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var descendantParents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var verified = new Dictionary<string, VerifiedEntry>(StringComparer.OrdinalIgnoreCase);
         long totalBytes = 0;
         byte[]? manifestBytes = null;
@@ -65,11 +66,12 @@ public static class ZipLangArchiveVerifier
             }
             else
             {
-                if (directoryNames.Contains(logicalName) ||
-                    names.Any(existing => existing.StartsWith(logicalName + "/", StringComparison.OrdinalIgnoreCase)))
+                if (directoryNames.Contains(logicalName) || descendantParents.Contains(logicalName))
                     throw new InvalidDataException($"ZIP file path conflicts with an existing directory or child entry: {logicalName}");
                 fileNames.Add(logicalName);
             }
+            for (var index = 1; index < segments.Length; index++)
+                descendantParents.Add(string.Join("/", segments[..index]));
 
             var unixMode = (entry.ExternalAttributes >> 16) & 0xF000;
             if (unixMode == 0xA000)
