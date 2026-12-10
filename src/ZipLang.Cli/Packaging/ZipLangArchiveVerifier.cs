@@ -182,6 +182,7 @@ public static class ZipLangArchiveVerifier
             !schemaElement.TryGetInt32(out var schemaVersion) ||
             schemaVersion is not (1 or 2) ||
             !root.TryGetProperty("Algorithm", out var algorithmElement) ||
+            algorithmElement.ValueKind != JsonValueKind.String ||
             algorithmElement.GetString() != "SHA-256" ||
             !root.TryGetProperty("Entries", out var entries) ||
             entries.ValueKind != JsonValueKind.Array ||
@@ -189,7 +190,7 @@ public static class ZipLangArchiveVerifier
             throw new InvalidDataException("ZipLang integrity manifest format is unsupported.");
 
         if (schemaVersion == 2 &&
-            (!root.TryGetProperty("Product", out var product) || product.GetString() != "ZipLang" ||
+            (!root.TryGetProperty("Product", out var product) || product.ValueKind != JsonValueKind.String || product.GetString() != "ZipLang" ||
              !root.TryGetProperty("ProductVersion", out var productVersion) ||
              productVersion.ValueKind != JsonValueKind.String ||
              !Regex.IsMatch(productVersion.GetString() ?? "", @"^[0-9]+[.][0-9]+[.][0-9]+$",
@@ -199,11 +200,16 @@ public static class ZipLangArchiveVerifier
         var manifestEntries = new Dictionary<string, VerifiedEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in entries.EnumerateArray())
         {
-            var path = ValidateEntryName(item.GetProperty("Path").GetString() ?? "");
+            if (item.ValueKind != JsonValueKind.Object ||
+                !item.TryGetProperty("Path", out var pathElement) || pathElement.ValueKind != JsonValueKind.String ||
+                !item.TryGetProperty("Length", out var lengthElement) || !lengthElement.TryGetInt64(out var length) ||
+                !item.TryGetProperty("Sha256", out var digestElement) || digestElement.ValueKind != JsonValueKind.String)
+                throw new InvalidDataException("ZipLang integrity manifest contains an invalid entry record.");
+
+            var path = ValidateEntryName(pathElement.GetString() ?? "");
             if (path.Equals(ManifestPath, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Integrity manifest cannot list itself.");
-            var length = item.GetProperty("Length").GetInt64();
-            var digest = item.GetProperty("Sha256").GetString() ?? "";
+            var digest = digestElement.GetString() ?? "";
             if (length < 0 || !Regex.IsMatch(digest, "^[a-f0-9]{64}$", RegexOptions.CultureInvariant))
                 throw new InvalidDataException($"Invalid integrity manifest entry: {path}");
             if (!manifestEntries.TryAdd(path, new VerifiedEntry(length, digest)))
