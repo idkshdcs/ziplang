@@ -8,7 +8,7 @@
 
 > Current implementation status: **ZipLang 0.3.1**. The release promotes the typed `.zl` runtime into the standard `check`, `analyze`, and `run` commands while preserving the existing declarative 0.2 project workflow. The runtime uses a single Doeakland 0.202 adapter host for Python, Node.js, Java, C, C++, and Go. Newly packed ZIPs include a SHA-256 manifest and can be verified strictly. Cross-module exports, package-backed resolution, and the AI interface remain future work. A separate Doeakland language/runtime path is available through the Doeakland 0.202 CLI. Product-scoped key clients, issuer API source, online revocation/IP checks, and five-minute heartbeats are implemented; the issuer still must be deployed and provisioned before real keys can be issued.
 
-> Product direction and boundaries: read the [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md), [ecosystem roadmap](docs/ROADMAP.md), and [language design draft](docs/LANGUAGE_DESIGN_V0.3.md). Existing local ZIP and project workflows must remain usable offline.
+> Product direction and boundaries: read the [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md), [ecosystem roadmap](docs/ROADMAP.md), and [language design draft](docs/LANGUAGE_DESIGN_V0.3.md). Existing ZIP and project operations execute locally without uploading project data by default; protected commands still require online key validation.
 
 ## Runtime modes
 
