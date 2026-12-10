@@ -1,5 +1,7 @@
 using System.IO.Compression;
 using System.Text;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Xunit;
 
 public sealed class ZipLangArchiveVerifierTests
@@ -62,6 +64,75 @@ public sealed class ZipLangArchiveVerifierTests
         var path = CreateArchive(("Readme.txt", "one"), ("README.TXT", "two"));
         try { Assert.Throws<InvalidDataException>(() => ZipLangArchiveVerifier.Verify(path)); }
         finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void VerifiesSha256ManifestAndReportsHashedFiles()
+    {
+        var content = "verified payload";
+        var path = CreateManifestArchive(("src/app.txt", content), ("README.md", "docs"));
+        try
+        {
+            var result = ZipLangArchiveVerifier.Verify(path, requireManifest: true);
+            Assert.True(result.ManifestVerified);
+            Assert.Equal(2, result.HashedEntryCount);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void RejectsContentThatDoesNotMatchSha256Manifest()
+    {
+        var path = CreateManifestArchive(("src/app.txt", "actual content"), ("README.md", "docs"),
+            manifestContentOverride: "tampered");
+        try
+        {
+            var error = Assert.Throws<InvalidDataException>(() =>
+                ZipLangArchiveVerifier.Verify(path, requireManifest: true));
+            Assert.Contains("SHA-256 integrity check failed", error.Message);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void StrictVerificationRejectsLegacyArchiveWithoutManifest()
+    {
+        var path = CreateArchive(("README.md", "legacy"));
+        try
+        {
+            Assert.Throws<InvalidDataException>(() =>
+                ZipLangArchiveVerifier.Verify(path, requireManifest: true));
+        }
+        finally { File.Delete(path); }
+    }
+
+    private static string CreateManifestArchive(
+        (string Name, string Content) first,
+        (string Name, string Content) second,
+        string? manifestContentOverride = null)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"ziplang-manifest-{Guid.NewGuid():N}.zip");
+        var files = new[] { first, second };
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+        foreach (var (name, content) in files)
+        {
+            var entry = archive.CreateEntry(name);
+            using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
+            writer.Write(content);
+        }
+
+        var manifestEntries = files.Select(file => new
+        {
+            Path = file.Name,
+            Length = Encoding.UTF8.GetByteCount(file.Content),
+            Sha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+                file.Name == first.Name && manifestContentOverride is not null ? manifestContentOverride : file.Content))).ToLowerInvariant()
+        }).ToArray();
+        var manifest = JsonSerializer.Serialize(new { SchemaVersion = 1, Algorithm = "SHA-256", Entries = manifestEntries });
+        var manifestEntry = archive.CreateEntry(ZipLangArchiveVerifier.ManifestPath);
+        using (var writer = new StreamWriter(manifestEntry.Open(), new UTF8Encoding(false)))
+            writer.Write(manifest);
+        return path;
     }
 
     private static string CreateArchive(params (string Name, string Content)[] entries)
