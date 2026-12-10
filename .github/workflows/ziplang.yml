@@ -259,6 +259,23 @@ jobs:
           Set-Content -Path $invalid -Value 'mystery_command "not supported"' -NoNewline
           $bad = Start-Process dotnet -ArgumentList @("run", "--project", "src/ZipLang.Cli/ZipLang.Cli.csproj", "--configuration", "Release", "--no-build", "--", "check", $invalid) -Wait -PassThru -NoNewWindow
           if ($bad.ExitCode -eq 0) { throw "Syntax checker accepted an unsupported command." }
+      - name: Verify ZipLang 0.3.0 is integrated into standard CLI commands
+        shell: pwsh
+        run: |
+          $project = Join-Path $env:RUNNER_TEMP "ziplang-v030-cli-smoke"
+          New-Item -ItemType Directory -Force -Path $project | Out-Null
+          $source = Join-Path $project "main.zl"
+          @(
+            'age-ru: number = 18'
+            'input(age-ru)'
+          ) | Set-Content -Path $source -Encoding utf8
+          $cli = (Resolve-Path "src/ZipLang.Cli/ZipLang.Cli.csproj").Path
+          dotnet run --project $cli --configuration Release --no-build -- check $source
+          if ($LASTEXITCODE -ne 0) { throw "Standard check did not auto-detect typed 0.3 source." }
+          dotnet run --project $cli --configuration Release --no-build -- analyze $source
+          if ($LASTEXITCODE -ne 0) { throw "Standard analyze did not validate typed 0.3 source." }
+          $output = dotnet run --project $cli --configuration Release --no-build -- run $source
+          if ($LASTEXITCODE -ne 0 -or ($output -join "`n") -notmatch "18") { throw "Standard run did not execute typed 0.3 source." }
       - name: Smoke test localhost and authenticated Wi-Fi preview
         shell: pwsh
         run: |
