@@ -12,6 +12,42 @@ internal static class DoeaklandExternalRuntime
 
     public static IReadOnlyList<string> VerifyRegistry(string workingDirectory)
     {
+        var registryPath = Environment.GetEnvironmentVariable("DOEAKLAND_REGISTRY_PATH");
+        if (string.IsNullOrWhiteSpace(registryPath))
+        {
+            var candidates = new[]
+            {
+                Path.Combine(workingDirectory, ".doeakland", "registry", "languages.json"),
+                Path.Combine(workingDirectory, "registry", "languages.json")
+            };
+            registryPath = candidates.FirstOrDefault(File.Exists);
+        }
+        if (string.IsNullOrWhiteSpace(registryPath) || !File.Exists(registryPath))
+            throw new InvalidOperationException("Doeakland registry is required. Place languages.json in .doeakland/registry; ZipLang will not fetch it online.");
+        if (new FileInfo(registryPath).Length > 1024 * 1024)
+            throw new InvalidDataException("Doeakland registry exceeds the 1 MiB size limit.");
+
+        using (var document = JsonDocument.Parse(File.ReadAllText(registryPath), new JsonDocumentOptions { MaxDepth = 16 }))
+        {
+            var root = document.RootElement;
+            if (root.GetProperty("schemaVersion").GetInt32() != 2 ||
+                RequiredString(root, "version") != "0.202" ||
+                RequiredString(root, "registry") != "Doeakland" ||
+                !root.TryGetProperty("languages", out var languages) ||
+                languages.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("Unsupported Doeakland 0.202 registry format.");
+
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in languages.EnumerateArray())
+            {
+                var id = RequiredString(item, "id");
+                if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-z][a-z0-9_-]*$") || !ids.Add(id))
+                    throw new InvalidDataException($"Invalid or duplicate Doeakland language id '{id}'.");
+            }
+            if (!ids.SetEquals(SupportedLanguages))
+                throw new InvalidDataException("Doeakland 0.202 must contain exactly the six supported language adapters: Python, Node.js, Java, C, C++, and Go.");
+        }
+
         foreach (var language in SupportedLanguages)
             _ = Load(language, workingDirectory);
         return SupportedLanguages;
@@ -252,9 +288,6 @@ internal static class DoeaklandExternalRuntime
         }
         if (!found)
             throw new InvalidDataException($"Doeakland registry has no '{language}' adapter.");
-
-        if (!ids.SetEquals(SupportedLanguages))
-            throw new InvalidDataException("Doeakland 0.202 must contain exactly the six supported language adapters: Python, Node.js, Java, C, C++, and Go.");
 
         var expected = language switch
         {
