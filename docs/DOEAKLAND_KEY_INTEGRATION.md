@@ -49,10 +49,13 @@ resetkey --cd https://github.com/idkshdcs/doeakland
 ziplang key install
 ziplang key status
 ziplang key remove
-ziplang key install --doeakland
+
+doeakland key install
+doeakland key status
+doeakland key remove
 ~~~
 
-Configure the issuer with PRODUCT_KEY_ISSUER_URL=https://your-issuer.example. Maintainer-only issuance/reset additionally requires PRODUCT_KEY_ISSUER_ADMIN_TOKEN; never distribute this secret. createkey prints the newly issued token once and stores it in the current Windows Credential Manager. End-user installation prompts without echo and stores product-scoped credentials separately.
+Configure the issuer with PRODUCT_KEY_ISSUER_URL=https://your-issuer.example. Maintainer-only issuance/reset additionally requires PRODUCT_KEY_ISSUER_ADMIN_TOKEN; never distribute this secret. createkey prints the newly issued token once and stores it in the current Windows Credential Manager. End-user ZipLang installation prompts without echo and stores the token in the ZipLang credential store. Doeakland tokens must be installed through the Doeakland CLI so its Python keyring backend owns the credential.
 
 ZipLang verifies online on each protected command. ZipLang key storage currently requires Windows Credential Manager. Doeakland's Python client uses its configured OS keyring backend. The issuer validates product scope, machine installation ID, current observed IP, expiry, and revocation. A 30-day token is issued per product and issuing/resetting a new token revokes the previous token for the same product and installation.
 
