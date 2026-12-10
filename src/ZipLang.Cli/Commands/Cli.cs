@@ -40,12 +40,12 @@ static class Cli
                 }
                 case "run-v03":
                 {
-                    await ProductKeyClient.EnsureValidAsync("ziplang");
                     var source = args.Length > 1 ? args[1] : "main.zl";
                     if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
                     var fullPath = Path.GetFullPath(source);
-                    using var monitor = new ZipLangSourceMonitor(fullPath);
                     var program = await File.ReadAllTextAsync(fullPath);
+                    if (!program.Contains("calcutol:", StringComparison.Ordinal)) await ProductKeyClient.EnsureValidAsync("ziplang");
+                    using var monitor = new ZipLangSourceMonitor(fullPath);
                     new ZipLangV03Runtime().Execute(program, cancellationToken: monitor.Token, fileName: fullPath);
                     return 0;
                 }
@@ -146,14 +146,16 @@ static class Cli
                 }
                 case "zip": await ProductKeyClient.EnsureValidAsync("ziplang"); return await CliCommandHandlers.ZipAsync(args);
                 case "run":
-                case "build":
-                case "pack":
                     if (args.Length > 1 && File.Exists(args[1]))
                     {
                         var sourceText = await File.ReadAllTextAsync(args[1]);
                         if (!sourceText.Contains("calcutol:", StringComparison.Ordinal)) await ProductKeyClient.EnsureValidAsync("ziplang");
                     }
                     else await ProductKeyClient.EnsureValidAsync("ziplang");
+                    return await CliCommandHandlers.BuildAsync(args);
+                case "build":
+                case "pack":
+                    await ProductKeyClient.EnsureValidAsync("ziplang");
                     return await CliCommandHandlers.BuildAsync(args);
                 case "vault":
                 {
