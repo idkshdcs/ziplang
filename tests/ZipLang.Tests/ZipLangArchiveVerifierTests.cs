@@ -70,6 +70,26 @@ public sealed class ZipLangArchiveVerifierTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData("node", "node/child.txt")]
+    [InlineData("node/child.txt", "node")]
+    [InlineData("folder/", "folder")]
+    [InlineData("folder", "folder/")]
+    public void RejectsFileDirectoryPathCollisions(string first, string second)
+    {
+        var path = CreateArchive((first, "one"), (second, "two"));
+        try { Assert.Throws<InvalidDataException>(() => ZipLangArchiveVerifier.Verify(path)); }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void RejectsUnicodeNormalizationAliases()
+    {
+        var path = CreateArchive(("caf\u00e9.txt", "one"), ("cafe\u0301.txt", "two"));
+        try { Assert.Throws<InvalidDataException>(() => ZipLangArchiveVerifier.Verify(path)); }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void RejectsUnixSymbolicLinkEntries()
     {
