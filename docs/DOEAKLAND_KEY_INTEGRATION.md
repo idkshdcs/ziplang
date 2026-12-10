@@ -37,3 +37,23 @@ summer.cmd is the intended double-clickable launcher in this repository. It open
 ## Status
 
 This document is a contract, not an implementation claim. Production use requires a deployed issuer, signed token format, client verification, credential storage, recovery, expiry enforcement, and Windows integration tests. Until then, do not advertise createkey, resetkey, or summer.cmd as working authentication features.
+
+## Implemented client commands (issuer deployment required)
+
+~~~cmd
+createkey --zipland
+createkey --doeakland
+resetkey --cd https://github.com/idkshdcs/ziplang
+resetkey --cd https://github.com/idkshdcs/doeakland
+
+ziplang key install
+ziplang key status
+ziplang key remove
+ziplang key install --doeakland
+~~~
+
+Configure the issuer with PRODUCT_KEY_ISSUER_URL=https://your-issuer.example. Maintainer-only issuance/reset additionally requires PRODUCT_KEY_ISSUER_ADMIN_TOKEN; never distribute this secret. createkey prints the newly issued token once and stores it in the current Windows Credential Manager. End-user installation prompts without echo and stores product-scoped credentials separately.
+
+ZipLang verifies online on each protected command. ZipLang key storage currently requires Windows Credential Manager. Doeakland's Python client uses its configured OS keyring backend. The issuer validates product scope, machine installation ID, current observed IP, expiry, and revocation. A 30-day token is issued per product and issuing/resetting a new token revokes the previous token for the same product and installation.
+
+Not complete yet: issuer deployment and secret provisioning are operational tasks; 10-second in-process heartbeat enforcement and automated IP-recovery workflow remain pending. Do not advertise the monthly-key system as production-supported until those are deployed and tested.
