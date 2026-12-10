@@ -1,6 +1,6 @@
 # ZipLang ecosystem architecture
 
-**Product direction:** a local-first developer environment and code orchestration ecosystem. ZipLang owns the compact `.zl` control layer and safe tooling; external language runtimes remain their own languages. Doeakland is the catalog and snippet hub for adapters.
+**Product direction:** a local-first language ecosystem. Doeakland is the primary language foundation with its own syntax/runtime, library system, and foreign-language sandbox. ZipLang owns its `.zl` control language and project/ZIP workflow while consuming selected Doeakland capabilities; `calcutol:<language>(...)` remains ZipLang-specific adapter syntax.
 
 ZipLang is not defined by ZIP creation. ZIP packaging remains a useful built-in capability, but it is one tool inside a larger ecosystem.
 
@@ -92,9 +92,9 @@ Owns the human-facing workflow:
 
 ZIP creation remains local and offline-capable. Generated project ZIPs are not uploaded to GitHub by default.
 
-### 5. Doeakland integration catalog
+### 5. Doeakland language foundation
 
-[Doeakland](https://github.com/idkshdcs/doeakland) owns the machine-readable language registry, upstream repository and branch links, adapter metadata, and reusable snippets. ZipLang may consume this metadata, but the registry is data rather than executable code. Every adapter remains explicit about runtime installation, permissions, cancellation, output, and resource limits.
+[Doeakland](https://github.com/idkshdcs/doeakland) is the primary language foundation: it owns its own language grammar/runtime (being implemented in stages), the six-language adapter catalog, verified library format, and Docker-backed sandbox. ZipLang consumes selected Doeakland capabilities while keeping its own `.zl` syntax and `calcutol:<language>(...)` adapter syntax. Registry metadata remains data rather than executable code.
 
 ### 6. AI Interface
 
