@@ -7,14 +7,15 @@ internal static class DoeaklandExternalRuntime
     private const int MaxCodeBytes = 64 * 1024;
     private const int MaxOutputBytes = 1024 * 1024;
 
-    private sealed record Adapter(string Id, string[] Executables, int TimeoutSeconds, string Repository, string BranchUrl);
+    private sealed record Adapter(
+        string Id, string[] Executables, int TimeoutSeconds, int MaxSourceBytes,
+        int MaxOutputBytesPerStream, string SourceTransport, string Repository, string BranchUrl);
 
     public static void Execute(string language, string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory)
     {
-        if (Encoding.UTF8.GetByteCount(code) > MaxCodeBytes)
-            throw new InvalidOperationException($"{language} code snippets are limited to 64 KiB.");
-
         var adapter = Load(language, workingDirectory);
+        if (Encoding.UTF8.GetByteCount(code) > adapter.MaxSourceBytes)
+            throw new InvalidOperationException($"{language} code snippets are limited to {adapter.MaxSourceBytes / 1024} KiB.");
         cancellationToken.ThrowIfCancellationRequested();
         var tempRoot = Path.Combine(Path.GetTempPath(), "ziplang-" + language + "-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempRoot);
@@ -29,7 +30,7 @@ internal static class DoeaklandExternalRuntime
                 _ => "source.txt"
             });
             var outputPath = Path.Combine(tempRoot, OperatingSystem.IsWindows() ? "program.exe" : "program");
-            if (language is not ("nodejs" or "python"))
+            if (adapter.SourceTransport == "temporary-file")
                 File.WriteAllText(sourcePath, code, new UTF8Encoding(false));
 
             var deadline = DateTime.UtcNow.AddSeconds(adapter.TimeoutSeconds);
@@ -41,16 +42,16 @@ internal static class DoeaklandExternalRuntime
                 switch (language)
                 {
                 case "python":
-                    result = RunWithFallback(executables, new[] { "-c", code }, workingDirectory, deadline, cancellationToken);
+                    result = RunWithFallback(executables, new[] { "-c", code }, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
                     break;
                 case "nodejs":
-                    result = Run(primary, new[] { "-e", code }, workingDirectory, deadline, cancellationToken);
+                    result = Run(primary, new[] { "-e", code }, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
                     break;
                 case "java":
-                    result = Run(primary, new[] { sourcePath }, workingDirectory, deadline, cancellationToken);
+                    result = Run(primary, new[] { sourcePath }, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
                     break;
                 case "go":
-                    result = Run(primary, new[] { "run", sourcePath }, workingDirectory, deadline, cancellationToken);
+                    result = Run(primary, new[] { "run", sourcePath }, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
                     break;
                 case "c":
                 case "cpp":
@@ -58,10 +59,10 @@ internal static class DoeaklandExternalRuntime
                     var compileArgs = language == "c"
                         ? new[] { sourcePath, "-o", outputPath }
                         : new[] { "-std=c++20", sourcePath, "-o", outputPath };
-                    var compilerResult = RunWithFallback(executables, compileArgs, workingDirectory, deadline, cancellationToken);
+                    var compilerResult = RunWithFallback(executables, compileArgs, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
                     if (compilerResult.ExitCode != 0)
                         throw new InvalidOperationException($"{language} compilation failed with code {compilerResult.ExitCode}: {compilerResult.Stderr.Trim()}");
-                    result = Run(outputPath, Array.Empty<string>(), workingDirectory, deadline, cancellationToken);
+                    result = Run(outputPath, Array.Empty<string>(), workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
                     break;
                 }
                 default:
@@ -91,12 +92,12 @@ internal static class DoeaklandExternalRuntime
 
     private static ProcessResult RunWithFallback(
         IReadOnlyList<string> executables, IReadOnlyList<string> arguments, string workingDirectory,
-        DateTime deadline, CancellationToken cancellationToken)
+        DateTime deadline, CancellationToken cancellationToken, int maxOutputBytes)
     {
         System.ComponentModel.Win32Exception? lastError = null;
         foreach (var executable in executables)
         {
-            try { return Run(executable, arguments, workingDirectory, deadline, cancellationToken); }
+            try { return Run(executable, arguments, workingDirectory, deadline, cancellationToken, maxOutputBytes); }
             catch (System.ComponentModel.Win32Exception ex) { lastError = ex; }
         }
         throw new InvalidOperationException("Required local runtime or toolchain was not found on PATH. Install it manually; ZipLang never downloads it.", lastError);
@@ -104,7 +105,7 @@ internal static class DoeaklandExternalRuntime
 
     private static ProcessResult Run(
         string executable, IReadOnlyList<string> arguments, string workingDirectory,
-        DateTime deadline, CancellationToken cancellationToken)
+        DateTime deadline, CancellationToken cancellationToken, int maxOutputBytes)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var remaining = deadline - DateTime.UtcNow;
@@ -118,6 +119,8 @@ internal static class DoeaklandExternalRuntime
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
             CreateNoWindow = true
         };
         foreach (var argument in arguments)
@@ -127,6 +130,16 @@ internal static class DoeaklandExternalRuntime
             info.Environment["GOTOOLCHAIN"] = "local";
             info.Environment["GOPROXY"] = "off";
             info.Environment["GOSUMDB"] = "off";
+        }
+        if (executable is "python" or "python3")
+        {
+            info.Environment["PYTHONIOENCODING"] = "utf-8";
+            info.Environment["PYTHONUTF8"] = "1";
+        }
+        if (executable.Equals("java", StringComparison.Ordinal))
+        {
+            var existingOptions = info.Environment.TryGetValue("JAVA_TOOL_OPTIONS", out var options) ? options : "";
+            info.Environment["JAVA_TOOL_OPTIONS"] = (existingOptions + " -Dfile.encoding=UTF-8").Trim();
         }
 
         using var process = new Process { StartInfo = info };
@@ -142,8 +155,8 @@ internal static class DoeaklandExternalRuntime
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(remaining);
-        var stdoutTask = ReadBoundedAsync(process.StandardOutput, timeout.Token);
-        var stderrTask = ReadBoundedAsync(process.StandardError, timeout.Token);
+        var stdoutTask = ReadBoundedAsync(process.StandardOutput, timeout.Token, maxOutputBytes);
+        var stderrTask = ReadBoundedAsync(process.StandardError, timeout.Token, maxOutputBytes);
         var exitTask = process.WaitForExitAsync(timeout.Token);
         try
         {
@@ -176,7 +189,7 @@ internal static class DoeaklandExternalRuntime
         }
     }
 
-    private static async Task<string> ReadBoundedAsync(StreamReader reader, CancellationToken token)
+    private static async Task<string> ReadBoundedAsync(StreamReader reader, CancellationToken token, int maximumBytes)
     {
         var builder = new StringBuilder();
         var buffer = new char[8192];
@@ -186,8 +199,8 @@ internal static class DoeaklandExternalRuntime
             var count = await reader.ReadAsync(buffer.AsMemory(), token).ConfigureAwait(false);
             if (count == 0) return builder.ToString();
             bytes += Encoding.UTF8.GetByteCount(buffer, 0, count);
-            if (bytes > MaxOutputBytes)
-                throw new InvalidOperationException("Doeakland stdout/stderr exceeded the 1 MiB per-stream UTF-8 output limit.");
+            if (bytes > maximumBytes)
+                throw new InvalidOperationException($"Doeakland stdout/stderr exceeded the {maximumBytes / (1024 * 1024)} MiB per-stream UTF-8 output limit.");
             builder.Append(buffer, 0, count);
         }
     }
