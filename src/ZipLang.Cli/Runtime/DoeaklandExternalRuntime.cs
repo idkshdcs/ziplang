@@ -99,7 +99,7 @@ internal static class DoeaklandExternalRuntime
             try { return Run(executable, arguments, workingDirectory, deadline, cancellationToken); }
             catch (System.ComponentModel.Win32Exception ex) { lastError = ex; }
         }
-        throw new InvalidOperationException("Required local compiler was not found on PATH. Install the toolchain manually; ZipLang never downloads it.", lastError);
+        throw new InvalidOperationException("Required local runtime or toolchain was not found on PATH. Install it manually; ZipLang never downloads it.", lastError);
     }
 
     private static ProcessResult Run(
