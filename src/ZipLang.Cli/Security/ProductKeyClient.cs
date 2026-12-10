@@ -184,10 +184,14 @@ internal static class ProductKeyClient
             new { token, product, installation_id = InstallationId() });
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException("Issuer rejected the " + product + " key (HTTP " + (int)response.StatusCode + "). Check expiry, IP binding, product scope, or revocation.");
-        var result = await response.Content.ReadFromJsonAsync<VerifyResponse>();
-        if (result is null || !result.Valid || result.Product != product)
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = document.RootElement;
+        var valid = root.GetProperty("valid").GetBoolean();
+        var returnedProduct = root.GetProperty("product").GetString() ?? "";
+        var expiresAt = root.GetProperty("expires_at").GetInt64();
+        if (!valid || returnedProduct != product)
             throw new InvalidOperationException("Issuer returned an invalid product entitlement.");
-        return result;
+        return new VerifyResponse { Valid = valid, Product = returnedProduct, ExpiresAt = expiresAt };
     }
 
     internal static async Task CreateKeyAsync(string product, string repositoryUrl, bool reset)
