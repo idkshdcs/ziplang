@@ -488,10 +488,10 @@ ZipLang keeps its own .zl language and legacy calcutol:<language>(...) adapter s
 |---|---|---|
 | ZipLang-native .zl, project, Workspace, and ZIP features | Existing native functionality | ZipLang-scoped key required |
 | Existing calcutol adapters | Python, Node.js, Java, C, C++, Go | No — explicit compatibility exception |
-| Doeakland language/runtime | Doeakland syntax, direct Python, Windows Batch, PowerShell | Doeakland-scoped key required |
-| ZipLang's Doeakland integration | Opt-in use of Doeakland syntax/runtime from a ZipLang project | Doeakland-scoped key required |
+| Doeakland language/runtime | Doeakland syntax, direct Python, Windows Batch, PowerShell | Doeakland-scoped key intended; enforcement not yet wired |
+| ZipLang's Doeakland integration | Opt-in use of Doeakland syntax/runtime from a ZipLang project | Doeakland-scoped key intended; enforcement not yet wired |
 
-Existing calcutol calls are not silently rerouted and remain the explicit no-monthly-key exception. ZipLang-native features use a ZipLang-scoped key; Doeakland-native features use a separate Doeakland-scoped key. Batch and PowerShell are direct Doeakland runtimes, not calcutol adapters. Batch is Windows-only and invokes cmd.exe; PowerShell requires pwsh or powershell.exe. These direct process launches inherit the user's OS permissions unless a separately supported sandbox is used.
+Existing calcutol calls are not silently rerouted and remain the explicit no-monthly-key exception. ZipLang-native features are intended to use a ZipLang-scoped key; Doeakland-native features are intended to use a separate Doeakland-scoped key. Production issuance and enforcement are not yet wired. Batch and PowerShell are direct Doeakland runtimes, not calcutol adapters. Batch is Windows-only and invokes cmd.exe; PowerShell requires pwsh or powershell.exe. These direct process launches inherit the user's OS permissions unless a separately supported sandbox is used.
 
 The monthly key contract is one product per key and one month of validity. The intended commands are:
 
