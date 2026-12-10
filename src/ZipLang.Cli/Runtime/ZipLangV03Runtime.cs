@@ -8,10 +8,19 @@ public sealed class ZipLangV03Runtime
     {
         ArgumentNullException.ThrowIfNull(source);
         var tokens = ZipLangLexer.Tokenize(source);
-        return tokens.Any(token =>
-            token.Kind == ZipLangTokenKind.Identifier &&
-            (token.Value.EndsWith("-ru", StringComparison.Ordinal) ||
-             token.Value is "calcutol" or "re" or "rep"));
+        for (var index = 0; index < tokens.Count; index++)
+        {
+            var token = tokens[index];
+            if (token.Kind != ZipLangTokenKind.Identifier)
+                continue;
+            if (token.Value.EndsWith("-ru", StringComparison.Ordinal) ||
+                token.Value is "calcutol" or "re" or "rep" or "ru")
+                return true;
+            if (token.Value is "input" or "output" &&
+                index + 1 < tokens.Count && tokens[index + 1].Kind == ZipLangTokenKind.LeftParen)
+                return true;
+        }
+        return false;
     }
 
     public static void Validate(string source, string fileName = "<memory>")
