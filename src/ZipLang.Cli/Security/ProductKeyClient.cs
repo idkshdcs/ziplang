@@ -190,7 +190,7 @@ internal static class ProductKeyClient
         var returnedProduct = root.GetProperty("product").GetString() ?? "";
         var expiresAt = root.GetProperty("expires_at").GetInt64();
         if (!valid || returnedProduct != product)
-            throw new InvalidOperationException("Issuer returned an invalid product entitlement.");
+            throw new InvalidOperationException("Issuer returned invalid claims: valid=" + valid + ", product=" + returnedProduct + ", expected=" + product + ".");
         return new VerifyResponse { Valid = valid, Product = returnedProduct, ExpiresAt = expiresAt };
     }
 
