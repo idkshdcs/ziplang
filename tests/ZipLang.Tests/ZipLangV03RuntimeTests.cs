@@ -441,6 +441,46 @@ public sealed class ZipLangV03RuntimeTests
     }
 
     [Fact]
+    public void CalcutolRejectsOutdatedDoeaklandReleaseVersion()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-old-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            var registry = CreateDoeaklandRegistry().Replace("\"version\": \"0.202\"", "\"version\": \"0.201\"", StringComparison.Ordinal);
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), registry);
+            var error = Assert.Throws<InvalidDataException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    """calcutol:python("print('must not run')")""",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("registry format", error.Message);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void CalcutolRejectsExperimentalAdapterStatus()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-status-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            var registry = CreateDoeaklandRegistry().Replace("\"status\": \"supported\"", "\"status\": \"experimental\"", StringComparison.Ordinal);
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), registry);
+            var error = Assert.Throws<InvalidDataException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    """calcutol:python("print('must not run')")""",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("not supported", error.Message);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
     public void CalcutolNodeJsExecutesThroughLocalNodeRuntime()
     {
         RunExternalLanguage("nodejs", "https://github.com/nodejs/node", "main",
