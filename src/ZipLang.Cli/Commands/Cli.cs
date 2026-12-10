@@ -70,6 +70,7 @@ static class Cli
                     else throw new ArgumentException("Usage: ziplang pkg search [query] | pkg info <name> | pkg add <name> <github-url> | pkg install [name] | pkg list | pkg verify [name] | pkg remove <name> | pkg uninstall <name> [--yes]");
                     return 0;
                 case "sandbox": return await CliCommandHandlers.SandboxAsync(args);
+                case "doeakland": return await CliCommandHandlers.DoeaklandAsync(args);
                 case "registry":
                     if (args.Length == 2 && args[1] == "verify")
                     {
