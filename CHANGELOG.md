@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 — Unified language runtime and ZIP integrity (2026-12-10)
+
+- Promote typed .zl source detection and validation into the standard check, analyze, and run commands while preserving the declarative 0.2 project pipeline.
+- Route Python, Node.js, Java, C, C++, and Go through one Doeakland 0.202 runtime host and require supported registry entries with schema version 2.
+- Validate adapter provenance, fixed invocation contracts, executable allowlists, manual installation, no-shell execution, cancellation, timeout, and bounded UTF-8 output.
+- Add release CI prerequisites and integration execution for all six language toolchains on Linux, Windows, and macOS.
+- Embed a SHA-256 manifest in newly created ZIP archives and verify every packaged file against its recorded length and digest.
+- Add strict ziplang verify <archive.zip> --require-manifest; legacy ZIPs remain structurally verifiable but are not reported as manifest-verified.
+- Preserve existing declarative project files and ZIP assets; document that foreign code runs with the current user's OS permissions and is not sandboxed.
+
 ## 0.2.2 — Phase 11 Security Hardening (2026-12-08)
 
 - Added shared project path validation and symbolic-link/reparse-point protection for Workspace, Preview, ZIP packing, GitHub import destinations, and package install roots.
