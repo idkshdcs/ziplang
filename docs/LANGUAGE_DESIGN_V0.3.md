@@ -1,7 +1,7 @@
 # ZipLang 0.3 Language Design
 
-**Status:** Experimental implementation — lexer, variable semantic analysis, and an opt-in interpreter for variables, console I/O, conditions, counted repetition, and guarded local `ru` module loading are available; package-backed resolution and production integration remain in progress  
-**Baseline:** ZipLang 0.2.2  
+**Status:** Implemented in ZipLang 0.3.0 — typed variables, console I/O, conditions, counted repetition, guarded local `ru` module loading, and local Doeakland adapters are available; package-backed resolution and cross-module exports remain future work  
+**Baseline:** ZipLang 0.3.0  
 **Target:** The next general-purpose language layer, developed without breaking existing project-description files.
 
 This document records the language direction discussed for ZipLang. Features explicitly marked experimental are available only through the opt-in v0.3 runtime; other entries remain design targets.
@@ -12,7 +12,7 @@ This document records the language direction discussed for ZipLang. Features exp
 - Give ZipLang a distinct, compact vocabulary for the constructs that have been deliberately redesigned.
 - Keep the language learnable through a gradual feature set.
 - Prefer a small runtime and demand-loaded resources. Short source code alone does not guarantee low memory use; runtime architecture and module boundaries determine that.
-- Preserve existing 0.2.2 project-description syntax and behavior while the general-purpose language is introduced as a separately tested layer.
+- Preserve existing declarative 0.2 project-description syntax and behavior while the general-purpose language runs through the unified CLI.
 
 ## 2. Agreed ZipLang vocabulary
 
@@ -65,7 +65,7 @@ input(name-ru)
 - output(...) prompts and reads a value.
 - Both use parentheses. String literals use quotes; expressions can be accepted as arguments once expression parsing is implemented.
 
-The existing 0.2.2 UI directive input "Placeholder" and project setting output = "web" remain in the legacy parser. The v0.3 interpreter is opt-in through `ziplang run-v03` so the two language layers do not collide.
+The existing 0.2.2 UI directive input "Placeholder" and project setting output = "web" remain in the legacy parser. The CLI auto-detects typed v0.3 source for `ziplang check` and `ziplang run`; existing declarative project files remain on the legacy project pipeline.
 
 ### 2.4 Repetition and range
 
@@ -86,7 +86,7 @@ rep {
 ru "math"
 ~~~
 
-The experimental v0.3 runtime accepts `ru("relative/module.zl")`. It loads only the named local source module when execution reaches that statement; it does not scan or preload the project. Resolution rules:
+The v0.3 runtime accepts `ru("relative/module.zl")`. It loads only the named local source module when execution reaches that statement; it does not scan or preload the project. Resolution rules:
 - Paths are relative to the file containing the `ru` statement; nested modules resolve relative to their parent module.
 - Only relative `.zl` files inside the top-level project directory are allowed. Absolute paths, parent traversal, and symlink/reparse-point escapes are rejected.
 - A successfully loaded module runs at most once per execution. Recursive module cycles are reported.
@@ -169,7 +169,7 @@ These are architectural targets. They do not claim that ZipLang currently outper
 6. Implement expression evaluation and a small interpreter for the new language subset.
 7. Extend the experimental local `ru` loader with explicit exports, package-backed resolution, and lifetime tests.
 8. Add safe source-change cancellation and cross-platform tests.
-9. Only then route the new source mode through ziplang run; preserve a compatibility path for existing 0.2.2 project files.
+9. The 0.3.0 CLI now routes typed source through `ziplang run` and keeps a compatibility path for existing declarative 0.2 project files.
 
 Every feature must have Windows and Ubuntu tests before it is described as supported. Do not claim lower RAM usage until measured against a documented workload and baseline.
 
