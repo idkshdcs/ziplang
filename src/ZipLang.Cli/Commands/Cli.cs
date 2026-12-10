@@ -11,7 +11,7 @@ static class Cli
         {
             switch (args[0].ToLowerInvariant())
             {
-                case "version": Console.WriteLine("ZipLang 0.2.2"); return 0;
+                case "version": Console.WriteLine($"ZipLang {ZipLangVersion.Current}"); return 0;
                 case "run-v03":
                 {
                     var source = args.Length > 1 ? args[1] : "main.zl";
@@ -28,15 +28,8 @@ static class Cli
                     if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
                     var fullPath = Path.GetFullPath(source);
                     var text = await File.ReadAllTextAsync(fullPath);
-                    var tokens = ZipLangLexer.Tokenize(text, fullPath);
-                    var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens, fullPath, requireExplicitTypes: true);
-                    if (!analysis.Success)
-                    {
-                        foreach (var diagnostic in analysis.Diagnostics)
-                            Console.Error.WriteLine(diagnostic);
-                        return 1;
-                    }
-                    Console.WriteLine($"✓ Semantic analysis OK: {fullPath}");
+                    ZipLangV03Runtime.Validate(text, fullPath);
+                    Console.WriteLine($"✓ ZipLang 0.3.0 analysis OK: {fullPath}");
                     return 0;
                 }
                 case "check":
@@ -44,7 +37,11 @@ static class Cli
                     var source = args.Length > 1 ? args[1] : "main.zl";
                     if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
                     var fullPath = Path.GetFullPath(source);
-                    await ZipLangSyntax.CheckAsync(fullPath);
+                    var sourceText = await File.ReadAllTextAsync(fullPath);
+                    if (ZipLangV03Runtime.IsV03Source(sourceText))
+                        ZipLangV03Runtime.Validate(sourceText, fullPath);
+                    else
+                        await ZipLangSyntax.CheckAsync(fullPath);
                     Console.WriteLine($"✓ Syntax OK: {fullPath}");
                     return 0;
                 }
@@ -94,12 +91,16 @@ static class Cli
                 case "init": Init(args.Length > 1 ? args[1] : "ZipLangProject"); return 0;
                 case "verify":
                 {
-                    if (args.Length != 2)
-                        throw new ArgumentException("Usage: ziplang verify <archive.zip>");
-                    var result = ZipLangArchiveVerifier.Verify(args[1]);
+                    if (args.Length is < 2 or > 3 ||
+                        (args.Length == 3 && args[2] != "--require-manifest"))
+                        throw new ArgumentException("Usage: ziplang verify <archive.zip> [--require-manifest]");
+                    var result = ZipLangArchiveVerifier.Verify(args[1], requireManifest: args.Contains("--require-manifest", StringComparer.Ordinal));
                     Console.WriteLine($"✓ ZIP verified: {Path.GetFullPath(args[1])}");
                     Console.WriteLine($"  Entries: {result.EntryCount}");
                     Console.WriteLine($"  Uncompressed size: {FormatBytes(result.UncompressedBytes)}");
+                    Console.WriteLine(result.ManifestVerified
+                        ? $"  SHA-256 manifest: VERIFIED ({result.HashedEntryCount} files)"
+                        : "  SHA-256 manifest: not present (legacy structural verification only)");
                     return 0;
                 }
                 case "zip": return await CliCommandHandlers.ZipAsync(args);
@@ -158,12 +159,13 @@ static class Cli
 
     static string FormatBytes(long bytes) => bytes < 1024 ? $"{bytes} B" : bytes < 1024 * 1024 ? $"{bytes / 1024d:0.##} KB" : $"{bytes / (1024d * 1024):0.##} MB";
 
-    static void Help() => Console.WriteLine("""
-ZipLang 0.2.2 — local-first project builder and ZIP packaging tool
-
+    static void Help()
+    {
+        Console.WriteLine($"ZipLang {ZipLangVersion.Current} — local-first project builder, language runtime, and ZIP verification");
+        Console.WriteLine("""
   ziplang "<github-repository-url>" Khởi tạo registry, Project ID và secret key ngẫu nhiên
-  ziplang analyze [file.zl]          Kiểm tra khai báo và tham chiếu biến v0.3
-  ziplang run-v03 [file.zl]          Chạy chương trình ZipLang v0.3 (thử nghiệm)
+  ziplang analyze [file.zl]          Phân tích ngữ nghĩa source ZipLang 0.3.0
+  ziplang run-v03 [file.zl]          Alias tương thích cho runtime 0.3.0
   ziplang branch add <file> <branch> <source-path>  Gán một file vào branch riêng
   ziplang branch list               Liệt kê mapping file/branch
   ziplang sync                      Tải từng file từ branch đã chọn
@@ -185,13 +187,13 @@ ZipLang 0.2.2 — local-first project builder and ZIP packaging tool
   ziplang secure-pack <zip> <zlp>   Mã hóa ZIP thành gói .zlp
   ziplang secure-unpack <zlp> <zip> Giải mã gói .zlp
   ziplang init [folder]             Tạo project mẫu
-  ziplang check [file.zl]           Kiểm tra cú pháp ZipLang
-  ziplang run [file.zl]             Chạy và sinh file/UI
+  ziplang check [file.zl]           Tự nhận diện và kiểm tra cú pháp 0.2/0.3
+  ziplang run [file.zl]             Tự nhận diện: chạy 0.3 runtime hoặc project 0.2
   ziplang build [file.zl]           Build output (mặc định both)
   ziplang build main.zl --target web|desktop|both
   ziplang pack [file.zl] --name MyProject.zip
   ziplang zip <folder> [--output file.zip] [--force]  Create a ZIP without a .zl file
-  ziplang verify <archive.zip>        Validate ZIP structure, entry paths, and readable contents
+  ziplang verify <archive.zip> [--require-manifest]  Verify ZIP paths, content, and SHA-256 manifest
   ziplang use <github-url> [dir] [--template] Import a GitHub branch; extract language starter files
   ziplang import <github-url> [dir] Alias of use (no git required)
   ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file
@@ -206,5 +208,6 @@ Environment:
   GITHUB_TOKEN        Token GitHub fine-grained để push qua HTTPS (không ghi vào source)
   ZIPLANG_VAULT_PASSWORD  Mật khẩu Vault (>=12 ký tự; không truyền trên command line)
 """);
+    }
 }
 

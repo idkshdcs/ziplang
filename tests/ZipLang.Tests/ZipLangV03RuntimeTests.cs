@@ -3,6 +3,15 @@ using Xunit;
 public sealed class ZipLangV03RuntimeTests
 {
     [Fact]
+    public void DetectsTypedRuntimeSourceWithoutMisclassifyingLegacyProject()
+    {
+        Assert.True(ZipLangV03Runtime.IsV03Source("age-ru: number = 18\ninput(age-ru)"));
+        Assert.True(ZipLangV03Runtime.IsV03Source("calcutol:nodejs(\"console.log('hi')\")"));
+        Assert.True(ZipLangV03Runtime.IsV03Source("input(\"hello\")"));
+        Assert.False(ZipLangV03Runtime.IsV03Source("namezip = \"LegacyProject\"\ntext \"hello\""));
+    }
+
+    [Fact]
     public void InputWritesToConsole()
     {
         var output = new StringWriter();
@@ -349,7 +358,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         var output = new StringWriter();
         var source = """calcutol:python("print('hello from Python')")""";
-        new ZipLangV03Runtime().Execute(source, output: output);
+        ExecutePythonWithRegistry(source, output);
         Assert.Equal("hello from Python" + Environment.NewLine, output.ToString());
     }
 
@@ -357,19 +366,20 @@ public sealed class ZipLangV03RuntimeTests
     public void CalcutolPythonReportsNonZeroExitAndStandardError()
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
-            new ZipLangV03Runtime().Execute(
+            ExecutePythonWithRegistry(
                 """calcutol:python("import sys; print('failure', file=sys.stderr); sys.exit(7)")""",
-                output: new StringWriter()));
+                new StringWriter()));
         Assert.Contains("code 7", error.Message);
         Assert.Contains("failure", error.Message);
     }
+
     [Fact]
     public void CalcutolPythonStopsWhenOutputExceedsLimit()
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
-            new ZipLangV03Runtime().Execute(
+            ExecutePythonWithRegistry(
                 """calcutol:python("print('x' * 1048577)")""",
-                output: new StringWriter()));
+                new StringWriter()));
         Assert.Contains("1 MiB", error.Message);
     }
 
@@ -377,9 +387,9 @@ public sealed class ZipLangV03RuntimeTests
     public void CalcutolPythonEnforcesOutputLimitInUtf8Bytes()
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
-            new ZipLangV03Runtime().Execute(
+            ExecutePythonWithRegistry(
                 """calcutol:python("print('é' * 600000)")""",
-                output: new StringWriter()));
+                new StringWriter()));
         Assert.Contains("UTF-8", error.Message);
     }
 
@@ -388,10 +398,10 @@ public sealed class ZipLangV03RuntimeTests
     {
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            new ZipLangV03Runtime().Execute(
+            ExecutePythonWithRegistry(
                 """calcutol:python("import time; time.sleep(10)")""",
-                output: new StringWriter(),
-                cancellationToken: cancellation.Token));
+                new StringWriter(),
+                cancellation.Token));
     }
 
 
@@ -441,20 +451,102 @@ public sealed class ZipLangV03RuntimeTests
     }
 
     [Fact]
+    public void CalcutolRejectsOutdatedDoeaklandReleaseVersion()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-old-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            var registry = CreateDoeaklandRegistry().Replace("\"version\": \"0.202\"", "\"version\": \"0.201\"", StringComparison.Ordinal);
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), registry);
+            var error = Assert.Throws<InvalidDataException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    """calcutol:python("print('must not run')")""",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("registry format", error.Message);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void CalcutolRejectsChangedResourceLimits()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-limits-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            var registry = CreateDoeaklandRegistry().Replace(
+                "\"maxOutputBytesPerStream\": 1048576", "\"maxOutputBytesPerStream\": 2048", StringComparison.Ordinal);
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), registry);
+            var error = Assert.Throws<InvalidDataException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    """calcutol:python("print('must not run')")""",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("resource and encoding contract", error.Message);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void CalcutolRejectsChangedSourceTransport()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-transport-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            var registry = CreateDoeaklandRegistry().Replace(
+                "\"sourceTransport\": \"argument\"", "\"sourceTransport\": \"temporary-file\"", StringComparison.Ordinal);
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), registry);
+            var error = Assert.Throws<InvalidDataException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    """calcutol:python("print('must not run')")""",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("source transport contract", error.Message);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void CalcutolRejectsExperimentalAdapterStatus()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-status-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            var registry = CreateDoeaklandRegistry().Replace("\"status\": \"supported\"", "\"status\": \"experimental\"", StringComparison.Ordinal);
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), registry);
+            var error = Assert.Throws<InvalidDataException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    """calcutol:python("print('must not run')")""",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("not supported", error.Message);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
     public void CalcutolNodeJsExecutesThroughLocalNodeRuntime()
     {
         RunExternalLanguage("nodejs", "https://github.com/nodejs/node", "main",
             new[] { "node" }, new[] { "-e", "{code}" },
-            """calcutol:nodejs("console.log('hello from Node.js')")""",
+            "calcutol:nodejs(\"\"\"\nconsole.log('hello from Node.js')\n\"\"\")",
             "hello from Node.js");
     }
 
     [Fact]
     public void CalcutolJavaExecutesThroughLocalJavaRuntimeWhenInstalled()
     {
-        if (!CommandAvailable("java")) return;
+        if (!RequireCommandAvailable("java")) return;
         RunExternalLanguage("java", "https://github.com/openjdk/jdk", "master",
-            new[] { "java" }, new[] { "{source}" },
+            new[] { "java" }, new[] { "-Dfile.encoding=UTF-8", "{source}" },
             """calcutol:java("class Main { public static void main(String[] args) { System.out.println(\"hello from Java\"); } }")""",
             "hello from Java");
     }
@@ -462,7 +554,7 @@ public sealed class ZipLangV03RuntimeTests
     [Fact]
     public void CalcutolCCompilesAndRunsThroughLocalCompilerWhenInstalled()
     {
-        if (!CommandAvailable("gcc") && !CommandAvailable("clang")) return;
+        if (!RequireAnyCommandAvailable("gcc", "clang")) return;
         RunExternalLanguage("c", "https://github.com/gcc-mirror/gcc", "master",
             new[] { "gcc", "clang" }, new[] { "{source}", "-o", "{output}" },
             """calcutol:c("int puts(const char*); int main(void) { puts(\"hello from C\"); return 0; }")""",
@@ -472,7 +564,7 @@ public sealed class ZipLangV03RuntimeTests
     [Fact]
     public void CalcutolCppCompilesAndRunsThroughLocalCompilerWhenInstalled()
     {
-        if (!CommandAvailable("g++") && !CommandAvailable("clang++")) return;
+        if (!RequireAnyCommandAvailable("g++", "clang++")) return;
         RunExternalLanguage("cpp", "https://github.com/gcc-mirror/gcc", "master",
             new[] { "g++", "clang++" }, new[] { "-std=c++20", "{source}", "-o", "{output}" },
             """calcutol:cpp("extern \"C\" int puts(const char*); int main() { puts(\"hello from C++\"); return 0; }")""",
@@ -482,11 +574,30 @@ public sealed class ZipLangV03RuntimeTests
     [Fact]
     public void CalcutolGoExecutesThroughLocalGoRuntimeWhenInstalled()
     {
-        if (!CommandAvailable("go")) return;
+        if (!RequireCommandAvailable("go")) return;
         RunExternalLanguage("go", "https://github.com/golang/go", "master",
             new[] { "go" }, new[] { "run", "{source}" },
             """calcutol:go("package main; import \"fmt\"; func main() { fmt.Println(\"hello from Go\") }")""",
             "hello from Go");
+    }
+
+    private static void ExecutePythonWithRegistry(
+        string ziplangSource, TextWriter output, CancellationToken cancellationToken = default)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-python-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), CreateDoeaklandRegistry());
+            new ZipLangV03Runtime().Execute(
+                ziplangSource, output: output, cancellationToken: cancellationToken,
+                fileName: Path.Combine(root, "main.zl"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     private static void RunExternalLanguage(
@@ -502,7 +613,7 @@ public sealed class ZipLangV03RuntimeTests
             {
                 id = language,
                 displayName = language,
-                status = "experimental",
+                status = "supported",
                 upstream = new { repository, branch, branchUrl = repository + "/tree/" + branch },
                 runtime = new
                 {
@@ -511,19 +622,21 @@ public sealed class ZipLangV03RuntimeTests
                         ["windows"] = executables, ["linux"] = executables, ["macos"] = executables
                     },
                     arguments,
-                    automaticInstall = false
+                    automaticInstall = false,
+                    sourceTransport = language is "python" or "nodejs" ? "argument" : "temporary-file"
                 },
-                ziplang = new { syntax = $"calcutol:{language}(code)", minimumVersion = "0.3.0", adapterStatus = "experimental" },
+                ziplang = new { syntax = $"calcutol:{language}(code)", minimumVersion = "0.3.0", adapterStatus = "supported" },
                 execution = new
                 {
                     mode = "local-child-process", shell = false, timeoutSeconds = 30,
-                    captures = new[] { "stdout", "stderr" }, supportsCancellation = true, inheritsUserPermissions = true
+                    captures = new[] { "stdout", "stderr" }, supportsCancellation = true, inheritsUserPermissions = true,
+                    maxSourceBytes = 65536, maxOutputBytesPerStream = 1048576, outputEncoding = "utf-8", workingDirectory = "project"
                 },
-                documentation = "https://github.com/idkshdcs/doeakland/blob/main/README.md"
+                documentation = $"https://github.com/idkshdcs/doeakland/blob/main/adapters/{language}/README.md"
             };
             var registry = System.Text.Json.JsonSerializer.Serialize(new
             {
-                schemaVersion = 1, registry = "Doeakland", languages = new[] { languageEntry }
+                schemaVersion = 2, version = "0.202", registry = "Doeakland", languages = new[] { languageEntry }
             });
             File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), registry);
             var output = new StringWriter();
@@ -534,6 +647,22 @@ public sealed class ZipLangV03RuntimeTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    private static bool RequireCommandAvailable(string command)
+    {
+        if (CommandAvailable(command)) return true;
+        if (Environment.GetEnvironmentVariable("ZIPLANG_REQUIRE_ALL_RUNTIMES") == "1")
+            Assert.Fail($"CI runtime prerequisite missing from PATH: {command}");
+        return false;
+    }
+
+    private static bool RequireAnyCommandAvailable(params string[] commands)
+    {
+        if (commands.Any(CommandAvailable)) return true;
+        if (Environment.GetEnvironmentVariable("ZIPLANG_REQUIRE_ALL_RUNTIMES") == "1")
+            Assert.Fail($"CI runtime prerequisite missing from PATH: {string.Join(" or ", commands)}");
+        return false;
     }
 
     private static bool CommandAvailable(string command)
@@ -552,12 +681,13 @@ public sealed class ZipLangV03RuntimeTests
 
     private static string CreateDoeaklandRegistry(int timeoutSeconds = 30, bool shell = false) => $$"""
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
+      "version": "0.202",
       "registry": "Doeakland",
       "languages": [{
         "id": "python",
         "displayName": "Python",
-        "status": "experimental",
+        "status": "supported",
         "upstream": {
           "repository": "https://github.com/python/cpython",
           "branch": "main",
@@ -570,12 +700,13 @@ public sealed class ZipLangV03RuntimeTests
             "macos": ["python3", "python"]
           },
           "arguments": ["-c", "{code}"],
-          "automaticInstall": false
+          "automaticInstall": false,
+          "sourceTransport": "argument"
         },
         "ziplang": {
           "syntax": "calcutol:python(code)",
           "minimumVersion": "0.3.0",
-          "adapterStatus": "experimental"
+          "adapterStatus": "supported"
         },
         "execution": {
           "mode": "local-child-process",
@@ -583,7 +714,11 @@ public sealed class ZipLangV03RuntimeTests
           "timeoutSeconds": {{timeoutSeconds}},
           "captures": ["stdout", "stderr"],
           "supportsCancellation": true,
-          "inheritsUserPermissions": true
+          "inheritsUserPermissions": true,
+          "maxSourceBytes": 65536,
+          "maxOutputBytesPerStream": 1048576,
+          "outputEncoding": "utf-8",
+          "workingDirectory": "project"
         },
         "documentation": "https://github.com/idkshdcs/doeakland/blob/main/adapters/python/README.md"
       }]

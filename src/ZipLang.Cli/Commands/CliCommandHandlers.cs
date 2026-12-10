@@ -1,3 +1,5 @@
+using ZipLang.Runtime;
+
 internal static class CliCommandHandlers
 {
     internal static async Task<int> ZipAsync(string[] args)
@@ -34,10 +36,21 @@ internal static class CliCommandHandlers
         if (!File.Exists(file)) throw new FileNotFoundException($"Không tìm thấy file: {file}");
 
         var fullPath = Path.GetFullPath(file);
+        var source = await File.ReadAllTextAsync(fullPath);
+        if (command == "run" && ZipLangV03Runtime.IsV03Source(source))
+        {
+            using var monitor = new ZipLangSourceMonitor(fullPath);
+            new ZipLangV03Runtime().Execute(source, cancellationToken: monitor.Token, fileName: fullPath);
+            return 0;
+        }
+
+        if (ZipLangV03Runtime.IsV03Source(source))
+            throw new InvalidOperationException("ZipLang 0.3.0 runtime source is executable with 'ziplang run'; declarative UI build targets remain on the compatible 0.2 project pipeline.");
+
         await ZipLangSyntax.CheckAsync(fullPath);
         var result = await new ZipLangInterpreter().ExecuteAsync(fullPath, Value(args, "--target") ?? "both");
 
-        if (command == "run") Console.WriteLine("✓ Đã chạy ZipLang và tạo output.");
+        if (command == "run") Console.WriteLine("✓ Đã chạy ZipLang and generated output.");
         else if (command == "build") Console.WriteLine("✓ Build hoàn tất trong thư mục dist/.");
         else if (command == "pack")
             await ZipLangPacker.PackAsync(Value(args, "--name") ?? result.NameZip, result.NameZip);

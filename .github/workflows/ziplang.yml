@@ -17,13 +17,43 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.x"
+      - name: Install C/C++ toolchain on Linux
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang
+      - name: Install C/C++ toolchain on Windows
+        if: matrix.os == 'windows-latest'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc
+      - name: Verify native compiler availability on macOS
+        if: matrix.os == 'macos-latest'
+        run: |
+          clang --version
+          clang++ --version
       - name: Build CLI
         run: dotnet build src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release
       - name: Preserve caller-owned empty import destination after failure
@@ -36,7 +66,9 @@ jobs:
           if ($failed.ExitCode -eq 0) { throw "Import unexpectedly succeeded for a missing repository." }
           if (!(Test-Path $destination -PathType Container)) { throw "Failed import deleted the caller-owned destination directory." }
           if (@(Get-ChildItem -Force $destination).Count -ne 0) { throw "Failed import left partial files in the caller-owned destination." }
-      - name: Run ZipLang unit tests
+      - name: Run ZipLang unit tests with all six language toolchains required
+        env:
+          ZIPLANG_REQUIRE_ALL_RUNTIMES: "1"
         run: dotnet test tests/ZipLang.Tests/ZipLang.Tests.csproj --configuration Release
       - name: Test registry multi-branch sync and randomized encrypted package
         shell: pwsh
@@ -227,6 +259,40 @@ jobs:
           Set-Content -Path $invalid -Value 'mystery_command "not supported"' -NoNewline
           $bad = Start-Process dotnet -ArgumentList @("run", "--project", "src/ZipLang.Cli/ZipLang.Cli.csproj", "--configuration", "Release", "--no-build", "--", "check", $invalid) -Wait -PassThru -NoNewWindow
           if ($bad.ExitCode -eq 0) { throw "Syntax checker accepted an unsupported command." }
+      - name: Verify ZipLang 0.3.0 is integrated into standard CLI commands
+        shell: pwsh
+        run: |
+          $project = Join-Path $env:RUNNER_TEMP "ziplang-v030-cli-smoke"
+          New-Item -ItemType Directory -Force -Path $project | Out-Null
+          $source = Join-Path $project "main.zl"
+          @(
+            'age-ru: number = 18'
+            'input(age-ru)'
+          ) | Set-Content -Path $source -Encoding utf8
+          $cli = (Resolve-Path "src/ZipLang.Cli/ZipLang.Cli.csproj").Path
+          dotnet run --project $cli --configuration Release --no-build -- check $source
+          if ($LASTEXITCODE -ne 0) { throw "Standard check did not auto-detect typed 0.3 source." }
+          dotnet run --project $cli --configuration Release --no-build -- analyze $source
+          if ($LASTEXITCODE -ne 0) { throw "Standard analyze did not validate typed 0.3 source." }
+          $output = dotnet run --project $cli --configuration Release --no-build -- run $source
+          if ($LASTEXITCODE -ne 0 -or ($output -join "`n") -notmatch "18") { throw "Standard run did not execute typed 0.3 source." }
+          dotnet run --project $cli --configuration Release --no-build -- check (Join-Path $env:GITHUB_WORKSPACE "examples/multilang.zl")
+          if ($LASTEXITCODE -ne 0) { throw "The synchronized six-language ZipLang example did not parse." }
+          $multiProject = Join-Path $env:RUNNER_TEMP "ziplang-multilang-real-registry"
+          New-Item -ItemType Directory -Force -Path $multiProject | Out-Null
+          git clone --depth 1 https://github.com/idkshdcs/doeakland (Join-Path $multiProject ".doeakland")
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE "examples/multilang.zl") (Join-Path $multiProject "main.zl")
+          Push-Location $multiProject
+          try {
+            $multiOutput = "CI" | dotnet run --project $cli --configuration Release --no-build -- run main.zl
+            if ($LASTEXITCODE -ne 0) { throw "One or more Doeakland 0.202 supported adapters failed." }
+            $combined = $multiOutput -join [Environment]::NewLine
+            foreach ($language in @("Python adapter ready", "Node.js adapter ready", "Java adapter ready", "C adapter ready", "C++ adapter ready", "Go adapter ready")) {
+              if (!$combined.Contains($language)) { throw "Missing adapter output: $language" }
+            }
+          } finally {
+            Pop-Location
+          }
       - name: Smoke test localhost and authenticated Wi-Fi preview
         shell: pwsh
         run: |
@@ -368,6 +434,7 @@ jobs:
           PY
           dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-Actions-Test.zip
           test -s ZipLang-Actions-Test.zip
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" verify ZipLang-Actions-Test.zip --require-manifest
           # Repacking to the same destination must not include the previous output
           # or its web copy inside the new archive.
           dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-Actions-Test.zip
@@ -431,6 +498,7 @@ jobs:
           after="$(sha256sum "$output_dir/project.zip" | cut -d' ' -f1)"
           test "$before" = "$after"
           dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" zip "$source_dir" --output "$output_dir/project.zip" --force
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" verify "$output_dir/project.zip" --require-manifest
           python3 - "$output_dir/project.zip" <<'PY'
           import sys, zipfile, io
           with zipfile.ZipFile(sys.argv[1]) as archive:
