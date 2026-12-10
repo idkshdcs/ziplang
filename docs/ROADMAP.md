@@ -55,7 +55,7 @@ See [ECOSYSTEM_ARCHITECTURE.md](ECOSYSTEM_ARCHITECTURE.md) for boundaries, trust
 - [x] Implement `ru` selective local .zl module resolution and loading.
 - [ ] Specify module versioning, dependency resolution, cross-module exports, caching, lifetime, and unloading.
 - [x] Add safe cancellation checkpoints.
-- [x] Watch the active main source file and stop execution safely when it changes; do not silently restart.
+- [x] Watch the active main source and each loaded module while it executes; stop safely when a watched file changes and do not silently restart.
 - [x] Add source, module-count, output, and process-time limits with deterministic temporary-file cleanup.
 - [ ] Benchmark startup, peak memory, allocations, and throughput against documented workloads.
 
