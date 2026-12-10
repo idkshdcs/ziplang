@@ -26,8 +26,14 @@ jobs:
       - name: Build ZipLang CLI
         run: dotnet build src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release
 
+      - name: Start loopback-only mock license issuer
+        run: python3 .github/scripts/mock-key-issuer.py > /tmp/ziplang-mock-issuer.log 2>&1 &
+
       - name: Create a tiny sample project and ZIP it with ZipLang
         shell: bash
+        env:
+          PRODUCT_KEY_ISSUER_URL: http://127.0.0.1:8765
+          ZIPLANG_LICENSE_TOKEN: ci-only-test-token
         run: |
           mkdir -p /tmp/ziplang-test
           cp examples/github-zip-test.zl /tmp/ziplang-test/main.zl
