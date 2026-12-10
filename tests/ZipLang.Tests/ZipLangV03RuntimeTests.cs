@@ -425,7 +425,7 @@ public sealed class ZipLangV03RuntimeTests
     public void CalcutolRejectsUnknownLanguageDuringValidation()
     {
         var error = Assert.Throws<ZipLangParseException>(() =>
-            ZipLangV03Runtime.Validate("""calcutol:rust("println!(\\"not supported\\")")"""));
+            ZipLangV03Runtime.Validate("""calcutol:rust("println!(\"not supported\")")"""));
         Assert.Contains("Unsupported calcutol language 'rust'", error.Message);
     }
 
