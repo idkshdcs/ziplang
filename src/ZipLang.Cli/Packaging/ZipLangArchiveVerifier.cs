@@ -109,12 +109,12 @@ public static class ZipLangArchiveVerifier
     {
         var normalized = name.Replace('\\', '/');
         if (string.IsNullOrWhiteSpace(normalized) ||
-            normalized.StartsWith('/', StringComparison.Ordinal) ||
+            normalized.StartsWith("/", StringComparison.Ordinal) ||
             (normalized.Length >= 2 && char.IsLetter(normalized[0]) && normalized[1] == ':') ||
             normalized.Contains('\0'))
             throw new InvalidDataException($"Unsafe ZIP entry path: {name}");
 
-        var path = normalized.EndsWith('/', StringComparison.Ordinal)
+        var path = normalized.EndsWith("/", StringComparison.Ordinal)
             ? normalized[..^1]
             : normalized;
         var parts = path.Split('/');
