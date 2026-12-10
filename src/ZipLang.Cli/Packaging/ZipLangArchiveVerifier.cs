@@ -105,7 +105,7 @@ public static class ZipLangArchiveVerifier
         return new ZipLangArchiveVerification(archive.Entries.Count, totalBytes, true, verified.Count);
     }
 
-    private static string ValidateEntryName(string name)
+    internal static string ValidateEntryName(string name)
     {
         var normalized = name.Replace('\\', '/');
         if (string.IsNullOrWhiteSpace(normalized) ||
@@ -120,10 +120,24 @@ public static class ZipLangArchiveVerifier
         var parts = path.Split('/');
         if (parts.Length == 0 || parts.Any(part =>
                 part.Length == 0 || part is "." or ".." ||
-                part.Any(char.IsControl)))
-            throw new InvalidDataException($"Unsafe ZIP entry path: {name}");
+                part.EndsWith(' ') || part.EndsWith('.') ||
+                part.Contains(':') || part.Any(char.IsControl) ||
+                part.Any(character => "<>\"|?*".Contains(character)) ||
+                IsWindowsReservedName(part)))
+            throw new InvalidDataException($"Unsafe or non-portable ZIP entry path: {name}");
 
         return normalized;
+    }
+
+    private static bool IsWindowsReservedName(string segment)
+    {
+        var stem = segment.Split('.')[0];
+        if (stem.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("NUL", StringComparison.OrdinalIgnoreCase))
+            return true;
+        return Regex.IsMatch(stem, "^(COM|LPT)[1-9]$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
     private static void VerifyManifest(byte[] bytes, IReadOnlyDictionary<string, VerifiedEntry> archiveEntries)
