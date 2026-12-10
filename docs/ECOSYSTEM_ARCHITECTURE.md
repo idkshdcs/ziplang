@@ -118,20 +118,21 @@ Owns local secrets, permissions, and optional remote identity:
 - Treat downloaded manifests and modules as untrusted until integrity and compatibility checks pass.
 - A public keyword such as `tokenprivate-active` is not a secret; security must come from cryptographic credentials and server-side validation.
 
-#### Monthly token concept — design only
+#### Product-scoped monthly key — design only
 
-The proposed remote token is intended for authenticated network capabilities, not for local language execution or ZIP creation. The requested display format is a 15-character alphanumeric segment, a hyphen, then a segment containing digits and symbols only. Tokens are intended to expire after one month.
+The new key is required for Doeakland-native language/runtime features and Doeakland use integrated into ZipLang. It is not required by ZipLang's existing calcutor:<language>(...) path. Each key is scoped to exactly one product (zipland or doeakland) and expires one month after server issuance. The issuer records the public IP it observes and binds the key to the installation identity; IP changes require an explicit recovery/rebind flow.
 
-The `.zlp` reset flow is a separate declarative control file, not arbitrary Batch/C++ execution. Its proposed header is `@zipland-echo`, followed by explicit ZipLang operations for `zipland`, `reset token`, `token active`, and `network`. The reset directive may accept a token supplied at run time; a real token must never be committed to the repository or embedded in a public example.
+The initial CLI contract is createkey --zipland, createkey --doeakland, and resetkey --cd <canonical-repository-url>. The reset URL selects one of the two official product repositories; it must never cause arbitrary repository code to execute. The primary ZipLang repository is intended to publish a double-clickable summer.cmd launcher that opens a persistent CMD window and delegates verification to the official CLI and credential store.
 
-The requested rotation behavior is that the old token is revoked when reset begins and the new token becomes active only after the replacement is safely stored. Because immediate revocation can otherwise lock a user out if the process or network fails, implementation requires a separately authenticated recovery/bootstrap path. The progress UI, 20-second completion window, and one-time copy display are UX requirements to validate, not security controls.
+A reset must authenticate the existing installation/recovery identity, obtain and verify a signed replacement, store it atomically, and only then retire the previous credential. A failed network request must not destroy the last usable credential. While a protected session is active, protected operations must be blocked no later than 10 seconds after expiry. Expiry must not delete local data.
 
 No token service or `.zlp` reset command is claimed to exist yet. The design must be reviewed and tested before implementation.
 
 ## Trust boundaries and non-negotiable rules
 
-- Local language execution, local project editing, and ZIP packaging must not require a monthly token.
-- A token expiry may block only the remote service that requires that token.
+- Existing ZipLang calcutor calls and the existing local project/ZIP compatibility path do not require a Doeakland key.
+- Doeakland-native language/runtime features and the new ZipLang-to-Doeakland path require a valid Doeakland-scoped key.
+- A key for one product never authorizes the other.
 - Network loss must not corrupt local projects or delete the last usable local runtime.
 - GitHub import downloads project content; it does not install ZipLang or execute imported scripts.
 - On-demand module retrieval must verify a signed or otherwise trusted manifest and module digest before loading.
@@ -151,7 +152,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 | v0.3 orchestration runtime | Experimental opt-in interpreter; typed variables, Python adapter, and local Doeakland registry consumption are staged | Stabilize semantics and compatibility before default use |
 | `ru` module loading | Experimental local `.zl` loader with path guards and limits | Versioned resolver, verified cache, lifecycle |
 | AI interface | CLI can be invoked by automation | Stable structured interface with least privilege |
-| Monthly token and `.zlp` rotation | Design discussion only | Optional remote identity with safe recovery |
+| Monthly product key, createkey, resetkey, and summer.cmd | Interface/security contract only; issuer and CLI auth handlers are not shipped | Signed product-scoped key, IP/installation binding, one-month expiry, 10-second enforcement, safe renewal |
 | On-demand GitHub modules | Design target | Bootstrap, integrity checks, pinning, cache, offline reuse |
 
 ## Migration strategy
