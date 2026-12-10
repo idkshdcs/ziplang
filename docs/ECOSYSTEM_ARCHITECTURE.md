@@ -8,7 +8,7 @@ ZipLang is not defined by ZIP creation. ZIP packaging remains a useful built-in 
 
 1. **One ecosystem, two primary audiences.** Humans and AI agents use the same documented language, runtime, project formats, and safe tools. AI is an interface/client, not a required service or hidden runtime dependency.
 2. **Local execution by default.** Language execution, project work, and ZIP creation run locally; entitlement-gated commands still require online key validation. Offline entitlement mode is not implemented.
-3. **Network is an optional capability.** GitHub access, remote module retrieval, community services, and account/token validation may require a connection. Their failure must not disable offline local development.
+3. **Network use is explicit.** GitHub access, remote module retrieval, community services, and product-key validation use the network. Protected commands fail closed if the issuer is unavailable; local files are not uploaded unless the user requests it.
 4. **Open and inspectable.** Syntax, file formats, module manifests, security boundaries, and build steps are documented. No security guarantee may depend on keeping public syntax secret.
 5. **Incremental compatibility.** Existing project-description files and working ZIP/import behavior are preserved while the general-purpose language and ecosystem services are built in tested stages.
 6. **Evidence before claims.** Performance, low memory use, security, and platform support are measured in repeatable tests before being advertised.
