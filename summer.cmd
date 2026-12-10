@@ -25,9 +25,16 @@ if errorlevel 1 (
 )
 
 echo.
+echo Checking the installed ZipLang entitlement (online issuer required)...
+ziplang key status
+if errorlevel 1 echo ZipLang key is not currently valid or the issuer is unavailable.
+echo.
+echo Doeakland entitlement status:
+where doeakland >nul 2>&1
+if not errorlevel 1 doeakland key status
+if errorlevel 1 echo Doeakland CLI not found or its key is not valid.
+echo.
 echo This launcher keeps CMD open for interactive commands.
-echo Key validation is not connected in this launcher version.
-echo Do not treat a local key file's presence as proof of a valid entitlement.
 echo.
 echo Type "exit" when you want to close this window.
 echo.
