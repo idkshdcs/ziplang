@@ -6,7 +6,7 @@
 
 **ZipLang** is an open-source, local-first developer environment and code orchestrator for humans and AI tools. It provides a compact `.zl` control layer, project/runtime tools, and no-shell adapters that can delegate code to installed languages such as Python, Node.js, Java, C, C++, and Go. It does not need to replace every language with a separate general-purpose language of its own. ZIP creation remains a built-in offline capability, not the whole product.
 
-> Current implementation status: **ZipLang 0.3.1**. The release promotes the typed `.zl` runtime into the standard `check`, `analyze`, and `run` commands while preserving the existing declarative 0.2 project workflow. The runtime uses a single Doeakland 0.202 adapter host for Python, Node.js, Java, C, C++, and Go. Newly packed ZIPs include a SHA-256 manifest and can be verified strictly. Cross-module exports, package-backed resolution, the AI interface, and monthly token/`.zlp` reset system remain future work.
+> Current implementation status: **ZipLang 0.3.1**. The release promotes the typed `.zl` runtime into the standard `check`, `analyze`, and `run` commands while preserving the existing declarative 0.2 project workflow. The runtime uses a single Doeakland 0.202 adapter host for Python, Node.js, Java, C, C++, and Go. Newly packed ZIPs include a SHA-256 manifest and can be verified strictly. Cross-module exports, package-backed resolution, and the AI interface remain future work. A separate Doeakland language/runtime path and one-month product-scoped key system are specified in this PR but are not yet shipped.
 
 > Product direction and boundaries: read the [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md), [ecosystem roadmap](docs/ROADMAP.md), and [language design draft](docs/LANGUAGE_DESIGN_V0.3.md). Existing local ZIP and project workflows must remain usable offline.
 
@@ -465,3 +465,32 @@ MIT. See [LICENSE](LICENSE).
 ## Windows Portable CLI
 
 Want to use ZipLang without installing the .NET SDK? See [Windows Portable CLI](docs/WINDOWS_PORTABLE.md) for the self-contained Windows x64 build and download instructions.
+
+
+## Doeakland language integration and monthly key
+
+ZipLang keeps its own .zl language and legacy calcutor:<language>(...) adapter syntax. Doeakland is the independent language foundation used for the new language/runtime path; it does not replace existing ZipLang syntax.
+
+**Execution boundary:**
+
+| Path | Languages / behavior | Monthly key |
+|---|---|---|
+| Existing ZipLang calcutor | Python, Node.js, Java, C, C++, Go through the existing adapter registry | Not required |
+| Doeakland language/runtime | Doeakland syntax, direct Python, Windows Batch, PowerShell | Doeakland-scoped key required |
+| ZipLang's Doeakland integration | Opt-in use of Doeakland syntax/runtime from a ZipLang project | Doeakland-scoped key required |
+
+Existing calcutor calls are not silently rerouted, and this PR does not change their compatibility or execution permissions. Batch and PowerShell are direct Doeakland runtimes, not calcutor adapters. Batch is Windows-only and invokes cmd.exe; PowerShell requires pwsh or powershell.exe. These direct process launches inherit the user's OS permissions unless a separately supported sandbox is used.
+
+The monthly key contract is one product per key and one month of validity. The intended commands are:
+
+~~~cmd
+createkey --zipland
+createkey --doeakland
+
+resetkey --cd https://github.com/idkshdcs/ziplang
+resetkey --cd https://github.com/idkshdcs/doeakland
+~~~
+
+The key service binds issuance to the requesting installation and the public IP observed by the service. IP changes require an explicit rebind/recovery flow. Protected Doeakland features must stop no later than 10 seconds after expiry while active; the expiry must not delete user files. summer.cmd is the planned double-clickable CMD launcher in this repository. It must use the official CLI/credential-store API and must not treat the presence of a local plaintext file as proof of a valid key.
+
+**Implementation status:** this PR records the accepted interface and security contract. It does not claim a production key issuer, renewal service, auth CLI commands, or a working summer.cmd key validator. Existing ZipLang local project and ZIP workflows remain usable; the Doeakland token gate applies to the new Doeakland path, not the legacy calcutor adapter path. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md) and [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md).
