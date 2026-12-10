@@ -70,8 +70,11 @@ internal static class ZipLangPacker
                         source.Equals(tempZip, PathComparison) ||
                         (webZipPath is not null && source.Equals(webZipPath, PathComparison)))
                         continue;
-                    if (normalized.Equals(ZipLangArchiveVerifier.ManifestPath, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException($"The path '{ZipLangArchiveVerifier.ManifestPath}' is reserved for the ZipLang integrity manifest.");
+                    var manifestPath = ZipLangArchiveVerifier.ManifestPath;
+                    if (normalized.Equals("META-INF", StringComparison.OrdinalIgnoreCase) ||
+                        normalized.Equals(manifestPath, StringComparison.OrdinalIgnoreCase) ||
+                        normalized.StartsWith(manifestPath + "/", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException($"The path '{normalized}' conflicts with the reserved ZipLang integrity manifest location.");
                     if (!archiveNames.Add(normalized))
                         throw new InvalidDataException($"Two source files map to the same portable ZIP path: {normalized}");
 
