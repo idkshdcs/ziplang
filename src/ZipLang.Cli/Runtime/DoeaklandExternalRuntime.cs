@@ -29,7 +29,7 @@ internal static class DoeaklandExternalRuntime
                 _ => "source.txt"
             });
             var outputPath = Path.Combine(tempRoot, OperatingSystem.IsWindows() ? "program.exe" : "program");
-            if (language != "nodejs")
+            if (language is not ("nodejs" or "python"))
                 File.WriteAllText(sourcePath, code, new UTF8Encoding(false));
 
             var deadline = DateTime.UtcNow.AddSeconds(adapter.TimeoutSeconds);
@@ -38,6 +38,9 @@ internal static class DoeaklandExternalRuntime
             ProcessResult result;
             switch (language)
             {
+                case "python":
+                    result = RunWithFallback(executables, new[] { "-c", code }, workingDirectory, deadline, cancellationToken);
+                    break;
                 case "nodejs":
                     result = Run(primary, new[] { "-e", code }, workingDirectory, deadline, cancellationToken);
                     break;
@@ -209,7 +212,8 @@ internal static class DoeaklandExternalRuntime
 
         using var document = JsonDocument.Parse(File.ReadAllText(registryPath), new JsonDocumentOptions { MaxDepth = 16 });
         var root = document.RootElement;
-        if (root.GetProperty("schemaVersion").GetInt32() != 1 ||
+        if (root.GetProperty("schemaVersion").GetInt32() != 2 ||
+            RequiredString(root, "version") != "0.202" ||
             root.GetProperty("registry").GetString() != "Doeakland" ||
             !root.TryGetProperty("languages", out var languages) ||
             languages.ValueKind != JsonValueKind.Array || languages.GetArrayLength() > 128)
@@ -230,6 +234,7 @@ internal static class DoeaklandExternalRuntime
 
         var expected = language switch
         {
+            "python" => ("https://github.com/python/cpython", "main", new[] { "-c", "{code}" }),
             "nodejs" => ("https://github.com/nodejs/node", "main", new[] { "-e", "{code}" }),
             "java" => ("https://github.com/openjdk/jdk", "master", new[] { "{source}" }),
             "c" => ("https://github.com/gcc-mirror/gcc", "master", new[] { "{source}", "-o", "{output}" }),
@@ -239,8 +244,8 @@ internal static class DoeaklandExternalRuntime
         };
 
         var status = RequiredString(entry, "status");
-        if (status is not ("experimental" or "supported"))
-            throw new InvalidDataException($"Doeakland {language} adapter is not executable.");
+        if (status != "supported")
+            throw new InvalidDataException($"Doeakland {language} adapter is not supported by this runtime.");
         var upstream = entry.GetProperty("upstream");
         var repository = RequiredString(upstream, "repository");
         var branch = RequiredString(upstream, "branch");
@@ -251,7 +256,8 @@ internal static class DoeaklandExternalRuntime
 
         var ziplang = entry.GetProperty("ziplang");
         if (RequiredString(ziplang, "syntax") != $"calcutol:{language}(code)" ||
-            RequiredString(ziplang, "adapterStatus") is not ("experimental" or "supported"))
+            RequiredString(ziplang, "adapterStatus") != "supported" ||
+            RequiredString(ziplang, "minimumVersion") != "0.3.0")
             throw new InvalidDataException($"Doeakland {language} ZipLang adapter metadata is unsupported.");
         _ = RequiredString(entry, "documentation");
 
@@ -267,6 +273,7 @@ internal static class DoeaklandExternalRuntime
             .Select(x => x.GetString() ?? "").ToArray();
         var allowed = language switch
         {
+            "python" => OperatingSystem.IsWindows() ? new[] { "python" } : new[] { "python3", "python" },
             "nodejs" => new[] { "node" },
             "java" => new[] { "java" },
             "go" => new[] { "go" },
