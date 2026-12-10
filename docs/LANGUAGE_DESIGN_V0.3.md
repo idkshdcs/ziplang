@@ -4,7 +4,7 @@
 **Baseline:** ZipLang 0.3.0  
 **Target:** The next general-purpose language layer, developed without breaking existing project-description files.
 
-This document records the language direction discussed for ZipLang. Features explicitly marked experimental are available only through the opt-in v0.3 runtime; other entries remain design targets.
+This document records the ZipLang 0.3.0 language contract. Items listed as implemented describe the supported language subset; candidates and future-work items are not promised syntax.
 
 ## 1. Design principles
 
@@ -65,7 +65,7 @@ input(name-ru)
 - output(...) prompts and reads a value.
 - Both use parentheses. String literals use quotes; expressions can be accepted as arguments once expression parsing is implemented.
 
-The existing 0.2.2 UI directive input "Placeholder" and project setting output = "web" remain in the legacy parser. The CLI auto-detects typed v0.3 source for `ziplang check` and `ziplang run`; existing declarative project files remain on the legacy project pipeline.
+The existing 0.2 UI directive input "Placeholder" and project setting output = "web" remain in the legacy parser. The CLI auto-detects typed v0.3 source for `ziplang check` and `ziplang run`; existing declarative project files remain on the legacy project pipeline.
 
 ### 2.4 Repetition and range
 
@@ -77,7 +77,7 @@ rep {
 
 - The body is authored once.
 - riot supplies an inclusive range.
-- The runtime executes the body for each range value in the current experimental interpreter.
+- The runtime executes the body for each range value in ZipLang 0.3.0.
 - The range controls the iteration count and the body is written once. The built-in iteration value and its scope still need a finalized public spelling; do not invent a public variable name in the implementation.
 
 ### 2.5 Resource utilization
@@ -159,22 +159,24 @@ ZipLang should combine selected engineering ideas, not embed three language runt
 
 These are architectural targets. They do not claim that ZipLang currently outperforms Python, C++, Java, or Node.js.
 
-## 5. Implementation sequence
+## 5. Implementation status
 
-1. Keep the 0.2.2 declarative parser and interpreter behavior stable.
-2. Finalize remaining grammar decisions: loop counter name/scope, ru path grammar and lifetime, inclusive range boundaries, and operator set. Variable declarations and references both use the full name-ru spelling.
-3. Add lexer support and source-location tests for the -ru identifier suffix and :} marker.
-4. Add AST nodes and parser tests for declarations, calls, conditions, and rep ... :} riot ....
-5. Expand the implemented semantic validation for required -ru declarations, duplicate declarations, use-before-declaration, and source-located ZipLang diagnostics.
-6. Implement expression evaluation and a small interpreter for the new language subset.
-7. Extend the experimental local `ru` loader with explicit exports, package-backed resolution, and lifetime tests.
-8. Add safe source-change cancellation and cross-platform tests.
-9. The 0.3.0 CLI now routes typed source through `ziplang run` and keeps a compatibility path for existing declarative 0.2 project files.
+The following capabilities are implemented in ZipLang 0.3.0:
 
-Every feature must have Windows and Ubuntu tests before it is described as supported. Do not claim lower RAM usage until measured against a documented workload and baseline.
+- [x] Preserve the declarative 0.2 project parser and interpreter as a compatibility path.
+- [x] Lex and parse typed declarations, suffixed variable references, console calls, conditions, repetition blocks, local module calls, and foreign adapter calls.
+- [x] Enforce explicit types, the mandatory -ru suffix, duplicate declaration checks, use-before-declaration checks, and source-located diagnostics.
+- [x] Execute the supported expression and control-flow subset through the 0.3 runtime.
+- [x] Load local .zl modules with path, traversal, symlink, cycle, size, and module-count protections.
+- [x] Delegate Python, Node.js, Java, C, C++, and Go through the Doeakland 0.202 registry and one no-shell child-process host.
+- [x] Auto-detect typed source in the standard ziplang check, analyze, and run commands.
+- [x] Run required language integration tests on Linux, Windows, and macOS CI runners.
 
+Remaining language work includes cross-module variable exports, package-backed resolution, named component selection, explicit module unloading, broader standard-library support, and richer data structures/functions. These remain future work and are not part of the supported 0.3.0 syntax contract.
 
-## 2.6 Explicit types and external language adapters
+Do not claim lower memory usage or higher performance than other languages until measured against documented workloads and baselines.
+
+## 5.1 Explicit types and external language adapters
 
 Variable declarations use an explicit type annotation:
 
@@ -185,7 +187,7 @@ active-ru: boolean = true
 payload-ru: any = "text or another supported value"
 ~~~
 
-The runtime validates the assigned value against the declared type. The current supported types are `number`, `string`, `boolean`, and `any`.
+The runtime validates the assigned value against the declared type. The supported types are `number`, `string`, `boolean`, and `any`.
 
 ZipLang delegates explicitly marked snippets to locally installed external runtimes:
 
