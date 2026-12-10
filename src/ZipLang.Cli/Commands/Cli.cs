@@ -117,7 +117,7 @@ static class Cli
                     return 0;
                 case "sync":
                     await ZipLangRegistry.SyncAsync(); return 0;
-                case "key":
+                case "project-key":
                     await ZipLangRegistry.ShowKeyAsync(); return 0;
                 case "secure-pack":
                     if (args.Length != 3) throw new ArgumentException("Usage: ziplang secure-pack <input.zip> <output.zlp>");
