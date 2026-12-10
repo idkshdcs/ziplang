@@ -504,7 +504,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         if (!RequireCommandAvailable("java")) return;
         RunExternalLanguage("java", "https://github.com/openjdk/jdk", "master",
-            new[] { "java" }, new[] { "{source}" },
+            new[] { "java" }, new[] { "-Dfile.encoding=UTF-8", "{source}" },
             """calcutol:java("class Main { public static void main(String[] args) { System.out.println(\"hello from Java\"); } }")""",
             "hello from Java");
     }
