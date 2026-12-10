@@ -198,7 +198,7 @@ internal static class ProductKeyClient
                 {
                     while (true)
                     {
-                        await Task.Delay(TimeSpan.FromSeconds(10));
+                        await Task.Delay(TimeSpan.FromMinutes(5));
                         try { await VerifyAsync(product, token); }
                         catch (Exception ex)
                         {
