@@ -278,6 +278,21 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or ($output -join "`n") -notmatch "18") { throw "Standard run did not execute typed 0.3 source." }
           dotnet run --project $cli --configuration Release --no-build -- check (Join-Path $env:GITHUB_WORKSPACE "examples/multilang.zl")
           if ($LASTEXITCODE -ne 0) { throw "The synchronized six-language ZipLang example did not parse." }
+          $multiProject = Join-Path $env:RUNNER_TEMP "ziplang-multilang-real-registry"
+          New-Item -ItemType Directory -Force -Path $multiProject | Out-Null
+          git clone --depth 1 https://github.com/idkshdcs/doeakland (Join-Path $multiProject ".doeakland")
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE "examples/multilang.zl") (Join-Path $multiProject "main.zl")
+          Push-Location $multiProject
+          try {
+            $multiOutput = "CI" | dotnet run --project $cli --configuration Release --no-build -- run main.zl
+            if ($LASTEXITCODE -ne 0) { throw "One or more Doeakland 0.202 supported adapters failed." }
+            $combined = $multiOutput -join [Environment]::NewLine
+            foreach ($language in @("Python adapter ready", "Node.js adapter ready", "Java adapter ready", "C adapter ready", "C++ adapter ready", "Go adapter ready")) {
+              if (!$combined.Contains($language)) { throw "Missing adapter output: $language" }
+            }
+          } finally {
+            Pop-Location
+          }
       - name: Smoke test localhost and authenticated Wi-Fi preview
         shell: pwsh
         run: |
