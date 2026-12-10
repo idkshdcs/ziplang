@@ -152,7 +152,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 | v0.3 orchestration runtime | Experimental opt-in interpreter; typed variables, Python adapter, and local Doeakland registry consumption are staged | Stabilize semantics and compatibility before default use |
 | `ru` module loading | Experimental local `.zl` loader with path guards and limits | Versioned resolver, verified cache, lifecycle |
 | AI interface | CLI can be invoked by automation | Stable structured interface with least privilege |
-| Monthly product key, createkey, resetkey, and summer.cmd | Interface/security contract only; issuer and CLI auth handlers are not shipped | Signed product-scoped key, IP/installation binding, one-month expiry, 10-second enforcement, safe renewal |
+| Monthly product key, createkey, resetkey, and summer.cmd | Interface/security contract only; issuer and CLI auth handlers are not shipped | Product-scoped signed key, IP/installation binding, 30-day expiry, five-minute online heartbeat, fail-closed validation, safe renewal |
 | On-demand GitHub modules | Design target | Bootstrap, integrity checks, pinning, cache, offline reuse |
 
 ## Migration strategy
