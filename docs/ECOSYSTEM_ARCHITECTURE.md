@@ -76,7 +76,7 @@ Owns modules and reusable capabilities:
 
 - `ru` resolves only requested resources; it is not a synonym for loading an entire package.
 - Module manifests are versioned and declare dependencies, entry points, supported runtime versions, and cryptographic digests.
-- Verified modules are cached locally and can be reused offline.
+- Verified modules are cached locally and can be reused without another module download; protected execution still requires online entitlement validation.
 - Duplicate resolution, version pinning, cache invalidation, module lifetime, and unload behavior are deterministic.
 - Community packages are treated as untrusted source. Installation never runs arbitrary package scripts automatically.
 
