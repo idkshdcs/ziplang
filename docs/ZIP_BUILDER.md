@@ -86,6 +86,6 @@ After creating or receiving a ZIP, inspect it with:
 ziplang verify "C:\Exports\My Project.zip"
 ```
 
-New ZIPs include `META-INF/ziplang-manifest.json`, containing the SHA-256 digest and byte length of every packaged file. The verifier checks path traversal, duplicate names (case-insensitively), symbolic links, decompression, entry and total size limits, and every manifest digest. Use `--require-manifest` to reject legacy archives that do not contain a ZipLang integrity manifest.
+New ZIPs include `META-INF/ziplang-manifest.json`, containing the SHA-256 digest and byte length of every packaged file. CLI project packaging, folder ZIP creation, and Workspace export all use the same manifest-aware packer, so they share the same ignore rules and integrity format. The verifier checks path traversal, duplicate names (case-insensitively), symbolic links, decompression, entry and total size limits, and every manifest digest. Use `--require-manifest` to reject legacy archives that do not contain a ZipLang integrity manifest.
 
 A successful result reports the entry count, total uncompressed size, and manifest verification status. Legacy archives without a manifest can still receive a structural/readability check, but are not SHA-256 manifest-verified. A manifest is an integrity check, not a publisher signature, malware scan, or proof that the archive is trustworthy. Only extract archives from sources you trust.
