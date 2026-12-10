@@ -99,9 +99,11 @@ static class Cli
                 case "verify":
                 {
                     if (args.Length is < 2 or > 3 ||
-                        (args.Length == 3 && args[2] != "--require-manifest"))
-                        throw new ArgumentException("Usage: ziplang verify <archive.zip> [--require-manifest]");
-                    var result = ZipLangArchiveVerifier.Verify(args[1], requireManifest: args.Contains("--require-manifest", StringComparer.Ordinal));
+                        (args.Length == 3 && args[2] is not ("--require-manifest" or "--allow-legacy")))
+                        throw new ArgumentException("Usage: ziplang verify <archive.zip> [--allow-legacy]");
+                    var requireManifest = !args.Contains("--allow-legacy", StringComparer.Ordinal) ||
+                        args.Contains("--require-manifest", StringComparer.Ordinal);
+                    var result = ZipLangArchiveVerifier.Verify(args[1], requireManifest);
                     Console.WriteLine($"✓ ZIP verified: {Path.GetFullPath(args[1])}");
                     Console.WriteLine($"  Entries: {result.EntryCount}");
                     Console.WriteLine($"  Uncompressed size: {FormatBytes(result.UncompressedBytes)}");
@@ -176,6 +178,7 @@ static class Cli
   ziplang branch add <file> <branch> <source-path>  Gán một file vào branch riêng
   ziplang branch list               Liệt kê mapping file/branch
   ziplang sync                      Tải từng file từ branch đã chọn
+  ziplang registry verify          Verify the complete Doeakland 0.202 adapter contract
   ziplang registry set <url>        Đổi GitHub registry
   ziplang ui components            Liệt kê UI components tích hợp
   ziplang ui theme list             Liệt kê theme có sẵn
@@ -200,7 +203,7 @@ static class Cli
   ziplang build main.zl --target web|desktop|both
   ziplang pack [file.zl] --name MyProject.zip
   ziplang zip <folder> [--output file.zip] [--force]  Create a ZIP without a .zl file
-  ziplang verify <archive.zip> [--require-manifest]  Verify ZIP paths, content, and SHA-256 manifest
+  ziplang verify <archive.zip> [--allow-legacy]  Strictly verify ZIP paths, content, and SHA-256 manifest
   ziplang use <github-url> [dir] [--template] Import a GitHub branch; extract language starter files
   ziplang import <github-url> [dir] Alias of use (no git required)
   ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file
