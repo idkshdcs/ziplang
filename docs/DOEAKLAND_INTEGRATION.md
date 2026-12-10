@@ -1,6 +1,6 @@
 # Doeakland language integration
 
-Doeakland is the catalog and integration home for language adapters and reusable code snippets. ZipLang consumes the catalog as **data**; it never treats registry fields as scripts, shell commands, or installer instructions.
+Doeakland currently provides the language-adapter catalog, reusable snippets, verified-library tooling, and an explicit Docker sandbox CLI. Its independent language vocabulary is being specified; a complete Doeakland lexer/parser/runtime is not yet part of this integration. ZipLang consumes registry metadata as **data**; it never treats registry fields as scripts, shell commands, or installer instructions.
 
 ## Canonical repositories
 
@@ -58,7 +58,7 @@ Each snippet is delegated to its locally installed runtime/toolchain. Java requi
 
 ## Doeakland sandbox bridge
 
-Doeakland 0.202 also ships a local CLI with Docker-backed execution and verified library creation. Install the Doeakland package from its repository and preload the documented language images before running:
+The Doeakland tooling branch adds a local CLI with Docker-backed execution and verified library creation. Install the Doeakland package from its repository and preload the documented language images before running:
 
 ```sh
 ziplang sandbox run --language python ./main.py
@@ -73,4 +73,4 @@ ZipLang forwards arguments directly to the Doeakland executable without invoking
 
 ## Scope
 
-Doeakland is evolving from a registry/snippet home into the language foundation used by ZipLang. Its library and sandbox tooling are local and do not require an account or paid API. Core ZipLang features and ZIP creation remain local and offline-capable.
+Doeakland's intended direction is an independent language foundation used by ZipLang. Its current library and sandbox tooling are local and do not require an account or paid API. The Doeakland language vocabulary is documented separately; a full parser/runtime and automatic `calcutol` sandbox routing are not claimed here. Core ZipLang features and ZIP creation remain local and offline-capable.
