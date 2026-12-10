@@ -133,11 +133,6 @@ internal static class DoeaklandExternalRuntime
             info.Environment["PYTHONIOENCODING"] = "utf-8";
             info.Environment["PYTHONUTF8"] = "1";
         }
-        if (executable.Equals("java", StringComparison.Ordinal))
-        {
-            var existingOptions = info.Environment.TryGetValue("JAVA_TOOL_OPTIONS", out var options) ? options : "";
-            info.Environment["JAVA_TOOL_OPTIONS"] = (existingOptions + " -Dfile.encoding=UTF-8").Trim();
-        }
 
         using var process = new Process { StartInfo = info };
         try
@@ -253,7 +248,7 @@ internal static class DoeaklandExternalRuntime
         {
             "python" => ("https://github.com/python/cpython", "main", new[] { "-c", "{code}" }),
             "nodejs" => ("https://github.com/nodejs/node", "main", new[] { "-e", "{code}" }),
-            "java" => ("https://github.com/openjdk/jdk", "master", new[] { "{source}" }),
+            "java" => ("https://github.com/openjdk/jdk", "master", new[] { "-Dfile.encoding=UTF-8", "{source}" }),
             "c" => ("https://github.com/gcc-mirror/gcc", "master", new[] { "{source}", "-o", "{output}" }),
             "cpp" => ("https://github.com/gcc-mirror/gcc", "master", new[] { "-std=c++20", "{source}", "-o", "{output}" }),
             "go" => ("https://github.com/golang/go", "master", new[] { "run", "{source}" }),
