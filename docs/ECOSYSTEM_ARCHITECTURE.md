@@ -145,7 +145,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 
 | Area | Current state | Target |
 |---|---|---|
-| CLI and local ZIP tools | Existing implementation and tests | Keep offline, safe, and reliable |
+| CLI and local ZIP tools | Existing implementation and tests | Keep local execution safe and reliable; protected commands require online entitlement validation |
 | GitHub project import | Implemented | Keep separate from runtime installation |
 | Workspace | Local developer UI | Evolve into the human-facing developer surface |
 | Lexer / parser / AST | Foundations and existing declarative parser | Complete a tested general-purpose language pipeline |
