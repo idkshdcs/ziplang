@@ -540,7 +540,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         if (CommandAvailable(command)) return true;
         if (Environment.GetEnvironmentVariable("ZIPLANG_REQUIRE_ALL_RUNTIMES") == "1")
-            Assert.Fail($"CI runtime prerequisite missing from PATH: {command}");
+            Assert.True(false, $"CI runtime prerequisite missing from PATH: {command}");
         return false;
     }
 
@@ -548,7 +548,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         if (commands.Any(CommandAvailable)) return true;
         if (Environment.GetEnvironmentVariable("ZIPLANG_REQUIRE_ALL_RUNTIMES") == "1")
-            Assert.Fail($"CI runtime prerequisite missing from PATH: {string.Join(" or ", commands)}");
+            Assert.True(false, $"CI runtime prerequisite missing from PATH: {string.Join(" or ", commands)}");
         return false;
     }
 
