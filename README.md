@@ -4,7 +4,7 @@
   <img src="assets/brand/ziplang-avatar.svg" alt="ZipLang monochrome avatar" width="180" />
 </p>
 
-**ZipLang** is an open-source, local-first developer environment and code orchestrator for humans and AI tools. It provides a compact `.zl` control layer, project/runtime tools, and safe adapters that can delegate code to installed languages such as Python, Node.js, Java, C, C++, and Go. It does not need to replace every language with a separate general-purpose language of its own. ZIP creation remains a built-in offline capability, not the whole product.
+**ZipLang** is an open-source, local-first developer environment and code orchestrator for humans and AI tools. It provides a compact `.zl` control layer, project/runtime tools, and no-shell adapters that can delegate code to installed languages such as Python, Node.js, Java, C, C++, and Go. It does not need to replace every language with a separate general-purpose language of its own. ZIP creation remains a built-in offline capability, not the whole product.
 
 > Current implementation status: **ZipLang 0.3.0**. The release promotes the typed `.zl` runtime into the standard `check`, `analyze`, and `run` commands while preserving the existing declarative 0.2 project workflow. The runtime uses a single Doeakland 0.202 adapter host for Python, Node.js, Java, C, C++, and Go. Newly packed ZIPs include a SHA-256 manifest and can be verified strictly. Cross-module exports, package-backed resolution, the AI interface, and monthly token/`.zlp` reset system remain future work.
 
