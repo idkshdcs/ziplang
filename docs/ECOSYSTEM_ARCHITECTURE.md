@@ -7,8 +7,8 @@ ZipLang is not defined by ZIP creation. ZIP packaging remains a useful built-in 
 ## Product principles
 
 1. **One ecosystem, two primary audiences.** Humans and AI agents use the same documented language, runtime, project formats, and safe tools. AI is an interface/client, not a required service or hidden runtime dependency.
-2. **Local-first by default.** Core language execution, project work, and ZIP creation must work without a network connection after installation.
-3. **Network is an optional capability.** GitHub access, remote module retrieval, community services, and account/token validation may require a connection. Their failure must not disable offline local development.
+2. **Local execution by default.** Language execution, project work, and ZIP creation run locally; entitlement-gated commands still require online key validation. Offline entitlement mode is not implemented.
+3. **Network use is explicit.** GitHub access, remote module retrieval, community services, and product-key validation use the network. Protected commands fail closed if the issuer is unavailable; local files are not uploaded unless the user requests it.
 4. **Open and inspectable.** Syntax, file formats, module manifests, security boundaries, and build steps are documented. No security guarantee may depend on keeping public syntax secret.
 5. **Incremental compatibility.** Existing project-description files and working ZIP/import behavior are preserved while the general-purpose language and ecosystem services are built in tested stages.
 6. **Evidence before claims.** Performance, low memory use, security, and platform support are measured in repeatable tests before being advertised.
@@ -76,7 +76,7 @@ Owns modules and reusable capabilities:
 
 - `ru` resolves only requested resources; it is not a synonym for loading an entire package.
 - Module manifests are versioned and declare dependencies, entry points, supported runtime versions, and cryptographic digests.
-- Verified modules are cached locally and can be reused offline.
+- Verified modules are cached locally and can be reused without another module download; protected execution still requires online entitlement validation.
 - Duplicate resolution, version pinning, cache invalidation, module lifetime, and unload behavior are deterministic.
 - Community packages are treated as untrusted source. Installation never runs arbitrary package scripts automatically.
 
@@ -90,7 +90,7 @@ Owns the human-facing workflow:
 - ZIP Builder, verification, and safe extraction.
 - GitHub project import and optional on-demand module retrieval.
 
-ZIP creation remains local and offline-capable. Generated project ZIPs are not uploaded to GitHub by default.
+ZIP creation executes locally. Protected ZIP commands require online entitlement validation, and generated project ZIPs are not uploaded to GitHub by default.
 
 ### 5. Doeakland language foundation
 
@@ -118,21 +118,21 @@ Owns local secrets, permissions, and optional remote identity:
 - Treat downloaded manifests and modules as untrusted until integrity and compatibility checks pass.
 - A public keyword such as `tokenprivate-active` is not a secret; security must come from cryptographic credentials and server-side validation.
 
-#### Product-scoped monthly key — design only
+#### Product-scoped monthly key — implementation status
 
-A ZipLang-scoped key authorizes ZipLang-native CLI/runtime, project, Workspace, and ZIP features. A Doeakland-scoped key authorizes Doeakland language, library, sandbox, and direct-runtime features integrated into ZipLang or used standalone. The existing ZipLang calcutol:<language>(...) adapter path is the explicit no-key exception. Each key is scoped to exactly one product (zipland or doeakland) and expires one month after server issuance. The issuer records the public IP it observes and binds the key to the installation identity; IP changes require an explicit recovery/rebind flow.
+A ZipLang-scoped key authorizes ZipLang-native CLI/runtime, project, Workspace, and ZIP features. A Doeakland-scoped key authorizes Doeakland language, library, sandbox, and direct-runtime features integrated into ZipLang or used standalone. The existing ZipLang calcutol:<language>(...) adapter path is the explicit no-key exception. Each key is scoped to exactly one product (zipland or doeakland) and expires 30 days after server issuance. The issuer records the public IP it observes and binds the key to the installation identity; IP changes require an explicit recovery/rebind flow.
 
-The initial CLI contract is createkey --zipland, createkey --doeakland, and resetkey --cd <canonical-repository-url>. The token is displayed once in CMD after issuance/reset and then stored in the OS credential store; status commands never reveal it. The reset URL selects one of the two official product repositories; it must never cause arbitrary repository code to execute. The primary ZipLang repository is intended to publish a double-clickable summer.cmd launcher that opens a persistent CMD window and delegates verification to the official CLI and credential store.
+The CLI provides createkey --zipland, createkey --doeakland, and resetkey --cd <canonical-repository-url>. The token is displayed once in CMD after issuance/reset and then stored in the OS credential store; status commands never reveal it. The reset URL selects one of the two official product repositories; it must never cause arbitrary repository code to execute. The double-clickable summer.cmd launcher opens a persistent CMD window and delegates key status checks to the official CLI and credential store.
 
-A reset must authenticate the existing installation/recovery identity, obtain and verify a signed replacement, store it atomically, and only then retire the previous credential. A failed network request must not destroy the last usable credential. While a protected session is active, protected operations must be blocked no later than 10 seconds after expiry. Expiry must not delete local data.
+A reset must authenticate the existing installation/recovery identity, obtain and verify a signed replacement, store it atomically, and only then retire the previous credential. A failed network request must not destroy the stored credential. Tokens are valid for 30 days. Protected commands verify online before execution and repeat verification every five minutes while active; expiry, revocation, or an IP change may therefore take up to approximately five minutes to stop an already-running protected process. A failed heartbeat or unavailable issuer fails closed. Expiry must not delete local data.
 
-No token service or `.zlp` reset command is claimed to exist yet. The design must be reviewed and tested before implementation.
+Issuer API and client-side key commands are implemented in source, but the Cloudflare Worker is not live until an account owner provisions D1, configures secrets, and deploys it. The `.zlp` reset-file workflow is not implemented and must not be advertised as supported.
 
 ## Trust boundaries and non-negotiable rules
 
 - ZipLang-native CLI/runtime, project, Workspace, and ZIP features require a valid ZipLang-scoped key; existing legacy calcutol adapter calls are the explicit no-key exception.
 - Doeakland-native language, library, sandbox, and direct-runtime features require a valid Doeakland-scoped key.
-- A key for one product never authorizes the other. Signed cached keys permit offline use until expiry.
+- A key for one product never authorizes the other. Protected commands require online verification; offline mode is not implemented, and issuer failure must fail closed.
 - Network loss must not corrupt local projects or delete the last usable local runtime.
 - GitHub import downloads project content; it does not install ZipLang or execute imported scripts.
 - On-demand module retrieval must verify a signed or otherwise trusted manifest and module digest before loading.
@@ -145,14 +145,14 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 
 | Area | Current state | Target |
 |---|---|---|
-| CLI and local ZIP tools | Existing implementation and tests | Keep offline, safe, and reliable |
+| CLI and local ZIP tools | Existing implementation and tests | Keep local execution safe and reliable; protected commands require online entitlement validation |
 | GitHub project import | Implemented | Keep separate from runtime installation |
 | Workspace | Local developer UI | Evolve into the human-facing developer surface |
 | Lexer / parser / AST | Foundations and existing declarative parser | Complete a tested general-purpose language pipeline |
 | v0.3 orchestration runtime | Experimental opt-in interpreter; typed variables, Python adapter, and local Doeakland registry consumption are staged | Stabilize semantics and compatibility before default use |
 | `ru` module loading | Experimental local `.zl` loader with path guards and limits | Versioned resolver, verified cache, lifecycle |
 | AI interface | CLI can be invoked by automation | Stable structured interface with least privilege |
-| Monthly product key, createkey, resetkey, and summer.cmd | Interface/security contract only; issuer and CLI auth handlers are not shipped | Signed product-scoped key, IP/installation binding, one-month expiry, 10-second enforcement, safe renewal |
+| Monthly product key, createkey, resetkey, and summer.cmd | Issuer/client source, online validation, and launcher status checks implemented; live Worker deployment pending; `.zlp` reset workflow not shipped | Deploy and provision issuer, test live issue/reset/revocation/recovery and platform credential storage |
 | On-demand GitHub modules | Design target | Bootstrap, integrity checks, pinning, cache, offline reuse |
 
 ## Migration strategy
@@ -164,7 +164,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 5. Consume Doeakland's local, inspectable registry with strict validation and no execution of registry data; add remote syncing only with explicit pinning and integrity checks.
 6. Add the package and developer-tool APIs.
 7. Add the AI interface with the same permission model as the CLI.
-8. Implement and independently review the product-scoped monthly key issuer, one-time CMD token display, createkey/resetkey commands, IP/installation binding, and summer.cmd launcher.
+8. Deploy and independently review the product-scoped monthly key issuer; test live issue/reset/revocation/recovery, IP/installation binding, credential storage, and the summer.cmd launcher.
 9. Release only after Windows and Linux CI, security tests, documentation, and reproducible performance measurements pass.
 
 See [ROADMAP.md](ROADMAP.md), [LANGUAGE_DESIGN_V0.3.md](LANGUAGE_DESIGN_V0.3.md), [USAGE_MODES.md](USAGE_MODES.md), and [SPECIFICATION.md](SPECIFICATION.md).
