@@ -467,6 +467,17 @@ MIT. See [LICENSE](LICENSE).
 Want to use ZipLang without installing the .NET SDK? See [Windows Portable CLI](docs/WINDOWS_PORTABLE.md) for the self-contained Windows x64 build and download instructions.
 
 
+## Run Doeakland source through ZipLang
+
+Install the Doeakland CLI (Python 3.11+), then use ZipLang's explicit bridge:
+
+```sh
+ziplang doeakland check main.doe
+ziplang doeakland run main.doe
+```
+
+The bridge forwards arguments directly to the Doeakland CLI without shell interpolation. Doeakland's lexer/parser/interpreter currently supports the initial documented language subset. It is a separate .doe source path and does not alter the existing .zl parser or calcutol adapters.
+
 ## Doeakland language integration and monthly key
 
 ZipLang keeps its own .zl language and legacy calcutol:<language>(...) adapter syntax. Doeakland is the independent language foundation used for the new language/runtime path; it does not replace existing ZipLang syntax.
