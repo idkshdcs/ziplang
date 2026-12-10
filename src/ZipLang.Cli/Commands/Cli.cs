@@ -14,7 +14,8 @@ static class Cli
                 case "version": Console.WriteLine($"ZipLang {ZipLangVersion.Current}"); return 0;
                 case "key":
                 {
-                    var product = args.Contains("--doeakland", StringComparer.OrdinalIgnoreCase) ? "doeakland" : "ziplang";
+                    if (args.Contains("--doeakland", StringComparer.OrdinalIgnoreCase)) throw new ArgumentException("Manage Doeakland keys with the Doeakland CLI: doeakland key install|status|remove.");
+                    var product = "ziplang";
                     var action = args.Length > 1 ? args[1].ToLowerInvariant() : "status";
                     if (action == "install") await ProductKeyClient.InstallAsync(product);
                     else if (action == "status") await ProductKeyClient.StatusAsync(product);
