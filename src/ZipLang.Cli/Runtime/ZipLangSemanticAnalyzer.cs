@@ -64,8 +64,12 @@ public sealed class ZipLangSemanticAnalyzer
             {
                 if (tokens[index + 1].Kind == ZipLangTokenKind.Equals)
                 {
-                    // An untyped assignment to a name declared earlier is reassignment.
-                    if (declarations.TryGetValue(variableName, out var existing) && existing.Index < index)
+                    // In the typed v0.3 pipeline, an untyped assignment to an
+                    // already-declared name is reassignment. Preserve the legacy
+                    // analyzer's duplicate-declaration behavior when types are optional.
+                    if (requireExplicitTypes &&
+                        declarations.TryGetValue(variableName, out var existing) &&
+                        existing.Index < index)
                         continue;
 
                     if (requireExplicitTypes)
