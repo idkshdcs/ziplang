@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 — Doeakland contract verification and strict ZIP integrity (2026-12-10)
+
+- Verify the complete Doeakland 0.202 registry as a six-adapter release, rather than validating only the adapter currently being invoked.
+- Add `ziplang registry verify` for explicit offline registry/schema/provenance/argument-policy verification.
+- Align the Java source-file invocation with the declared UTF-8 argument contract.
+- Version new ZIP integrity manifests as schema 2 with ZipLang product/version identity while retaining schema 1 verification compatibility.
+- Make `ziplang verify` require a valid integrity manifest by default; legacy structural verification requires explicit `--allow-legacy`.
+- Reject Unicode-normalization aliases and file/directory prefix collisions in ZIP entry paths.
+
+
 ## 0.3.0 — Unified language runtime and ZIP integrity (2026-12-10)
 
 - Promote typed .zl source detection and validation into the standard check, analyze, and run commands while preserving the declarative 0.2 project pipeline.
