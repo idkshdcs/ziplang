@@ -20,11 +20,20 @@ permissions:
 jobs:
   publish-portable:
     runs-on: windows-latest
+    env:
+      PRODUCT_KEY_ISSUER_URL: http://127.0.0.1:8765
+      ZIPLANG_LICENSE_TOKEN: ci-only-test-token
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start loopback-only mock key issuer
+        shell: bash
+        run: python .github/scripts/mock-key-issuer.py > "$RUNNER_TEMP/mock-issuer.log" 2>&1 &
       - name: Publish self-contained Windows x64 CLI
         run: >-
           dotnet publish src/ZipLang.Cli/ZipLang.Cli.csproj
