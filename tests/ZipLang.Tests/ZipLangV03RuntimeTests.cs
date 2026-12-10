@@ -422,6 +422,14 @@ public sealed class ZipLangV03RuntimeTests
     }
 
     [Fact]
+    public void CalcutolRejectsUnknownLanguageDuringValidation()
+    {
+        var error = Assert.Throws<ZipLangParseException>(() =>
+            ZipLangV03Runtime.Validate("""calcutol:rust("println!(\\"not supported\\")")"""));
+        Assert.Contains("Unsupported calcutol language 'rust'", error.Message);
+    }
+
+    [Fact]
     public void CalcutolPythonReadsDoeaklandRegistryFromProject()
     {
         var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-" + Guid.NewGuid().ToString("N"));
