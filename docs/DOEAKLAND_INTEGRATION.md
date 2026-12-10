@@ -83,9 +83,9 @@ run batch "scripts/build.bat"
 run powershell "scripts/deploy.ps1"
 ~~~
 
-These are Doeakland statements and do not use ZipLang's calcutol syntax. The Doeakland language, library, and Docker sandbox features require a Doeakland-scoped monthly key. Authentication/bootstrap commands remain available without a key.
+These are Doeakland statements and do not use ZipLang's calcutol syntax. The Doeakland language, library, and Docker sandbox features are intended to require a Doeakland-scoped monthly key. Authentication/bootstrap commands are intended to remain available without a key. Production key issuance and enforcement are not yet connected to the CLI.
 
-ZipLang's existing calcutol:<language>(...) path remains the no-Doeakland-key compatibility route for Python, Node.js, Java, C, C++, and Go. The explicit ziplang sandbox bridge invokes Doeakland's protected sandbox and therefore requires a Doeakland-scoped key. No automatic rerouting of calcutol calls is introduced.
+ZipLang's existing calcutol:<language>(...) path remains the no-Doeakland-key compatibility route for Python, Node.js, Java, C, C++, and Go. The explicit ziplang sandbox bridge invokes Doeakland's sandbox and is intended to require a Doeakland-scoped key; enforcement is not yet connected. No automatic rerouting of calcutol calls is introduced.
 
 Batch and PowerShell are host-process execution, not a sandbox. Batch is Windows-only; PowerShell requires an installed PowerShell host. Both inherit the user's OS permissions.
 
