@@ -10,7 +10,9 @@ internal static class ProductKeyClient
 {
     private const string TargetPrefix = "ProductKey.";
     private static string IssuerUrl => (Environment.GetEnvironmentVariable("PRODUCT_KEY_ISSUER_URL") ?? "").TrimEnd('/');
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private static readonly HashSet<string> ActiveWatchdogs = new(StringComparer.Ordinal);
+    private static readonly object WatchdogLock = new();
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NativeCredential
@@ -168,6 +170,25 @@ internal static class ProductKeyClient
         if (string.IsNullOrWhiteSpace(token))
             throw new InvalidOperationException("No " + product + " key installed. Run 'ziplang key install' first.");
         await VerifyAsync(product, token);
+        lock (WatchdogLock)
+        {
+            if (ActiveWatchdogs.Add(product))
+            {
+                _ = Task.Run(async () =>
+                {
+                    while (true)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(10));
+                        try { await VerifyAsync(product, token); }
+                        catch (Exception ex)
+                        {
+                            Console.Error.WriteLine("[ZipLang License] Entitlement heartbeat failed; stopping protected process: " + ex.Message);
+                            Environment.Exit(78);
+                        }
+                    }
+                });
+            }
+        }
     }
 
     private sealed class VerifyResponse
