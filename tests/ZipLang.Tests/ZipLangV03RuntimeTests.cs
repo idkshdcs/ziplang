@@ -37,6 +37,31 @@ public sealed class ZipLangV03RuntimeTests
     }
 
     [Fact]
+    public void ReassignmentUpdatesExistingVariable()
+    {
+        var output = new StringWriter();
+        var source = "name-ru: string = \"Ada\"\nname-ru = \"Grace\"\ninput(name-ru)";
+        new ZipLangV03Runtime().Execute(source, output: output);
+        Assert.Equal("Grace" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void ReassignmentRejectsValueOfDifferentType()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new ZipLangV03Runtime().Execute("count-ru: number = 1\ncount-ru = \"two\""));
+        Assert.Contains("expects number", error.Message);
+    }
+
+    [Fact]
+    public void ReassignmentBeforeDeclarationIsRejectedBySemanticAnalysis()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new ZipLangV03Runtime().Execute("count-ru = 2\ncount-ru: number = 1"));
+        Assert.Contains("406-zipland", error.Message);
+    }
+
+    [Fact]
     public void ReAndRitChooseOneBranch()
     {
         var output = new StringWriter();

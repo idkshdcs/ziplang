@@ -64,13 +64,16 @@ public sealed class ZipLangSemanticAnalyzer
             {
                 if (tokens[index + 1].Kind == ZipLangTokenKind.Equals)
                 {
-                    if (requireExplicitTypes)
-                    {
-                        diagnostics.Add(new ZipLangDiagnostic(
-                            "407-zipland", fileName, token.StartLine, token.StartColumn,
-                            $"Variable '{token.Value}' requires an explicit type, e.g. {token.Value}: number = 0."));
+                    // In the typed v0.3 pipeline, an untyped assignment to an
+                    // already-declared name is reassignment. Preserve the legacy
+                    // analyzer's duplicate-declaration behavior when types are optional.
+                    if (requireExplicitTypes &&
+                        declarations.TryGetValue(variableName, out var existing) &&
+                        existing.Index < index)
                         continue;
-                    }
+
+                    if (requireExplicitTypes)
+                        continue;
 
                     if (!declarations.TryAdd(variableName, (token, index)))
                         diagnostics.Add(new ZipLangDiagnostic(
@@ -104,11 +107,23 @@ public sealed class ZipLangSemanticAnalyzer
                 continue;
 
             var isDeclaration = IsDeclaration(tokens, index);
+            var variableName = token.Value[..^3];
 
-            if (isDeclaration)
+            if (isDeclaration &&
+                declarations.TryGetValue(variableName, out var ownDeclaration) &&
+                ownDeclaration.Index == index)
                 continue;
 
-            var variableName = token.Value[..^3];
+            if (isDeclaration &&
+                tokens[index + 1].Kind == ZipLangTokenKind.Equals &&
+                !declarations.ContainsKey(variableName))
+            {
+                diagnostics.Add(new ZipLangDiagnostic(
+                    "407-zipland", fileName, token.StartLine, token.StartColumn,
+                    $"Variable '{token.Value}' requires an explicit type, e.g. {token.Value}: number = 0."));
+                continue;
+            }
+
             if (variableName.Length > 0 &&
                 (!declarations.TryGetValue(variableName, out var declaration) || declaration.Index > index))
             {

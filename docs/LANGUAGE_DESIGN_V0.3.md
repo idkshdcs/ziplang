@@ -38,7 +38,7 @@ age-ru: number = 18
 active-ru: boolean = true
 ~~~
 
-A declaration and every reference must retain the -ru suffix. For example, use name-ru both when assigning and when reading the variable. Declarations must include an explicit type before the equals sign. Supported types are `number`, `string`, `boolean`, and `any`. A missing type or mismatched value is a source-located error.
+A declaration and every reference must retain the -ru suffix. Declarations must include an explicit type before the equals sign. After declaration, use `name-ru = "Grace"` to reassign the value without repeating its type. Reassignment is allowed only after declaration and must preserve the original type. Supported types are `number`, `string`, `boolean`, and `any`; a missing type, use-before-declaration, or mismatched value is an error.
 
 ### 2.2 Conditions
 
@@ -165,7 +165,7 @@ The following capabilities are implemented in ZipLang 0.3.1:
 
 - [x] Preserve the declarative 0.2 project parser and interpreter as a compatibility path.
 - [x] Lex and parse typed declarations, suffixed variable references, console calls, conditions, repetition blocks, local module calls, and foreign adapter calls.
-- [x] Enforce explicit types, the mandatory -ru suffix, duplicate declaration checks, use-before-declaration checks, and source-located diagnostics.
+- [x] Enforce explicit types, typed reassignment, the mandatory -ru suffix, duplicate declaration checks, use-before-declaration checks, and source-located diagnostics.
 - [x] Execute the supported expression and control-flow subset through the 0.3 runtime.
 - [x] Load local .zl modules with path, traversal, symlink, cycle, size, and module-count protections.
 - [x] Delegate Python, Node.js, Java, C, C++, and Go through the Doeakland 0.202 registry and one no-shell child-process host.
