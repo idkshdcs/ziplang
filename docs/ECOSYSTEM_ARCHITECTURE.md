@@ -7,7 +7,7 @@ ZipLang is not defined by ZIP creation. ZIP packaging remains a useful built-in 
 ## Product principles
 
 1. **One ecosystem, two primary audiences.** Humans and AI agents use the same documented language, runtime, project formats, and safe tools. AI is an interface/client, not a required service or hidden runtime dependency.
-2. **Local-first by default.** Core language execution, project work, and ZIP creation must work without a network connection after installation.
+2. **Local execution by default.** Language execution, project work, and ZIP creation run locally; entitlement-gated commands still require online key validation. Offline entitlement mode is not implemented.
 3. **Network is an optional capability.** GitHub access, remote module retrieval, community services, and account/token validation may require a connection. Their failure must not disable offline local development.
 4. **Open and inspectable.** Syntax, file formats, module manifests, security boundaries, and build steps are documented. No security guarantee may depend on keeping public syntax secret.
 5. **Incremental compatibility.** Existing project-description files and working ZIP/import behavior are preserved while the general-purpose language and ecosystem services are built in tested stages.
