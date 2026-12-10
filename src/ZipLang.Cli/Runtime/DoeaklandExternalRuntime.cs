@@ -8,6 +8,15 @@ internal static class DoeaklandExternalRuntime
         string Id, string[] Executables, int TimeoutSeconds, int MaxSourceBytes,
         int MaxOutputBytesPerStream, string SourceTransport, string Repository, string BranchUrl);
 
+    private static readonly string[] SupportedLanguages = ["python", "nodejs", "java", "c", "cpp", "go"];
+
+    public static IReadOnlyList<string> VerifyRegistry(string workingDirectory)
+    {
+        foreach (var language in SupportedLanguages)
+            _ = Load(language, workingDirectory);
+        return SupportedLanguages;
+    }
+
     public static void Execute(string language, string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory)
     {
         var adapter = Load(language, workingDirectory);
@@ -45,7 +54,7 @@ internal static class DoeaklandExternalRuntime
                     result = Run(primary, new[] { "-e", code }, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
                     break;
                 case "java":
-                    result = Run(primary, new[] { sourcePath }, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
+                    result = Run(primary, new[] { "-Dfile.encoding=UTF-8", sourcePath }, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
                     break;
                 case "go":
                     result = Run(primary, new[] { "run", sourcePath }, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
@@ -243,6 +252,9 @@ internal static class DoeaklandExternalRuntime
         }
         if (!found)
             throw new InvalidDataException($"Doeakland registry has no '{language}' adapter.");
+
+        if (!ids.SetEquals(SupportedLanguages))
+            throw new InvalidDataException("Doeakland 0.202 must contain exactly the six supported language adapters: Python, Node.js, Java, C, C++, and Go.");
 
         var expected = language switch
         {
