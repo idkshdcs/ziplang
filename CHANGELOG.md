@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Doeakland sandbox bridge
+
+- Add `ziplang sandbox run --language <id> <source>` to forward foreign-language source execution to the Doeakland Docker sandbox without shell invocation.
+- Document Doeakland as the primary language foundation and clarify that existing `calcutol` calls are not automatically sandboxed by this explicit CLI bridge.
+
+
 ## 0.3.1 — Doeakland contract verification and strict ZIP integrity (2026-12-10)
 
 - Verify the complete Doeakland 0.202 registry as a six-adapter release, rather than validating only the adapter currently being invoked.
