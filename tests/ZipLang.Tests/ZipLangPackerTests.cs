@@ -22,10 +22,11 @@ public sealed class ZipLangPackerTests
             await ZipLangPacker.PackDirectoryAsync(source, output);
 
             var verification = ZipLangArchiveVerifier.Verify(output);
-            Assert.Equal(3, verification.EntryCount);
-            Assert.Equal(
-                System.Text.Encoding.UTF8.GetByteCount("Xin chào 👋") + binary.Length,
-                verification.UncompressedBytes);
+            Assert.Equal(4, verification.EntryCount);
+            Assert.True(verification.ManifestVerified);
+            Assert.Equal(3, verification.HashedEntryCount);
+            using (var archive = ZipFile.OpenRead(output))
+                Assert.Equal(archive.Entries.Sum(entry => entry.Length), verification.UncompressedBytes);
 
             ZipFile.ExtractToDirectory(output, extracted);
             Assert.Equal("Xin chào 👋", await File.ReadAllTextAsync(Path.Combine(extracted, "資料", "nested", "你好.txt")));
