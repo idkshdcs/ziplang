@@ -37,17 +37,29 @@ internal static class ProductKeyClient
     [DllImport("Advapi32.dll")]
     private static extern void CredFree(IntPtr buffer);
 
-    private static void RequireWindowsCredentialStore()
+    private static string FileTarget(string product) =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ZipLang", "Credentials", product + ".token");
+
+    private static void RequireCredentialStore()
     {
-        if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("ZipLang key storage currently requires Windows Credential Manager.");
+        if (OperatingSystem.IsWindows()) return;
+        // Unix fallback: per-user private directory and file. Windows uses Credential Manager.
     }
 
     private static string Target(string product) => TargetPrefix + product;
 
     private static void Save(string product, string token)
     {
-        RequireWindowsCredentialStore();
+        RequireCredentialStore();
+        if (!OperatingSystem.IsWindows())
+        {
+            var path = FileTarget(product);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (!OperatingSystem.IsWindows()) Directory.SetUnixFileMode(Path.GetDirectoryName(path)!, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.WriteAllText(path, token, new UTF8Encoding(false));
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            return;
+        }
         var bytes = Encoding.UTF8.GetBytes(token);
         var blob = Marshal.AllocHGlobal(bytes.Length);
         try
@@ -66,7 +78,14 @@ internal static class ProductKeyClient
 
     private static string? Load(string product)
     {
-        RequireWindowsCredentialStore();
+        var injected = Environment.GetEnvironmentVariable("ZIPLANG_LICENSE_TOKEN");
+        if (!string.IsNullOrWhiteSpace(injected)) return injected.Trim();
+        RequireCredentialStore();
+        if (!OperatingSystem.IsWindows())
+        {
+            var path = FileTarget(product);
+            return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
+        }
         if (!CredRead(Target(product), 1, 0, out var pointer)) return null;
         try
         {
@@ -80,7 +99,13 @@ internal static class ProductKeyClient
 
     private static void Delete(string product)
     {
-        RequireWindowsCredentialStore();
+        RequireCredentialStore();
+        if (!OperatingSystem.IsWindows())
+        {
+            var path = FileTarget(product);
+            if (File.Exists(path)) File.Delete(path);
+            return;
+        }
         if (!CredDelete(Target(product), 1, 0))
         {
             var error = Marshal.GetLastWin32Error();
@@ -109,8 +134,9 @@ internal static class ProductKeyClient
     {
         if (string.IsNullOrWhiteSpace(IssuerUrl))
             throw new InvalidOperationException("Set PRODUCT_KEY_ISSUER_URL to the deployed HTTPS key issuer URL.");
-        if (!Uri.TryCreate(IssuerUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-            throw new InvalidOperationException("PRODUCT_KEY_ISSUER_URL must be an HTTPS URL.");
+        if (!Uri.TryCreate(IssuerUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)))
+            throw new InvalidOperationException("PRODUCT_KEY_ISSUER_URL must use HTTPS (HTTP is allowed only for loopback tests).");
     }
 
     internal static async Task InstallAsync(string product)
@@ -118,7 +144,7 @@ internal static class ProductKeyClient
         var token = ReadSecret("Paste " + product + " monthly key (input hidden): ");
         await VerifyAsync(product, token);
         Save(product, token);
-        Console.WriteLine("Installed " + product + " key in Windows Credential Manager.");
+        Console.WriteLine("Installed " + product + " key in Windows Credential Manager; Unix uses a user-only credential file.");
     }
 
     internal static async Task StatusAsync(string product)
