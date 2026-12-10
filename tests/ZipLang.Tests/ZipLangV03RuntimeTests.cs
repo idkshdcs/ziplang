@@ -358,7 +358,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         var output = new StringWriter();
         var source = """calcutol:python("print('hello from Python')")""";
-        new ZipLangV03Runtime().Execute(source, output: output);
+        ExecutePythonWithRegistry(source, output);
         Assert.Equal("hello from Python" + Environment.NewLine, output.ToString());
     }
 
@@ -366,19 +366,20 @@ public sealed class ZipLangV03RuntimeTests
     public void CalcutolPythonReportsNonZeroExitAndStandardError()
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
-            new ZipLangV03Runtime().Execute(
+            ExecutePythonWithRegistry(
                 """calcutol:python("import sys; print('failure', file=sys.stderr); sys.exit(7)")""",
-                output: new StringWriter()));
+                new StringWriter()));
         Assert.Contains("code 7", error.Message);
         Assert.Contains("failure", error.Message);
     }
+
     [Fact]
     public void CalcutolPythonStopsWhenOutputExceedsLimit()
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
-            new ZipLangV03Runtime().Execute(
+            ExecutePythonWithRegistry(
                 """calcutol:python("print('x' * 1048577)")""",
-                output: new StringWriter()));
+                new StringWriter()));
         Assert.Contains("1 MiB", error.Message);
     }
 
@@ -386,9 +387,9 @@ public sealed class ZipLangV03RuntimeTests
     public void CalcutolPythonEnforcesOutputLimitInUtf8Bytes()
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
-            new ZipLangV03Runtime().Execute(
+            ExecutePythonWithRegistry(
                 """calcutol:python("print('é' * 600000)")""",
-                output: new StringWriter()));
+                new StringWriter()));
         Assert.Contains("UTF-8", error.Message);
     }
 
@@ -397,10 +398,10 @@ public sealed class ZipLangV03RuntimeTests
     {
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            new ZipLangV03Runtime().Execute(
+            ExecutePythonWithRegistry(
                 """calcutol:python("import time; time.sleep(10)")""",
-                output: new StringWriter(),
-                cancellationToken: cancellation.Token));
+                new StringWriter(),
+                cancellation.Token));
     }
 
 
@@ -536,6 +537,25 @@ public sealed class ZipLangV03RuntimeTests
             new[] { "go" }, new[] { "run", "{source}" },
             """calcutol:go("package main; import \"fmt\"; func main() { fmt.Println(\"hello from Go\") }")""",
             "hello from Go");
+    }
+
+    private static void ExecutePythonWithRegistry(
+        string ziplangSource, TextWriter output, CancellationToken cancellationToken = default)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-python-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), CreateDoeaklandRegistry());
+            new ZipLangV03Runtime().Execute(
+                ziplangSource, output: output, cancellationToken: cancellationToken,
+                fileName: Path.Combine(root, "main.zl"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     private static void RunExternalLanguage(
