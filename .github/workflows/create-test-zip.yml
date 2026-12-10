@@ -6,6 +6,7 @@ on:
       - "examples/github-zip-test.zl"
       - "src/ZipLang.Cli/**"
       - ".github/workflows/create-test-zip.yml"
+      - ".github/scripts/mock-key-issuer.py"
   workflow_dispatch:
 
 permissions:
