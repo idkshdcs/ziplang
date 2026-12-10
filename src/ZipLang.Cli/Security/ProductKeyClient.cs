@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Security;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Win32;
 
 internal static class ProductKeyClient
@@ -169,7 +170,12 @@ internal static class ProductKeyClient
         await VerifyAsync(product, token);
     }
 
-    private sealed record VerifyResponse(bool Valid, string Product, long ExpiresAt);
+    private sealed class VerifyResponse
+    {
+        [JsonPropertyName("valid")] public bool Valid { get; set; }
+        [JsonPropertyName("product")] public string Product { get; set; } = "";
+        [JsonPropertyName("expires_at")] public long ExpiresAt { get; set; }
+    }
 
     private static async Task<VerifyResponse> VerifyAsync(string product, string token)
     {
