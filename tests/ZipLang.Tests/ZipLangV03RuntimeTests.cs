@@ -471,6 +471,48 @@ public sealed class ZipLangV03RuntimeTests
     }
 
     [Fact]
+    public void CalcutolRejectsChangedResourceLimits()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-limits-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            var registry = CreateDoeaklandRegistry().Replace(
+                "\"maxOutputBytesPerStream\": 1048576", "\"maxOutputBytesPerStream\": 2048", StringComparison.Ordinal);
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), registry);
+            var error = Assert.Throws<InvalidDataException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    """calcutol:python("print('must not run')")""",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("resource and encoding contract", error.Message);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void CalcutolRejectsChangedSourceTransport()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-transport-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            var registry = CreateDoeaklandRegistry().Replace(
+                "\"sourceTransport\": \"argument\"", "\"sourceTransport\": \"temporary-file\"", StringComparison.Ordinal);
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), registry);
+            var error = Assert.Throws<InvalidDataException>(() =>
+                new ZipLangV03Runtime().Execute(
+                    """calcutol:python("print('must not run')")""",
+                    output: new StringWriter(),
+                    fileName: Path.Combine(root, "main.zl")));
+            Assert.Contains("source transport contract", error.Message);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
     public void CalcutolRejectsExperimentalAdapterStatus()
     {
         var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-status-" + Guid.NewGuid().ToString("N"));
