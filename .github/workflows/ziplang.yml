@@ -276,6 +276,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Standard analyze did not validate typed 0.3 source." }
           $output = dotnet run --project $cli --configuration Release --no-build -- run $source
           if ($LASTEXITCODE -ne 0 -or ($output -join "`n") -notmatch "18") { throw "Standard run did not execute typed 0.3 source." }
+          dotnet run --project $cli --configuration Release --no-build -- check (Join-Path $env:GITHUB_WORKSPACE "examples/multilang.zl")
+          if ($LASTEXITCODE -ne 0) { throw "The synchronized six-language ZipLang example did not parse." }
       - name: Smoke test localhost and authenticated Wi-Fi preview
         shell: pwsh
         run: |
