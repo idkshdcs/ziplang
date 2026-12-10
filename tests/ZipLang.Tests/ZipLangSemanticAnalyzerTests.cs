@@ -59,7 +59,7 @@ public sealed class ZipLangSemanticAnalyzerTests
     [Fact]
     public void AllowsReassignmentAfterDeclaration()
     {
-        var tokens = ZipLangLexer.Tokenize("score-ru: number = 1\\nscore-ru = 2");
+        var tokens = ZipLangLexer.Tokenize("score-ru: number = 1\nscore-ru = 2");
         var result = _analyzer.Analyze(tokens, "main.zl", requireExplicitTypes: true);
         Assert.True(result.Success);
         Assert.Empty(result.Diagnostics);
@@ -68,7 +68,7 @@ public sealed class ZipLangSemanticAnalyzerTests
     [Fact]
     public void ReportsReassignmentBeforeDeclaration()
     {
-        var tokens = ZipLangLexer.Tokenize("score-ru = 2\\nscore-ru: number = 1");
+        var tokens = ZipLangLexer.Tokenize("score-ru = 2\nscore-ru: number = 1");
         var diagnostic = Assert.Single(_analyzer.Analyze(tokens, "main.zl", requireExplicitTypes: true).Diagnostics);
         Assert.Equal("406-zipland", diagnostic.Code);
     }
