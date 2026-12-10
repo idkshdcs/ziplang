@@ -55,7 +55,7 @@ internal static class ProductKeyClient
         {
             var path = FileTarget(product);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            if (!OperatingSystem.IsWindows()) Directory.SetUnixFileMode(Path.GetDirectoryName(path)!, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(Path.GetDirectoryName(path)!, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             File.WriteAllText(path, token, new UTF8Encoding(false));
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             return;
