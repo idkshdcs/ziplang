@@ -7,6 +7,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         Assert.True(ZipLangV03Runtime.IsV03Source("age-ru: number = 18\ninput(age-ru)"));
         Assert.True(ZipLangV03Runtime.IsV03Source("calcutol:nodejs(\"console.log('hi')\")"));
+        Assert.True(ZipLangV03Runtime.IsV03Source("input(\"hello\")"));
         Assert.False(ZipLangV03Runtime.IsV03Source("namezip = \"LegacyProject\"\ntext \"hello\""));
     }
 
