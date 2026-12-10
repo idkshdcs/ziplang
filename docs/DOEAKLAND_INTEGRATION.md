@@ -29,7 +29,7 @@ After Doeakland's registry PR is merged, a project can keep a local checkout alo
 git clone https://github.com/idkshdcs/doeakland .doeakland
 ```
 
-The registry is read at the time a `calcutol:<language>(...)` call executes, so local metadata changes take effect on the next run. No network request is made during program execution. ZipLang 0.3.0 requires a local Doeakland 0.202 registry for every `calcutol:<language>(...)` adapter call. A missing, old, unsupported, or invalid registry fails closed; ZipLang does not silently substitute stale metadata or fetch a registry online.
+The registry is read at the time a `calcutol:<language>(...)` call executes, so local metadata changes take effect on the next run. Run `ziplang registry verify` to validate the complete Doeakland 0.202 six-adapter release before execution. No network request is made during program execution. ZipLang 0.3.1 requires a local Doeakland 0.202 registry for every `calcutol:<language>(...)` adapter call. A missing, old, unsupported, or invalid registry fails closed; ZipLang does not silently substitute stale metadata or fetch a registry online.
 
 ## What is validated
 
