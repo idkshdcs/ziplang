@@ -157,7 +157,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 ## Migration strategy
 
 1. Stabilize the existing CLI, ZIP, import, package, and Workspace behavior.
-2. Preserve the 0.2.2 compatibility path while the opt-in v0.3 control layer matures.
+2. Preserve the declarative 0.2 compatibility path while typed 0.3.0 source is auto-detected by the standard CLI.
 3. Stabilize typed variables, diagnostics, conditions, repetition, and local module loading.
 4. Harden and document the explicit external-runtime adapter boundary.
 5. Consume Doeakland's local, inspectable registry with strict validation and no execution of registry data; add remote syncing only with explicit pinning and integrity checks.
