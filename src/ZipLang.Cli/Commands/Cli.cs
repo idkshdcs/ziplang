@@ -29,7 +29,7 @@ static class Cli
                     var fullPath = Path.GetFullPath(source);
                     var text = await File.ReadAllTextAsync(fullPath);
                     ZipLangV03Runtime.Validate(text, fullPath);
-                    Console.WriteLine($"✓ ZipLang 0.3.0 analysis OK: {fullPath}");
+                    Console.WriteLine($"✓ ZipLang 0.3.1 analysis OK: {fullPath}");
                     return 0;
                 }
                 case "check":
@@ -173,8 +173,8 @@ static class Cli
         Console.WriteLine($"ZipLang {ZipLangVersion.Current} — local-first project builder, language runtime, and ZIP verification");
         Console.WriteLine("""
   ziplang "<github-repository-url>" Khởi tạo registry, Project ID và secret key ngẫu nhiên
-  ziplang analyze [file.zl]          Phân tích ngữ nghĩa source ZipLang 0.3.0
-  ziplang run-v03 [file.zl]          Alias tương thích cho runtime 0.3.0
+  ziplang analyze [file.zl]          Phân tích ngữ nghĩa source ZipLang 0.3.1
+  ziplang run-v03 [file.zl]          Alias tương thích cho runtime 0.3.1
   ziplang branch add <file> <branch> <source-path>  Gán một file vào branch riêng
   ziplang branch list               Liệt kê mapping file/branch
   ziplang sync                      Tải từng file từ branch đã chọn
