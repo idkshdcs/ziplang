@@ -181,7 +181,7 @@ internal static class ProductKeyClient
     {
         RequireIssuer();
         using var response = await Http.PostAsJsonAsync(IssuerUrl + "/api/keys/verify",
-            new { token, product, installation_id = InstallationId() });
+            new Dictionary<string, object?> { ["token"] = token, ["product"] = product, ["installation_id"] = InstallationId() });
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException("Issuer rejected the " + product + " key (HTTP " + (int)response.StatusCode + "). Check expiry, IP binding, product scope, or revocation.");
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -202,7 +202,7 @@ internal static class ProductKeyClient
             throw new InvalidOperationException("Set PRODUCT_KEY_ISSUER_ADMIN_TOKEN only on the trusted maintainer machine; never distribute it.");
         using var request = new HttpRequestMessage(HttpMethod.Post, IssuerUrl + (reset ? "/api/keys/reset" : "/api/keys/issue"));
         request.Headers.Add("X-Issuer-Admin", admin);
-        request.Content = JsonContent.Create(new { product, repository_url = repositoryUrl, installation_id = InstallationId() });
+        request.Content = JsonContent.Create(new Dictionary<string, object?> { ["product"] = product, ["repository_url"] = repositoryUrl, ["installation_id"] = InstallationId() });
         using var response = await Http.SendAsync(request);
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException("Key issuer rejected request (HTTP " + (int)response.StatusCode + "): " + await response.Content.ReadAsStringAsync());
