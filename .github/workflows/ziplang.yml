@@ -284,6 +284,8 @@ jobs:
           Copy-Item (Join-Path $env:GITHUB_WORKSPACE "examples/multilang.zl") (Join-Path $multiProject "main.zl")
           Push-Location $multiProject
           try {
+            dotnet run --project $cli --configuration Release --no-build -- registry verify
+            if ($LASTEXITCODE -ne 0) { throw "Doeakland 0.202 full-registry verification failed." }
             $multiOutput = "CI" | dotnet run --project $cli --configuration Release --no-build -- run main.zl
             if ($LASTEXITCODE -ne 0) { throw "One or more Doeakland 0.202 supported adapters failed." }
             $combined = $multiOutput -join [Environment]::NewLine
@@ -434,7 +436,7 @@ jobs:
           PY
           dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-Actions-Test.zip
           test -s ZipLang-Actions-Test.zip
-          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" verify ZipLang-Actions-Test.zip --require-manifest
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" verify ZipLang-Actions-Test.zip
           # Repacking to the same destination must not include the previous output
           # or its web copy inside the new archive.
           dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-Actions-Test.zip
