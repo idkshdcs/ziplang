@@ -69,6 +69,7 @@ static class Cli
                     else if (args.Length == 4 && args[1] == "uninstall" && args[3] == "--yes") await ZipLangPackages.UninstallAsync(args[2], true);
                     else throw new ArgumentException("Usage: ziplang pkg search [query] | pkg info <name> | pkg add <name> <github-url> | pkg install [name] | pkg list | pkg verify [name] | pkg remove <name> | pkg uninstall <name> [--yes]");
                     return 0;
+                case "sandbox": return await CliCommandHandlers.SandboxAsync(args);
                 case "registry":
                     if (args.Length == 2 && args[1] == "verify")
                     {
@@ -179,6 +180,7 @@ static class Cli
   ziplang branch list               Liệt kê mapping file/branch
   ziplang sync                      Tải từng file từ branch đã chọn
   ziplang registry verify          Verify the complete Doeakland 0.202 adapter contract
+  ziplang sandbox run --language <id> <source>  Run foreign code in Doeakland Docker sandbox
   ziplang registry set <url>        Đổi GitHub registry
   ziplang ui components            Liệt kê UI components tích hợp
   ziplang ui theme list             Liệt kê theme có sẵn
