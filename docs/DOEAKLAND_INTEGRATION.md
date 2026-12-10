@@ -73,7 +73,9 @@ ZipLang forwards arguments directly to the Doeakland executable without invoking
 
 ## Doeakland language and monthly key boundary
 
-Doeakland's direct language/runtime set is Python, Windows Batch, and PowerShell. The proposed source form is:
+Doeakland's direct language/runtime set is Python, Windows Batch, and PowerShell. The initial interpreter subset is implemented in Doeakland. Invoke it through ZipLang with `ziplang doeakland check main.doe` and `ziplang doeakland run main.doe`. The current supported subset includes typed variables, output, conditions, numeric and array loops, functions, arrays, objects, imports, error handling, and direct Python/Batch/PowerShell launch statements. The language remains under staged implementation; unsupported grammar must fail with a diagnostic.
+
+The direct runtime source form is:
 
 ~~~doe
 run python "scripts/task.py"
@@ -87,4 +89,4 @@ ZipLang's existing calcutol:<language>(...) path remains the no-Doeakland-key co
 
 Batch and PowerShell are host-process execution, not a sandbox. Batch is Windows-only; PowerShell requires an installed PowerShell host. Both inherit the user's OS permissions.
 
-See the [Doeakland language specification](https://github.com/idkshdcs/doeakland/blob/feat/monthly-key-language-runtime/docs/DOEAKLAND_LANGUAGE.md) and [monthly key contract](https://github.com/idkshdcs/doeakland/blob/feat/monthly-key-language-runtime/docs/KEY_SYSTEM.md). The full parser/runtime and production key issuer are not yet claimed as shipped.
+See the [Doeakland language specification](https://github.com/idkshdcs/doeakland/blob/main/docs/DOEAKLAND_LANGUAGE.md) and [monthly key contract](https://github.com/idkshdcs/doeakland/blob/main/docs/KEY_SYSTEM.md). The first interpreter subset is shipped on Doeakland main; the complete language roadmap and production key issuer are not yet shipped.
