@@ -129,7 +129,7 @@ The token format, one-month lifetime, immediate revocation, and `.zlp` UX are re
 
 Release only when all gates are met:
 
-- Clean checkout builds and tests on Windows and Linux.
+- Clean checkout builds and tests on Windows, Linux, and macOS.
 - The language specification matches parser and runtime behavior.
 - Existing project-description compatibility is tested.
 - Local core features work offline.
