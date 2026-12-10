@@ -641,7 +641,7 @@ public sealed class ZipLangV03RuntimeTests
                     automaticInstall = false,
                     sourceTransport = language is "python" or "nodejs" ? "argument" : "temporary-file"
                 },
-                ziplang = new { syntax = $"calcutol:{language}(code)", minimumVersion = "0.3.0", adapterStatus = "supported" },
+                ziplang = new { syntax = $"calcutol:{language}(code)", minimumVersion = "0.3.1", adapterStatus = "supported" },
                 execution = new
                 {
                     mode = "local-child-process", shell = false, timeoutSeconds = 30,
