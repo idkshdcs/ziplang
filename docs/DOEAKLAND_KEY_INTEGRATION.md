@@ -2,7 +2,7 @@
 
 ZipLang has two separate execution paths. Existing .zl syntax and calcutol:<language>(...) calls retain their current compatibility behavior and do not require a Doeakland monthly key. Doeakland language, library, sandbox, and direct-runtime features require a valid Doeakland-scoped key. Authentication/bootstrap commands (help, createkey, resetkey, auth status) remain available without a key.
 
-See the shared key contract in the Doeakland repository: https://github.com/idkshdcs/doeakland/blob/feat/monthly-key-language-runtime/docs/KEY_SYSTEM.md
+See the shared key contract in the Doeakland repository: https://github.com/idkshdcs/doeakland/blob/main/docs/KEY_SYSTEM.md
 
 ## Compatibility matrix
 
@@ -28,24 +28,18 @@ resetkey --cd https://github.com/idkshdcs/ziplang
 resetkey --cd https://github.com/idkshdcs/doeakland
 ~~~
 
-A key is scoped to exactly one product. A ZipLang key gates ZipLang-native features; a Doeakland key gates Doeakland language, library, sandbox, and direct-runtime features. Existing calcutol calls are the explicit no-key exception. The issuer binds the key to the installation identity and public IP observed at issuance. An IP change enters a recovery/rebind flow. Protected Doeakland operations stop within 10 seconds after expiry while active. The token is displayed once in CMD after issuance/reset, then stored through the OS credential store; status commands never reveal it.
+A key is scoped to exactly one product. The issuer binds the key to the installation identity and public IP observed at issuance. An IP change requires maintainer recovery/reset. Tokens last 30 days.
 
-## Launcher
+## Issuer deployment
 
-summer.cmd is the intended double-clickable launcher in this repository. It opens a persistent CMD window and invokes the official ZipLang CLI. It is not itself a trust authority and must not treat a plaintext local file as a valid key.
+The recommended no-cost issuer host is Cloudflare Workers + D1 Free. Doeakland contains the Worker implementation, D1 migration, and deployment guide:
+https://github.com/idkshdcs/doeakland/tree/main/issuer
 
-## Status
+The Worker must be deployed and provisioned by the account owner before real keys can be issued. The repository currently contains deployment-ready source, not a live issuer endpoint.
 
-This document is a contract, not an implementation claim. Production use requires a deployed issuer, signed token format, client verification, credential storage, recovery, expiry enforcement, and Windows integration tests. Until then, do not advertise createkey, resetkey, or summer.cmd as working authentication features.
-
-## Implemented client commands (issuer deployment required)
+## Client commands
 
 ~~~cmd
-createkey --zipland
-createkey --doeakland
-resetkey --cd https://github.com/idkshdcs/ziplang
-resetkey --cd https://github.com/idkshdcs/doeakland
-
 ziplang key install
 ziplang key status
 ziplang key remove
@@ -55,8 +49,16 @@ doeakland key status
 doeakland key remove
 ~~~
 
-Configure the issuer with PRODUCT_KEY_ISSUER_URL=https://your-issuer.example. Maintainer-only issuance/reset additionally requires PRODUCT_KEY_ISSUER_ADMIN_TOKEN; never distribute this secret. createkey prints the newly issued token once and stores it in the current Windows Credential Manager. End-user ZipLang installation prompts without echo and stores the token in the ZipLang credential store. Doeakland tokens must be installed through the Doeakland CLI so its Python keyring backend owns the credential.
+Configure `PRODUCT_KEY_ISSUER_URL` on ZipLang clients and maintainers. Maintainer-only issuance/reset additionally requires `PRODUCT_KEY_ISSUER_ADMIN_TOKEN`; never distribute this secret. Doeakland clients additionally need `DOEAKLAND_LICENSE_ISSUER_URL` and `DOEAKLAND_LICENSE_PUBLIC_KEY`.
 
-ZipLang verifies online on each protected command. ZipLang key storage currently requires Windows Credential Manager. Doeakland's Python client uses its configured OS keyring backend. The issuer validates product scope, machine installation ID, current observed IP, expiry, and revocation. A 30-day token is issued per product and issuing/resetting a new token revokes the previous token for the same product and installation.
+`createkey` prints the newly issued token once. ZipLang keys are stored in the ZipLang credential store. Doeakland tokens must be installed through the Doeakland CLI so its Python keyring backend owns the credential.
 
-The clients now perform an online heartbeat every 10 seconds while protected commands remain active. Admin reset revokes the prior product/install key and issues a replacement bound to the currently observed IP. Still pending: actual issuer hosting, secret provisioning, monitoring, and production deployment verification. Do not advertise the monthly-key system as production-supported until the issuer is deployed and operationally tested.
+## Online validation and heartbeat
+
+ZipLang verifies online on each protected command. Both clients perform an online heartbeat every **5 minutes** while protected operations remain active. This reduces free-tier request usage; a revocation or IP change may take up to approximately five minutes to stop an already-running process. New protected commands still verify immediately. If the issuer cannot be reached or rejects the key, protected execution fails closed.
+
+Offline mode is not implemented. The online issuer checks product scope, machine installation ID, current observed IP, expiry, and revocation. A 30-day token is issued per product and issuing/resetting a new token revokes the previous token for the same product and installation.
+
+## Production status
+
+The client code, issuer API source, Cloudflare Worker, D1 schema, and automated issuer tests are in the repositories. The live service is still pending account-owner deployment and secret provisioning. Do not describe the entitlement system as production-live until the Worker is deployed and issue/verify/reset flows have been tested against that live endpoint.
