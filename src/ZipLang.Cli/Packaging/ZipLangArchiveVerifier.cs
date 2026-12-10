@@ -177,12 +177,24 @@ public static class ZipLangArchiveVerifier
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 8 });
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object ||
-            root.GetProperty("SchemaVersion").GetInt32() != 1 ||
-            root.GetProperty("Algorithm").GetString() != "SHA-256" ||
+            !root.TryGetProperty("SchemaVersion", out var schemaElement) ||
+            schemaElement.ValueKind != JsonValueKind.Number ||
+            !schemaElement.TryGetInt32(out var schemaVersion) ||
+            schemaVersion is not (1 or 2) ||
+            !root.TryGetProperty("Algorithm", out var algorithmElement) ||
+            algorithmElement.GetString() != "SHA-256" ||
             !root.TryGetProperty("Entries", out var entries) ||
             entries.ValueKind != JsonValueKind.Array ||
             entries.GetArrayLength() > MaximumEntries)
             throw new InvalidDataException("ZipLang integrity manifest format is unsupported.");
+
+        if (schemaVersion == 2 &&
+            (!root.TryGetProperty("Product", out var product) || product.GetString() != "ZipLang" ||
+             !root.TryGetProperty("ProductVersion", out var productVersion) ||
+             productVersion.ValueKind != JsonValueKind.String ||
+             !Regex.IsMatch(productVersion.GetString() ?? "", @"^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$",
+                 RegexOptions.CultureInvariant)))
+            throw new InvalidDataException("ZipLang integrity manifest producer metadata is invalid.");
 
         var manifestEntries = new Dictionary<string, VerifiedEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in entries.EnumerateArray())
