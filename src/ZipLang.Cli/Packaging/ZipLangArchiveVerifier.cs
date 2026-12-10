@@ -192,7 +192,7 @@ public static class ZipLangArchiveVerifier
             (!root.TryGetProperty("Product", out var product) || product.GetString() != "ZipLang" ||
              !root.TryGetProperty("ProductVersion", out var productVersion) ||
              productVersion.ValueKind != JsonValueKind.String ||
-             !Regex.IsMatch(productVersion.GetString() ?? "", "^\\\\d+\\\\.\\\\d+\\\\.\\\\d+(?:[-+][0-9A-Za-z.-]+)?$",
+             !Regex.IsMatch(productVersion.GetString() ?? "", @"^[0-9]+[.][0-9]+[.][0-9]+$",
                  RegexOptions.CultureInvariant)))
             throw new InvalidDataException("ZipLang integrity manifest producer metadata is invalid.");
 
