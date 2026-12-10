@@ -452,7 +452,7 @@ public sealed class ZipLangV03RuntimeTests
     [Fact]
     public void CalcutolJavaExecutesThroughLocalJavaRuntimeWhenInstalled()
     {
-        if (!CommandAvailable("java")) return;
+        if (!RequireCommandAvailable("java")) return;
         RunExternalLanguage("java", "https://github.com/openjdk/jdk", "master",
             new[] { "java" }, new[] { "{source}" },
             """calcutol:java("class Main { public static void main(String[] args) { System.out.println(\"hello from Java\"); } }")""",
@@ -462,7 +462,7 @@ public sealed class ZipLangV03RuntimeTests
     [Fact]
     public void CalcutolCCompilesAndRunsThroughLocalCompilerWhenInstalled()
     {
-        if (!CommandAvailable("gcc") && !CommandAvailable("clang")) return;
+        if (!RequireAnyCommandAvailable("gcc", "clang")) return;
         RunExternalLanguage("c", "https://github.com/gcc-mirror/gcc", "master",
             new[] { "gcc", "clang" }, new[] { "{source}", "-o", "{output}" },
             """calcutol:c("int puts(const char*); int main(void) { puts(\"hello from C\"); return 0; }")""",
@@ -472,7 +472,7 @@ public sealed class ZipLangV03RuntimeTests
     [Fact]
     public void CalcutolCppCompilesAndRunsThroughLocalCompilerWhenInstalled()
     {
-        if (!CommandAvailable("g++") && !CommandAvailable("clang++")) return;
+        if (!RequireAnyCommandAvailable("g++", "clang++")) return;
         RunExternalLanguage("cpp", "https://github.com/gcc-mirror/gcc", "master",
             new[] { "g++", "clang++" }, new[] { "-std=c++20", "{source}", "-o", "{output}" },
             """calcutol:cpp("extern \"C\" int puts(const char*); int main() { puts(\"hello from C++\"); return 0; }")""",
@@ -482,7 +482,7 @@ public sealed class ZipLangV03RuntimeTests
     [Fact]
     public void CalcutolGoExecutesThroughLocalGoRuntimeWhenInstalled()
     {
-        if (!CommandAvailable("go")) return;
+        if (!RequireCommandAvailable("go")) return;
         RunExternalLanguage("go", "https://github.com/golang/go", "master",
             new[] { "go" }, new[] { "run", "{source}" },
             """calcutol:go("package main; import \"fmt\"; func main() { fmt.Println(\"hello from Go\") }")""",
@@ -534,6 +534,22 @@ public sealed class ZipLangV03RuntimeTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    private static bool RequireCommandAvailable(string command)
+    {
+        if (CommandAvailable(command)) return true;
+        if (Environment.GetEnvironmentVariable("ZIPLANG_REQUIRE_ALL_RUNTIMES") == "1")
+            Assert.Fail($"CI runtime prerequisite missing from PATH: {command}");
+        return false;
+    }
+
+    private static bool RequireAnyCommandAvailable(params string[] commands)
+    {
+        if (commands.Any(CommandAvailable)) return true;
+        if (Environment.GetEnvironmentVariable("ZIPLANG_REQUIRE_ALL_RUNTIMES") == "1")
+            Assert.Fail($"CI runtime prerequisite missing from PATH: {string.Join(" or ", commands)}");
+        return false;
     }
 
     private static bool CommandAvailable(string command)
