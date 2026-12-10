@@ -49,6 +49,7 @@ public sealed class ZipLangV03Runtime
             throw new InvalidOperationException(string.Join(Environment.NewLine, analysis.Diagnostics));
         var program = new Parser(tokens, fileName).ParseProgram();
         var variables = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var variableTypes = new Dictionary<string, string>(StringComparer.Ordinal);
         var fullFileName = fileName == "<memory>"
             ? Path.Combine(Directory.GetCurrentDirectory(), "<memory>")
             : Path.GetFullPath(fileName);
@@ -61,7 +62,7 @@ public sealed class ZipLangV03Runtime
         loadingModules.Add(fullFileName);
         try
         {
-            ExecuteStatements(program, variables, input, output, cancellationToken,
+            ExecuteStatements(program, variables, variableTypes, input, output, cancellationToken,
                 projectRoot, fullFileName, loadedModules, loadingModules);
         }
         finally
@@ -73,6 +74,7 @@ public sealed class ZipLangV03Runtime
     private static void ExecuteStatements(
         IReadOnlyList<Statement> statements,
         Dictionary<string, object?> variables,
+        Dictionary<string, string> variableTypes,
         TextReader input,
         TextWriter output,
         CancellationToken cancellationToken,
@@ -93,6 +95,18 @@ public sealed class ZipLangV03Runtime
                         throw new InvalidOperationException(
                             $"Type error: '{assign.Name}-ru' expects {assign.Type}, received {GetTypeName(assignedValue)}.");
                     variables[assign.Name] = assignedValue;
+                    variableTypes[assign.Name] = assign.Type;
+                    break;
+                }
+                case Set set:
+                {
+                    if (!variables.ContainsKey(set.Name) || !variableTypes.TryGetValue(set.Name, out var declaredType))
+                        throw new InvalidOperationException($"Variable '{set.Name}-ru' has not been declared.");
+                    var assignedValue = Evaluate(set.Value, variables, input, output, cancellationToken);
+                    if (!MatchesType(declaredType, assignedValue))
+                        throw new InvalidOperationException(
+                            $"Type error: '{set.Name}-ru' expects {declaredType}, received {GetTypeName(assignedValue)}.");
+                    variables[set.Name] = assignedValue;
                     break;
                 }
                 case ForeignCode foreign:
@@ -103,20 +117,20 @@ public sealed class ZipLangV03Runtime
                     break;
                 case Conditional conditional:
                     var condition = IsTrue(Evaluate(conditional.Condition, variables, input, output, cancellationToken));
-                    ExecuteStatements(condition ? conditional.Then : conditional.Else, variables, input, output,
+                    ExecuteStatements(condition ? conditional.Then : conditional.Else, variables, variableTypes, input, output,
                         cancellationToken, projectRoot, currentFile, loadedModules, loadingModules);
                     break;
                 case Repeat repeat:
                     for (var index = repeat.Start; ; index++)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        ExecuteStatements(repeat.Body, variables, input, output, cancellationToken,
+                        ExecuteStatements(repeat.Body, variables, variableTypes, input, output, cancellationToken,
                             projectRoot, currentFile, loadedModules, loadingModules);
                         if (index == repeat.End) break;
                     }
                     break;
                 case LoadModule load:
-                    ExecuteModule(load.Path, variables, input, output, cancellationToken,
+                    ExecuteModule(load.Path, variables, variableTypes, input, output, cancellationToken,
                         projectRoot, currentFile, loadedModules, loadingModules);
                     break;
             }
@@ -165,7 +179,7 @@ public sealed class ZipLangV03Runtime
             if (!analysis.Success)
                 throw new InvalidOperationException(string.Join(Environment.NewLine, analysis.Diagnostics));
             var moduleProgram = new Parser(moduleTokens, modulePath).ParseProgram();
-            ExecuteStatements(moduleProgram, variables, input, output, moduleToken,
+            ExecuteStatements(moduleProgram, variables, variableTypes, input, output, moduleToken,
                 projectRoot, modulePath, loadedModules, loadingModules);
             moduleToken.ThrowIfCancellationRequested();
             loadedModules.Add(modulePath);
@@ -203,6 +217,7 @@ public sealed class ZipLangV03Runtime
     private static object? Evaluate(
         Expression expression,
         Dictionary<string, object?> variables,
+        Dictionary<string, string> variableTypes,
         TextReader input,
         TextWriter output,
         CancellationToken cancellationToken)
@@ -290,6 +305,7 @@ public sealed class ZipLangV03Runtime
 
     private abstract record Statement;
     private sealed record Assign(string Name, string Type, Expression Value) : Statement;
+    private sealed record Set(string Name, Expression Value) : Statement;
     private sealed record CallStatement(Call Call) : Statement;
     private sealed record ForeignCode(string Language, string Code) : Statement;
     private sealed record LoadModule(string Path) : Statement;
@@ -341,22 +357,19 @@ public sealed class ZipLangV03Runtime
                 (Peek(1).Kind == ZipLangTokenKind.Colon || Peek(1).Kind == ZipLangTokenKind.Equals))
             {
                 Advance();
-                string type;
                 if (Match(ZipLangTokenKind.Colon, out _))
                 {
                     if (Current.Kind != ZipLangTokenKind.Identifier)
                         Throw("Expected an explicit variable type after ':'.");
-                    type = Advance().Value;
+                    var type = Advance().Value;
                     if (type is not ("number" or "string" or "boolean" or "any"))
                         Throw($"Unsupported variable type '{type}'. Use number, string, boolean, or any.");
                     Consume(ZipLangTokenKind.Equals, "Expected '=' after variable type.");
+                    return new Assign(name[..^3], type, ParseExpression());
                 }
-                else
-                {
-                    Throw("Variable declarations require an explicit type, e.g. age-ru: number = 18.");
-                    type = "any";
-                }
-                return new Assign(name[..^3], type, ParseExpression());
+
+                Consume(ZipLangTokenKind.Equals, "Expected '=' for variable reassignment.");
+                return new Set(name[..^3], ParseExpression());
             }
 
             if (name == "calcutol")
