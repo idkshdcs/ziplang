@@ -13,7 +13,7 @@ Doeakland is the catalog and integration home for language adapters and reusable
 | C++ | https://github.com/gcc-mirror/gcc | https://github.com/gcc-mirror/gcc/tree/master | `g++` or `clang++` |
 | Go | https://github.com/golang/go | https://github.com/golang/go/tree/master | `go` |
 
-The machine-readable catalog is maintained in [Doeakland `registry/languages.json`](https://github.com/idkshdcs/doeakland/blob/main/registry/languages.json). Each entry records the upstream repository and exact branch URL so adapter provenance can be reviewed independently of the local runtime.
+The machine-readable catalog is Doeakland **0.202**, registry schema version 2, maintained in [Doeakland `registry/languages.json`](https://github.com/idkshdcs/doeakland/blob/main/registry/languages.json). Each entry records the upstream repository and exact branch URL so adapter provenance can be reviewed independently of the local runtime.
 
 ## How ZipLang resolves the registry
 
@@ -29,13 +29,13 @@ After Doeakland's registry PR is merged, a project can keep a local checkout alo
 git clone https://github.com/idkshdcs/doeakland .doeakland
 ```
 
-The registry is read at the time a `calcutol:<language>(...)` call executes, so local metadata changes take effect on the next run. No network request is made during program execution. If no local registry is present, ZipLang uses a small built-in Python metadata fallback so existing offline projects continue to work. A present but invalid registry fails closed; it does not silently fall back.
+The registry is read at the time a `calcutol:<language>(...)` call executes, so local metadata changes take effect on the next run. No network request is made during program execution. ZipLang 0.3.0 requires a local Doeakland 0.202 registry for every `calcutol:<language>(...)` adapter call. A missing, old, unsupported, or invalid registry fails closed; ZipLang does not silently substitute stale metadata or fetch a registry online.
 
 ## What is validated
 
-- Registry identity and schema version, JSON size (1 MiB), depth, language count, and unique language IDs.
+- Registry identity, Doeakland release version `0.202`, schema version 2, JSON size (1 MiB), depth, language count, and unique language IDs.
 - Each language's upstream repository and exact branch URL are checked against the adapter's fixed provenance.
-- Adapter status, ZipLang syntax, exact argument contract, and documentation metadata are validated.
+- Only `supported` adapter entries are executable; ZipLang validates the syntax, minimum runtime version, exact argument contract, documentation metadata, and upstream provenance.
 - Runtime installation remains manual; every host is a local child process with shell execution disabled.
 - Executable names are restricted to a per-language, per-platform allowlist.
 - Timeout must be 1–30 seconds; stdout/stderr capture and cancellation are mandatory.
