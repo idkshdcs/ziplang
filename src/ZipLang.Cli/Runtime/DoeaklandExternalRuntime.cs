@@ -36,8 +36,10 @@ internal static class DoeaklandExternalRuntime
             var executables = adapter.Executables;
             var primary = executables[0];
             ProcessResult result;
-            switch (language)
+            try
             {
+                switch (language)
+                {
                 case "python":
                     result = RunWithFallback(executables, new[] { "-c", code }, workingDirectory, deadline, cancellationToken);
                     break;
@@ -64,6 +66,11 @@ internal static class DoeaklandExternalRuntime
                 }
                 default:
                     throw new InvalidOperationException($"Unsupported Doeakland language adapter '{language}'.");
+                }
+            }
+            catch (TimeoutException ex)
+            {
+                throw new TimeoutException($"Doeakland {language} code exceeded the {adapter.TimeoutSeconds}-second execution limit.", ex);
             }
 
             if (result.ExitCode != 0)
