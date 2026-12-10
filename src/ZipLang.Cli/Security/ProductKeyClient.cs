@@ -1,4 +1,6 @@
 using System.Net.Http.Json;
+using System.Diagnostics;
+using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using System.Security;
 using System.Text;
@@ -130,6 +132,24 @@ internal static class ProductKeyClient
                 var value = File.ReadAllText(path).Trim();
                 if (value.Length > 0) return value.ToLowerInvariant();
             }
+        if (OperatingSystem.IsMacOS())
+        {
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo("/usr/sbin/ioreg", "-rd1 -c IOPlatformExpertDevice")
+                { RedirectStandardOutput = true, UseShellExecute = false });
+                if (process is not null)
+                {
+                    var output = process.StandardOutput.ReadToEnd();
+                    if (process.WaitForExit(3000))
+                    {
+                        var match = Regex.Match(output, "\\"IOPlatformUUID\\"\\s*=\\s*\\"([^\\"]+)\\"");
+                        if (match.Success) return match.Groups[1].Value.ToLowerInvariant();
+                    }
+                }
+            }
+            catch (Exception) { }
+        }
         throw new InvalidOperationException("Cannot read a stable OS installation identifier.");
     }
 
