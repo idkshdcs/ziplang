@@ -1,0 +1,46 @@
+# ZipLang 0.3.0 — local Doeakland adapter examples
+# Install the language runtimes/toolchains and place them on PATH first.
+# Keep a local Doeakland 0.202 checkout at .doeakland/registry/languages.json.
+
+name-ru: string = output("Your name: ")
+input("Hello, " + name-ru)
+
+calcutol:python("""
+print("Python adapter ready")
+""")
+
+calcutol:nodejs("""
+console.log("Node.js adapter ready")
+""")
+
+calcutol:java("""
+class Main {
+    public static void main(String[] args) {
+        System.out.println("Java adapter ready");
+    }
+}
+""")
+
+calcutol:c("""
+#include <stdio.h>
+int main(void) {
+    puts("C adapter ready");
+    return 0;
+}
+""")
+
+calcutol:cpp("""
+#include <iostream>
+int main() {
+    std::cout << "C++ adapter ready\\n";
+    return 0;
+}
+""")
+
+calcutol:go("""
+package main
+import "fmt"
+func main() {
+    fmt.Println("Go adapter ready")
+}
+""")
