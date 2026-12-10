@@ -502,7 +502,7 @@ public sealed class ZipLangV03RuntimeTests
             {
                 id = language,
                 displayName = language,
-                status = "experimental",
+                status = "supported",
                 upstream = new { repository, branch, branchUrl = repository + "/tree/" + branch },
                 runtime = new
                 {
@@ -513,7 +513,7 @@ public sealed class ZipLangV03RuntimeTests
                     arguments,
                     automaticInstall = false
                 },
-                ziplang = new { syntax = $"calcutol:{language}(code)", minimumVersion = "0.3.0", adapterStatus = "experimental" },
+                ziplang = new { syntax = $"calcutol:{language}(code)", minimumVersion = "0.3.0", adapterStatus = "supported" },
                 execution = new
                 {
                     mode = "local-child-process", shell = false, timeoutSeconds = 30,
@@ -523,7 +523,7 @@ public sealed class ZipLangV03RuntimeTests
             };
             var registry = System.Text.Json.JsonSerializer.Serialize(new
             {
-                schemaVersion = 1, registry = "Doeakland", languages = new[] { languageEntry }
+                schemaVersion = 2, version = "0.202", registry = "Doeakland", languages = new[] { languageEntry }
             });
             File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), registry);
             var output = new StringWriter();
@@ -552,12 +552,13 @@ public sealed class ZipLangV03RuntimeTests
 
     private static string CreateDoeaklandRegistry(int timeoutSeconds = 30, bool shell = false) => $$"""
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
+      "version": "0.202",
       "registry": "Doeakland",
       "languages": [{
         "id": "python",
         "displayName": "Python",
-        "status": "experimental",
+        "status": "supported",
         "upstream": {
           "repository": "https://github.com/python/cpython",
           "branch": "main",
@@ -575,7 +576,7 @@ public sealed class ZipLangV03RuntimeTests
         "ziplang": {
           "syntax": "calcutol:python(code)",
           "minimumVersion": "0.3.0",
-          "adapterStatus": "experimental"
+          "adapterStatus": "supported"
         },
         "execution": {
           "mode": "local-child-process",
