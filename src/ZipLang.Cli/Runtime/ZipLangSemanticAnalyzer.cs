@@ -69,12 +69,7 @@ public sealed class ZipLangSemanticAnalyzer
                         continue;
 
                     if (requireExplicitTypes)
-                    {
-                        diagnostics.Add(new ZipLangDiagnostic(
-                            "407-zipland", fileName, token.StartLine, token.StartColumn,
-                            $"Variable '{token.Value}' requires an explicit type, e.g. {token.Value}: number = 0."));
                         continue;
-                    }
 
                     if (!declarations.TryAdd(variableName, (token, index)))
                         diagnostics.Add(new ZipLangDiagnostic(
@@ -114,6 +109,16 @@ public sealed class ZipLangSemanticAnalyzer
                 declarations.TryGetValue(variableName, out var ownDeclaration) &&
                 ownDeclaration.Index == index)
                 continue;
+
+            if (isDeclaration &&
+                tokens[index + 1].Kind == ZipLangTokenKind.Equals &&
+                !declarations.ContainsKey(variableName))
+            {
+                diagnostics.Add(new ZipLangDiagnostic(
+                    "407-zipland", fileName, token.StartLine, token.StartColumn,
+                    $"Variable '{token.Value}' requires an explicit type, e.g. {token.Value}: number = 0."));
+                continue;
+            }
 
             if (variableName.Length > 0 &&
                 (!declarations.TryGetValue(variableName, out var declaration) || declaration.Index > index))
