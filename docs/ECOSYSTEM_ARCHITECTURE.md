@@ -94,7 +94,7 @@ ZIP creation remains local and offline-capable. Generated project ZIPs are not u
 
 ### 5. Doeakland language foundation
 
-[Doeakland](https://github.com/idkshdcs/doeakland) is the intended independent language foundation. Its accepted vocabulary and implementation gates are documented in [Doeakland's language design](https://github.com/idkshdcs/doeakland/blob/feat/doeakland-language-core-sandbox-libraries/docs/DOEAKLAND_LANGUAGE.md). The current Doeakland tooling branch provides a verified library format and Docker-backed sandbox, but does not yet provide a complete Doeakland lexer/parser/runtime. ZipLang consumes selected Doeakland capabilities while keeping its own `.zl` syntax and `calcutol:<language>(...)` adapter syntax. Registry metadata remains data rather than executable code.
+[Doeakland](https://github.com/idkshdcs/doeakland) is the independent language foundation. Its vocabulary, proposed grammar, and direct Python/Batch/PowerShell runtime contract are documented in the Doeakland language specification. The current tooling provides verified libraries and a Docker-backed sandbox, but the complete Doeakland lexer/parser/runtime is not yet shipped. ZipLang keeps its own `.zl` syntax and legacy `calcutol:<language>(...)` adapters. Doeakland-native features require a Doeakland-scoped monthly key; the legacy `calcutol` path does not. Registry metadata remains data rather than executable code.
 
 ### 6. AI Interface
 
@@ -120,7 +120,7 @@ Owns local secrets, permissions, and optional remote identity:
 
 #### Product-scoped monthly key — design only
 
-The new key is required for Doeakland-native language/runtime features and Doeakland use integrated into ZipLang. It is not required by ZipLang's existing calcutor:<language>(...) path. Each key is scoped to exactly one product (zipland or doeakland) and expires one month after server issuance. The issuer records the public IP it observes and binds the key to the installation identity; IP changes require an explicit recovery/rebind flow.
+The new key is required for Doeakland-native language/runtime features and Doeakland use integrated into ZipLang. It is not required by ZipLang's existing calcutol:<language>(...) path. Each key is scoped to exactly one product (zipland or doeakland) and expires one month after server issuance. The issuer records the public IP it observes and binds the key to the installation identity; IP changes require an explicit recovery/rebind flow.
 
 The initial CLI contract is createkey --zipland, createkey --doeakland, and resetkey --cd <canonical-repository-url>. The reset URL selects one of the two official product repositories; it must never cause arbitrary repository code to execute. The primary ZipLang repository is intended to publish a double-clickable summer.cmd launcher that opens a persistent CMD window and delegates verification to the official CLI and credential store.
 
@@ -130,7 +130,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 
 ## Trust boundaries and non-negotiable rules
 
-- Existing ZipLang calcutor calls and the existing local project/ZIP compatibility path do not require a Doeakland key.
+- Existing ZipLang calcutol calls and the existing local project/ZIP compatibility path do not require a Doeakland key.
 - Doeakland-native language/runtime features and the new ZipLang-to-Doeakland path require a valid Doeakland-scoped key.
 - A key for one product never authorizes the other.
 - Network loss must not corrupt local projects or delete the last usable local runtime.
@@ -164,7 +164,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 5. Consume Doeakland's local, inspectable registry with strict validation and no execution of registry data; add remote syncing only with explicit pinning and integrity checks.
 6. Add the package and developer-tool APIs.
 7. Add the AI interface with the same permission model as the CLI.
-8. Design and independently review remote token issuance and `.zlp` rotation.
+8. Implement and independently review the product-scoped monthly key issuer, createkey/resetkey commands, IP/installation binding, and summer.cmd launcher.
 9. Release only after Windows and Linux CI, security tests, documentation, and reproducible performance measurements pass.
 
 See [ROADMAP.md](ROADMAP.md), [LANGUAGE_DESIGN_V0.3.md](LANGUAGE_DESIGN_V0.3.md), [USAGE_MODES.md](USAGE_MODES.md), and [SPECIFICATION.md](SPECIFICATION.md).
