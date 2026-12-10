@@ -6,6 +6,9 @@ on:
       - '.github/workflows/release-runtime.yml'
       - 'src/ZipLang.Cli/**'
       - 'examples/**'
+      - 'VERSION'
+      - 'CHANGELOG.md'
+      - 'docs/**'
   workflow_dispatch:
   push:
     tags: ["v*"]
@@ -41,6 +44,7 @@ jobs:
         run: |
           & "$PWD/publish/win-x64/ziplang.exe" version
           & "$PWD/publish/win-x64/ziplang.exe" check examples/hello.zl
+          & "$PWD/publish/win-x64/ziplang.exe" check examples/multilang.zl
           if ($LASTEXITCODE -ne 0) { throw "Syntax smoke test failed" }
           $sample = Join-Path $env:RUNNER_TEMP "ziplang-release-smoke"
           New-Item -ItemType Directory -Force -Path $sample | Out-Null
@@ -48,7 +52,7 @@ jobs:
           $archive = Join-Path $env:RUNNER_TEMP "ziplang-release-smoke.zip"
           & "$PWD/publish/win-x64/ziplang.exe" zip $sample --output $archive
           if ($LASTEXITCODE -ne 0) { throw "ZIP creation smoke test failed" }
-          & "$PWD/publish/win-x64/ziplang.exe" verify $archive
+          & "$PWD/publish/win-x64/ziplang.exe" verify $archive --require-manifest
           if ($LASTEXITCODE -ne 0) { throw "ZIP verification smoke test failed" }
 
       - name: Smoke test Linux runtime
@@ -57,11 +61,12 @@ jobs:
         run: |
           ./publish/linux-x64/ziplang version
           ./publish/linux-x64/ziplang check examples/hello.zl
+          ./publish/linux-x64/ziplang check examples/multilang.zl
           sample="$RUNNER_TEMP/ziplang-release-smoke"
           mkdir -p "$sample"
           printf 'ZipLang release smoke test\\n' > "$sample/hello.txt"
           ./publish/linux-x64/ziplang zip "$sample" --output "$RUNNER_TEMP/ziplang-release-smoke.zip"
-          ./publish/linux-x64/ziplang verify "$RUNNER_TEMP/ziplang-release-smoke.zip"
+          ./publish/linux-x64/ziplang verify "$RUNNER_TEMP/ziplang-release-smoke.zip" --require-manifest
 
       - name: Package Windows runtime
         if: matrix.rid == 'win-x64'
