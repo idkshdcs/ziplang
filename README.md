@@ -488,12 +488,12 @@ ZipLang keeps its own .zl language and legacy calcutol:<language>(...) adapter s
 |---|---|---|
 | ZipLang-native .zl, project, Workspace, and ZIP features | Existing native functionality | ZipLang-scoped key required |
 | Existing calcutol adapters | Python, Node.js, Java, C, C++, Go | No — explicit compatibility exception |
-| Doeakland language/runtime | Doeakland syntax, direct Python, Windows Batch, PowerShell | Doeakland-scoped key intended; enforcement not yet wired |
-| ZipLang's Doeakland integration | Opt-in use of Doeakland syntax/runtime from a ZipLang project | Doeakland-scoped key intended; enforcement not yet wired |
+| Doeakland language/runtime | Doeakland syntax, direct Python, Windows Batch, PowerShell | Yes — Doeakland scope |
+| ZipLang's Doeakland integration | Opt-in use of Doeakland syntax/runtime from a ZipLang project | Yes — Doeakland scope |
 
-Existing calcutol calls are not silently rerouted and remain the explicit no-monthly-key exception. ZipLang-native features are intended to use a ZipLang-scoped key; Doeakland-native features are intended to use a separate Doeakland-scoped key. Production issuance and enforcement are not yet wired. Batch and PowerShell are direct Doeakland runtimes, not calcutol adapters. Batch is Windows-only and invokes cmd.exe; PowerShell requires pwsh or powershell.exe. These direct process launches inherit the user's OS permissions unless a separately supported sandbox is used.
+Existing calcutol calls are not silently rerouted and remain the explicit no-monthly-key exception. ZipLang-native features use a ZipLang-scoped key; Doeakland-native features use a separate Doeakland-scoped key. Client enforcement is implemented. The issuer source, Cloudflare Worker, and D1 schema live in the Doeakland repository; live deployment still requires account-owner setup. Batch and PowerShell are direct Doeakland runtimes, not calcutol adapters. Batch is Windows-only and invokes cmd.exe; PowerShell requires pwsh or powershell.exe. These direct process launches inherit the user's OS permissions unless a separately supported sandbox is used.
 
-The monthly key contract is one product per key and one month of validity. The intended commands are:
+The monthly key contract is one product per key and 30 days of validity. The implemented maintainer commands are:
 
 ~~~cmd
 createkey --zipland
@@ -503,9 +503,9 @@ resetkey --cd https://github.com/idkshdcs/ziplang
 resetkey --cd https://github.com/idkshdcs/doeakland
 ~~~
 
-The key service binds issuance to the requesting installation and the public IP observed by the service. IP changes require an explicit rebind/recovery flow. Protected Doeakland features must stop no later than 10 seconds after expiry while active; the expiry must not delete user files. summer.cmd is included as a double-clickable persistent-CMD shell launcher. This first version only opens the ZipLang command environment and detects whether the CLI is on PATH; it does not validate keys. Auth status and cryptographic verification will be connected only after the trusted issuer and CLI auth commands exist.
+The issuer binds each key to the requesting installation and the public IP observed at issuance. IP changes require maintainer reset/recovery. Both clients validate online before protected operations and repeat the check every five minutes while a protected process remains active; revocation or IP changes may therefore take up to approximately five minutes to stop an already-running process. Failed checks stop protected execution. summer.cmd opens a persistent CMD session and checks ZipLang and Doeakland key status through their official CLIs; it is a launcher, not a trust authority.
 
-**Implementation status:** this PR records the accepted interface and security contract. It does not claim a production key issuer, renewal service, auth CLI commands, or a working summer.cmd key validator. ZipLang-native local project and ZIP workflows remain usable offline while a valid signed ZipLang key is cached. The legacy calcutol adapter path is exempt from the monthly key gate. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md) and [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md).
+**Implementation status:** product-key client commands, issuer API source, online verification, IP binding, reset/revocation, and the launcher status checks are implemented. The Cloudflare issuer is not production-live until deployed and provisioned. Offline entitlement mode is not implemented; protected operations fail closed when the issuer is unreachable. The legacy calcutol adapter execution path remains the explicit no-key exception. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md), [key integration](docs/DOEAKLAND_KEY_INTEGRATION.md), and [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md).
 
 ## Product keys
 
