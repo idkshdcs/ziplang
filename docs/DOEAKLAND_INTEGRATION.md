@@ -56,6 +56,21 @@ calcutol:go("package main; import \"fmt\"; func main() { fmt.Println(\"Hello fro
 
 Each snippet is delegated to its locally installed runtime/toolchain. Java requires Java 11+ source-file mode; C and C++ compile in a private temporary directory and then run the resulting executable. Go runs with `GOTOOLCHAIN=local`, `GOPROXY=off`, and `GOSUMDB=off` so the Go command cannot download a toolchain or modules implicitly. Every adapter uses direct argument arrays without a shell, a 30-second overall limit, cancellation, a 64 KiB source cap, and a 1 MiB UTF-8 cap for each output stream. ZipLang does not download or install runtimes. Foreign code inherits the current user's OS permissions and is not sandboxed, so only run trusted source.
 
+## Doeakland sandbox bridge
+
+Doeakland 0.202 also ships a local CLI with Docker-backed execution and verified library creation. Install the Doeakland package from its repository and preload the documented language images before running:
+
+```sh
+ziplang sandbox run --language python ./main.py
+ziplang sandbox run --language nodejs ./main.js
+ziplang sandbox run --language java ./Main.java
+ziplang sandbox run --language c ./main.c
+ziplang sandbox run --language cpp ./main.cpp
+ziplang sandbox run --language go ./main.go
+```
+
+ZipLang forwards arguments directly to the Doeakland executable without invoking a shell. The sandbox refuses to fall back to host execution. It is an explicit CLI operation; existing `calcutol:<language>(...)` calls continue to use the legacy local adapter host and are **not** sandboxed by this bridge. Automatic sandbox routing for `calcutol` is a separate runtime integration and must not be implied by this command.
+
 ## Scope
 
-Doeakland is a lightweight, inspectable registry and snippet repository. It is not a cloud execution service and does not require an account or paid API. Core ZipLang features and ZIP creation remain local and offline-capable.
+Doeakland is evolving from a registry/snippet home into the language foundation used by ZipLang. Its library and sandbox tooling are local and do not require an account or paid API. Core ZipLang features and ZIP creation remain local and offline-capable.
