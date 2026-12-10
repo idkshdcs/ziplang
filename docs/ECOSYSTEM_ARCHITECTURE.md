@@ -1,6 +1,6 @@
 # ZipLang ecosystem architecture
 
-**Product direction:** a local-first developer environment and code orchestration ecosystem. ZipLang owns the compact `.zl` control layer and safe tooling; external language runtimes remain their own languages. Doeakland is the catalog and snippet hub for adapters.
+**Intended product direction (not a completed implementation):** a local-first language ecosystem. Doeakland is intended to become an independent language foundation with its own syntax/runtime, library system, and foreign-language sandbox. ZipLang keeps its `.zl` language and project/ZIP workflow while consuming selected Doeakland capabilities; `calcutol:<language>(...)` remains ZipLang-specific adapter syntax. The accepted Doeakland vocabulary is recorded in the Doeakland repository; its lexer, parser, and full runtime are not delivered by this bridge PR.
 
 ZipLang is not defined by ZIP creation. ZIP packaging remains a useful built-in capability, but it is one tool inside a larger ecosystem.
 
@@ -92,9 +92,9 @@ Owns the human-facing workflow:
 
 ZIP creation remains local and offline-capable. Generated project ZIPs are not uploaded to GitHub by default.
 
-### 5. Doeakland integration catalog
+### 5. Doeakland language foundation
 
-[Doeakland](https://github.com/idkshdcs/doeakland) owns the machine-readable language registry, upstream repository and branch links, adapter metadata, and reusable snippets. ZipLang may consume this metadata, but the registry is data rather than executable code. Every adapter remains explicit about runtime installation, permissions, cancellation, output, and resource limits.
+[Doeakland](https://github.com/idkshdcs/doeakland) is the independent language foundation. Its vocabulary, proposed grammar, and direct Python/Batch/PowerShell runtime contract are documented in the Doeakland language specification. The current tooling provides verified libraries and a Docker-backed sandbox, but the complete Doeakland lexer/parser/runtime is not yet shipped. ZipLang keeps its own `.zl` syntax and legacy `calcutol:<language>(...)` adapters. Doeakland-native features require a Doeakland-scoped monthly key; the legacy `calcutol` path does not. Registry metadata remains data rather than executable code.
 
 ### 6. AI Interface
 
@@ -118,20 +118,21 @@ Owns local secrets, permissions, and optional remote identity:
 - Treat downloaded manifests and modules as untrusted until integrity and compatibility checks pass.
 - A public keyword such as `tokenprivate-active` is not a secret; security must come from cryptographic credentials and server-side validation.
 
-#### Monthly token concept — design only
+#### Product-scoped monthly key — design only
 
-The proposed remote token is intended for authenticated network capabilities, not for local language execution or ZIP creation. The requested display format is a 15-character alphanumeric segment, a hyphen, then a segment containing digits and symbols only. Tokens are intended to expire after one month.
+A ZipLang-scoped key authorizes ZipLang-native CLI/runtime, project, Workspace, and ZIP features. A Doeakland-scoped key authorizes Doeakland language, library, sandbox, and direct-runtime features integrated into ZipLang or used standalone. The existing ZipLang calcutol:<language>(...) adapter path is the explicit no-key exception. Each key is scoped to exactly one product (zipland or doeakland) and expires one month after server issuance. The issuer records the public IP it observes and binds the key to the installation identity; IP changes require an explicit recovery/rebind flow.
 
-The `.zlp` reset flow is a separate declarative control file, not arbitrary Batch/C++ execution. Its proposed header is `@zipland-echo`, followed by explicit ZipLang operations for `zipland`, `reset token`, `token active`, and `network`. The reset directive may accept a token supplied at run time; a real token must never be committed to the repository or embedded in a public example.
+The initial CLI contract is createkey --zipland, createkey --doeakland, and resetkey --cd <canonical-repository-url>. The token is displayed once in CMD after issuance/reset and then stored in the OS credential store; status commands never reveal it. The reset URL selects one of the two official product repositories; it must never cause arbitrary repository code to execute. The primary ZipLang repository is intended to publish a double-clickable summer.cmd launcher that opens a persistent CMD window and delegates verification to the official CLI and credential store.
 
-The requested rotation behavior is that the old token is revoked when reset begins and the new token becomes active only after the replacement is safely stored. Because immediate revocation can otherwise lock a user out if the process or network fails, implementation requires a separately authenticated recovery/bootstrap path. The progress UI, 20-second completion window, and one-time copy display are UX requirements to validate, not security controls.
+A reset must authenticate the existing installation/recovery identity, obtain and verify a signed replacement, store it atomically, and only then retire the previous credential. A failed network request must not destroy the last usable credential. While a protected session is active, protected operations must be blocked no later than 10 seconds after expiry. Expiry must not delete local data.
 
 No token service or `.zlp` reset command is claimed to exist yet. The design must be reviewed and tested before implementation.
 
 ## Trust boundaries and non-negotiable rules
 
-- Local language execution, local project editing, and ZIP packaging must not require a monthly token.
-- A token expiry may block only the remote service that requires that token.
+- ZipLang-native CLI/runtime, project, Workspace, and ZIP features require a valid ZipLang-scoped key; existing legacy calcutol adapter calls are the explicit no-key exception.
+- Doeakland-native language, library, sandbox, and direct-runtime features require a valid Doeakland-scoped key.
+- A key for one product never authorizes the other. Signed cached keys permit offline use until expiry.
 - Network loss must not corrupt local projects or delete the last usable local runtime.
 - GitHub import downloads project content; it does not install ZipLang or execute imported scripts.
 - On-demand module retrieval must verify a signed or otherwise trusted manifest and module digest before loading.
@@ -151,7 +152,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 | v0.3 orchestration runtime | Experimental opt-in interpreter; typed variables, Python adapter, and local Doeakland registry consumption are staged | Stabilize semantics and compatibility before default use |
 | `ru` module loading | Experimental local `.zl` loader with path guards and limits | Versioned resolver, verified cache, lifecycle |
 | AI interface | CLI can be invoked by automation | Stable structured interface with least privilege |
-| Monthly token and `.zlp` rotation | Design discussion only | Optional remote identity with safe recovery |
+| Monthly product key, createkey, resetkey, and summer.cmd | Interface/security contract only; issuer and CLI auth handlers are not shipped | Signed product-scoped key, IP/installation binding, one-month expiry, 10-second enforcement, safe renewal |
 | On-demand GitHub modules | Design target | Bootstrap, integrity checks, pinning, cache, offline reuse |
 
 ## Migration strategy
@@ -163,7 +164,7 @@ No token service or `.zlp` reset command is claimed to exist yet. The design mus
 5. Consume Doeakland's local, inspectable registry with strict validation and no execution of registry data; add remote syncing only with explicit pinning and integrity checks.
 6. Add the package and developer-tool APIs.
 7. Add the AI interface with the same permission model as the CLI.
-8. Design and independently review remote token issuance and `.zlp` rotation.
+8. Implement and independently review the product-scoped monthly key issuer, one-time CMD token display, createkey/resetkey commands, IP/installation binding, and summer.cmd launcher.
 9. Release only after Windows and Linux CI, security tests, documentation, and reproducible performance measurements pass.
 
 See [ROADMAP.md](ROADMAP.md), [LANGUAGE_DESIGN_V0.3.md](LANGUAGE_DESIGN_V0.3.md), [USAGE_MODES.md](USAGE_MODES.md), and [SPECIFICATION.md](SPECIFICATION.md).

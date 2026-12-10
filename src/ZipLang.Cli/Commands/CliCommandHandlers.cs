@@ -1,7 +1,28 @@
 using ZipLang.Runtime;
+using System.Diagnostics;
 
 internal static class CliCommandHandlers
 {
+    internal static async Task<int> SandboxAsync(string[] args)
+    {
+        if (args.Length < 4 || !args[1].Equals("run", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Usage: ziplang sandbox run --language <python|nodejs|java|c|cpp|go> <source-file> [--timeout 1-60]");
+
+        var info = new ProcessStartInfo
+        {
+            FileName = OperatingSystem.IsWindows() ? "doeakland.exe" : "doeakland",
+            WorkingDirectory = Directory.GetCurrentDirectory(),
+            UseShellExecute = false
+        };
+        foreach (var argument in args.Skip(1))
+            info.ArgumentList.Add(argument);
+
+        using var process = Process.Start(info)
+            ?? throw new InvalidOperationException("Could not start Doeakland CLI. Install Doeakland 0.202 and ensure 'doeakland' is on PATH.");
+        await process.WaitForExitAsync();
+        return process.ExitCode;
+    }
+
     internal static async Task<int> ZipAsync(string[] args)
     {
         if (args.Length < 2)

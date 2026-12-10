@@ -1,6 +1,6 @@
 # Doeakland language integration
 
-Doeakland is the catalog and integration home for language adapters and reusable code snippets. ZipLang consumes the catalog as **data**; it never treats registry fields as scripts, shell commands, or installer instructions.
+Doeakland currently provides the language-adapter catalog, reusable snippets, verified-library tooling, and an explicit Docker sandbox CLI. Its independent language vocabulary is being specified; a complete Doeakland lexer/parser/runtime is not yet part of this integration. ZipLang consumes registry metadata as **data**; it never treats registry fields as scripts, shell commands, or installer instructions.
 
 ## Canonical repositories
 
@@ -56,6 +56,35 @@ calcutol:go("package main; import \"fmt\"; func main() { fmt.Println(\"Hello fro
 
 Each snippet is delegated to its locally installed runtime/toolchain. Java requires Java 11+ source-file mode; C and C++ compile in a private temporary directory and then run the resulting executable. Go runs with `GOTOOLCHAIN=local`, `GOPROXY=off`, and `GOSUMDB=off` so the Go command cannot download a toolchain or modules implicitly. Every adapter uses direct argument arrays without a shell, a 30-second overall limit, cancellation, a 64 KiB source cap, and a 1 MiB UTF-8 cap for each output stream. ZipLang does not download or install runtimes. Foreign code inherits the current user's OS permissions and is not sandboxed, so only run trusted source.
 
-## Scope
+## Doeakland sandbox bridge
 
-Doeakland is a lightweight, inspectable registry and snippet repository. It is not a cloud execution service and does not require an account or paid API. Core ZipLang features and ZIP creation remain local and offline-capable.
+The Doeakland tooling branch adds a local CLI with Docker-backed execution and verified library creation. Install the Doeakland package from its repository and preload the documented language images before running:
+
+```sh
+ziplang sandbox run --language python ./main.py
+ziplang sandbox run --language nodejs ./main.js
+ziplang sandbox run --language java ./Main.java
+ziplang sandbox run --language c ./main.c
+ziplang sandbox run --language cpp ./main.cpp
+ziplang sandbox run --language go ./main.go
+```
+
+ZipLang forwards arguments directly to the Doeakland executable without invoking a shell. The sandbox refuses to fall back to host execution. It is an explicit CLI operation; existing `calcutol:<language>(...)` calls continue to use the legacy local adapter host and are **not** sandboxed by this bridge. Automatic sandbox routing for `calcutol` is a separate runtime integration and must not be implied by this command.
+
+## Doeakland language and monthly key boundary
+
+Doeakland's direct language/runtime set is Python, Windows Batch, and PowerShell. The proposed source form is:
+
+~~~doe
+run python "scripts/task.py"
+run batch "scripts/build.bat"
+run powershell "scripts/deploy.ps1"
+~~~
+
+These are Doeakland statements and do not use ZipLang's calcutol syntax. The Doeakland language, library, and Docker sandbox features require a Doeakland-scoped monthly key. Authentication/bootstrap commands remain available without a key.
+
+ZipLang's existing calcutol:<language>(...) path remains the no-Doeakland-key compatibility route for Python, Node.js, Java, C, C++, and Go. The explicit ziplang sandbox bridge invokes Doeakland's protected sandbox and therefore requires a Doeakland-scoped key. No automatic rerouting of calcutol calls is introduced.
+
+Batch and PowerShell are host-process execution, not a sandbox. Batch is Windows-only; PowerShell requires an installed PowerShell host. Both inherit the user's OS permissions.
+
+See the [Doeakland language specification](https://github.com/idkshdcs/doeakland/blob/feat/monthly-key-language-runtime/docs/DOEAKLAND_LANGUAGE.md) and [monthly key contract](https://github.com/idkshdcs/doeakland/blob/feat/monthly-key-language-runtime/docs/KEY_SYSTEM.md). The full parser/runtime and production key issuer are not yet claimed as shipped.

@@ -6,7 +6,7 @@
 
 **ZipLang** is an open-source, local-first developer environment and code orchestrator for humans and AI tools. It provides a compact `.zl` control layer, project/runtime tools, and no-shell adapters that can delegate code to installed languages such as Python, Node.js, Java, C, C++, and Go. It does not need to replace every language with a separate general-purpose language of its own. ZIP creation remains a built-in offline capability, not the whole product.
 
-> Current implementation status: **ZipLang 0.3.1**. The release promotes the typed `.zl` runtime into the standard `check`, `analyze`, and `run` commands while preserving the existing declarative 0.2 project workflow. The runtime uses a single Doeakland 0.202 adapter host for Python, Node.js, Java, C, C++, and Go. Newly packed ZIPs include a SHA-256 manifest and can be verified strictly. Cross-module exports, package-backed resolution, the AI interface, and monthly token/`.zlp` reset system remain future work.
+> Current implementation status: **ZipLang 0.3.1**. The release promotes the typed `.zl` runtime into the standard `check`, `analyze`, and `run` commands while preserving the existing declarative 0.2 project workflow. The runtime uses a single Doeakland 0.202 adapter host for Python, Node.js, Java, C, C++, and Go. Newly packed ZIPs include a SHA-256 manifest and can be verified strictly. Cross-module exports, package-backed resolution, and the AI interface remain future work. A separate Doeakland language/runtime path and one-month product-scoped key system are specified in this PR but are not yet shipped.
 
 > Product direction and boundaries: read the [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md), [ecosystem roadmap](docs/ROADMAP.md), and [language design draft](docs/LANGUAGE_DESIGN_V0.3.md). Existing local ZIP and project workflows must remain usable offline.
 
@@ -83,7 +83,7 @@ rep {
 }:} riot 1 -> 3
 ```
 
-Run it with `ziplang run main.zl` and check variable declarations/references with `ziplang check main.zl` or `ziplang analyze main.zl`. Variables require explicit types: `number`, `string`, `boolean`, or `any`. This runtime is supported for the documented language subset. Delegate snippets with `calcutol:python(...)`, `calcutol:nodejs(...)`, `calcutol:java(...)`, `calcutol:c(...)`, `calcutol:cpp(...)`, or `calcutol:go(...)`. Python and Node.js use local runtimes; Java requires Java 11+ source-file support; C and C++ require a local GCC/Clang toolchain; Go requires the local Go toolchain. Install these yourself and place them on PATH—ZipLang never downloads runtimes or compilers. Each snippet is limited to 64 KiB, execution to 30 seconds, and stdout/stderr to 1 MiB each. Foreign code inherits the current user's OS permissions and is not sandboxed, so run trusted code only. Verify the local Doeakland contract with `ziplang registry verify`. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md) for the adapter repository and branch. To load a local module, add `ru("modules/greetings.zl")`; module paths are relative to the calling file, nested modules resolve relative to their parent, and each module runs at most once per execution. Only relative `.zl` files inside the project root are allowed; path traversal and symlink escapes are rejected. The loader currently limits a run to 128 modules and each module to 2 MiB. Modules are self-contained for now; cross-module variable exports and package-registry resolution are not implemented. Existing declarative 0.2 project files keep their current behavior.
+Run it with `ziplang run main.zl` and check variable declarations/references with `ziplang check main.zl` or `ziplang analyze main.zl`. Variables require explicit types: `number`, `string`, `boolean`, or `any`. This runtime is supported for the documented language subset. Delegate snippets with `calcutol:python(...)`, `calcutol:nodejs(...)`, `calcutol:java(...)`, `calcutol:c(...)`, `calcutol:cpp(...)`, or `calcutol:go(...)`. Python and Node.js use local runtimes; Java requires Java 11+ source-file support; C and C++ require a local GCC/Clang toolchain; Go requires the local Go toolchain. Install these yourself and place them on PATH—ZipLang never downloads runtimes or compilers. Each snippet is limited to 64 KiB, execution to 30 seconds, and stdout/stderr to 1 MiB each. Foreign code inherits the current user's OS permissions and is not sandboxed, so run trusted code only. Verify the local Doeakland contract with `ziplang registry verify`. For isolated foreign-language execution, install Doeakland 0.202 with Docker and use `ziplang sandbox run --language python ./main.py` (also supports Node.js, Java, C, C++, and Go). This explicit sandbox command does not silently change existing `calcutol` execution. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md). To load a local module, add `ru("modules/greetings.zl")`; module paths are relative to the calling file, nested modules resolve relative to their parent, and each module runs at most once per execution. Only relative `.zl` files inside the project root are allowed; path traversal and symlink escapes are rejected. The loader currently limits a run to 128 modules and each module to 2 MiB. Modules are self-contained for now; cross-module variable exports and package-registry resolution are not implemented. Existing declarative 0.2 project files keep their current behavior.
 
 ## Create a ZIP from any folder
 
@@ -465,3 +465,33 @@ MIT. See [LICENSE](LICENSE).
 ## Windows Portable CLI
 
 Want to use ZipLang without installing the .NET SDK? See [Windows Portable CLI](docs/WINDOWS_PORTABLE.md) for the self-contained Windows x64 build and download instructions.
+
+
+## Doeakland language integration and monthly key
+
+ZipLang keeps its own .zl language and legacy calcutol:<language>(...) adapter syntax. Doeakland is the independent language foundation used for the new language/runtime path; it does not replace existing ZipLang syntax.
+
+**Execution boundary:**
+
+| Path | Languages / behavior | Monthly key |
+|---|---|---|
+| ZipLang-native .zl, project, Workspace, and ZIP features | Existing native functionality | ZipLang-scoped key required |
+| Existing calcutol adapters | Python, Node.js, Java, C, C++, Go | No — explicit compatibility exception |
+| Doeakland language/runtime | Doeakland syntax, direct Python, Windows Batch, PowerShell | Doeakland-scoped key required |
+| ZipLang's Doeakland integration | Opt-in use of Doeakland syntax/runtime from a ZipLang project | Doeakland-scoped key required |
+
+Existing calcutol calls are not silently rerouted and remain the explicit no-monthly-key exception. ZipLang-native features use a ZipLang-scoped key; Doeakland-native features use a separate Doeakland-scoped key. Batch and PowerShell are direct Doeakland runtimes, not calcutol adapters. Batch is Windows-only and invokes cmd.exe; PowerShell requires pwsh or powershell.exe. These direct process launches inherit the user's OS permissions unless a separately supported sandbox is used.
+
+The monthly key contract is one product per key and one month of validity. The intended commands are:
+
+~~~cmd
+createkey --zipland
+createkey --doeakland
+
+resetkey --cd https://github.com/idkshdcs/ziplang
+resetkey --cd https://github.com/idkshdcs/doeakland
+~~~
+
+The key service binds issuance to the requesting installation and the public IP observed by the service. IP changes require an explicit rebind/recovery flow. Protected Doeakland features must stop no later than 10 seconds after expiry while active; the expiry must not delete user files. summer.cmd is included as a double-clickable persistent-CMD shell launcher. This first version only opens the ZipLang command environment and detects whether the CLI is on PATH; it does not validate keys. Auth status and cryptographic verification will be connected only after the trusted issuer and CLI auth commands exist.
+
+**Implementation status:** this PR records the accepted interface and security contract. It does not claim a production key issuer, renewal service, auth CLI commands, or a working summer.cmd key validator. ZipLang-native local project and ZIP workflows remain usable offline while a valid signed ZipLang key is cached. The legacy calcutol adapter path is exempt from the monthly key gate. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md) and [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md).
