@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Doeakland language and monthly key contract
+
+- Record the Doeakland language/runtime boundary and proposed direct Python, Windows Batch, and PowerShell execution path.
+- Preserve existing ZipLang calcutol adapters as the no-Doeakland-key compatibility path.
+- Specify product-scoped monthly keys, public-IP/installation binding, createkey/resetkey commands, 10-second expiry enforcement, and the summer.cmd launcher contract.
+- Clarify that the Doeakland sandbox bridge is protected by a Doeakland-scoped key; authentication/bootstrap commands remain available without one.
+- These changes are specifications; production key issuance and Doeakland language execution are not claimed as shipped.
+
+
 ## Unreleased — Doeakland sandbox bridge
 
 - Add `ziplang sandbox run --language <id> <source>` to forward foreign-language source execution to the Doeakland Docker sandbox without shell invocation.
