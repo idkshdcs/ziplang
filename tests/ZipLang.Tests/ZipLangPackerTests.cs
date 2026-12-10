@@ -40,6 +40,29 @@ public sealed class ZipLangPackerTests
         }
     }
 
+    [Theory]
+    [InlineData("META-INF")]
+    [InlineData("META-INF/ziplang-manifest.json/child.txt")]
+    public async Task RejectsFilesThatConflictWithReservedIntegrityManifestPath(string relativePath)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-pack-manifest-conflict-" + Guid.NewGuid().ToString("N"));
+        var source = Path.Combine(root, "source");
+        var output = Path.Combine(root, "result.zip");
+        var file = Path.Combine(source, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        await File.WriteAllTextAsync(file, "conflict");
+        try
+        {
+            await Assert.ThrowsAsync<InvalidDataException>(() => ZipLangPacker.PackDirectoryAsync(source, output));
+            Assert.False(File.Exists(output));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task RefusesToOverwriteExistingArchiveWithoutForceAndPreservesIt()
     {
