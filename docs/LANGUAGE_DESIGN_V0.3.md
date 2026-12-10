@@ -172,7 +172,7 @@ The following capabilities are implemented in ZipLang 0.3.1:
 - [x] Auto-detect typed source in the standard ziplang check, analyze, and run commands.
 - [x] Run required language integration tests on Linux, Windows, and macOS CI runners.
 
-Remaining language work includes cross-module variable exports, package-backed resolution, named component selection, explicit module unloading, broader standard-library support, and richer data structures/functions. These remain future work and are not part of the supported 0.3.0 syntax contract.
+Remaining language work includes cross-module variable exports, package-backed resolution, named component selection, explicit module unloading, broader standard-library support, and richer data structures/functions. These remain future work and are not part of the supported 0.3.1 syntax contract.
 
 Do not claim lower memory usage or higher performance than other languages until measured against documented workloads and baselines.
 
