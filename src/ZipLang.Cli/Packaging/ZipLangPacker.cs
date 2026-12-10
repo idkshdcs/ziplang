@@ -9,7 +9,9 @@ internal static class ZipLangPacker
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private sealed record ManifestEntry(string Path, long Length, string Sha256);
-    private sealed record ArchiveManifest(int SchemaVersion, string Algorithm, IReadOnlyList<ManifestEntry> Entries);
+    private sealed record ArchiveManifest(
+        int SchemaVersion, string Algorithm, string Product, string ProductVersion,
+        IReadOnlyList<ManifestEntry> Entries);
 
     public static Task<string> PackAsync(string zipName, string projectName) =>
         PackDirectoryCoreAsync(Directory.GetCurrentDirectory(), zipName, projectName, syncWebOutput: true, overwrite: true);
@@ -76,7 +78,7 @@ internal static class ZipLangPacker
                     manifestEntries.Add(await AddFileWithHashAsync(archive, source, normalized));
                 }
 
-                var manifest = new ArchiveManifest(1, "SHA-256", manifestEntries);
+                var manifest = new ArchiveManifest(2, "SHA-256", "ZipLang", ZipLangVersion.Current, manifestEntries);
                 var manifestEntry = archive.CreateEntry(ZipLangArchiveVerifier.ManifestPath, CompressionLevel.Optimal);
                 await using var manifestStream = manifestEntry.Open();
                 await JsonSerializer.SerializeAsync(manifestStream, manifest, new JsonSerializerOptions { WriteIndented = true });
