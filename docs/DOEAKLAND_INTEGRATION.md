@@ -35,7 +35,8 @@ The registry is read at the time a `calcutol:<language>(...)` call executes, so 
 
 - Registry identity, Doeakland release version `0.202`, schema version 2, JSON size (1 MiB), depth, language count, and unique language IDs.
 - Each language's upstream repository and exact branch URL are checked against the adapter's fixed provenance.
-- Only `supported` adapter entries are executable; ZipLang validates the syntax, minimum runtime version, exact argument contract, documentation metadata, and upstream provenance.
+- Only `supported` adapter entries are executable; ZipLang validates the syntax, minimum runtime version, exact argument contract, source transport (`argument` or `temporary-file`), documentation metadata, and upstream provenance.
+- The registry fixes source at 64 KiB, stdout/stderr at 1 MiB per stream, UTF-8 output, and the project working directory; ZipLang rejects any changed resource contract.
 - Runtime installation remains manual; every host is a local child process with shell execution disabled.
 - Executable names are restricted to a per-language, per-platform allowlist.
 - Timeout must be 1–30 seconds; stdout/stderr capture and cancellation are mandatory.
