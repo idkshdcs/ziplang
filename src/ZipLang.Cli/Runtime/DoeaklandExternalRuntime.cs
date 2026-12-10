@@ -4,9 +4,6 @@ using System.Text.Json;
 
 internal static class DoeaklandExternalRuntime
 {
-    private const int MaxCodeBytes = 64 * 1024;
-    private const int MaxOutputBytes = 1024 * 1024;
-
     private sealed record Adapter(
         string Id, string[] Executables, int TimeoutSeconds, int MaxSourceBytes,
         int MaxOutputBytesPerStream, string SourceTransport, string Repository, string BranchUrl);
@@ -279,7 +276,10 @@ internal static class DoeaklandExternalRuntime
             RequiredString(ziplang, "adapterStatus") != "supported" ||
             RequiredString(ziplang, "minimumVersion") != "0.3.0")
             throw new InvalidDataException($"Doeakland {language} ZipLang adapter metadata is unsupported.");
-        _ = RequiredString(entry, "documentation");
+        var documentation = RequiredString(entry, "documentation");
+        var expectedDocumentation = $"https://github.com/idkshdcs/doeakland/blob/main/adapters/{language}/README.md";
+        if (documentation != expectedDocumentation)
+            throw new InvalidDataException($"Doeakland {language} documentation provenance is invalid.");
 
         var runtime = entry.GetProperty("runtime");
         if (runtime.GetProperty("automaticInstall").GetBoolean())
@@ -287,6 +287,10 @@ internal static class DoeaklandExternalRuntime
         var args = runtime.GetProperty("arguments").EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
         if (!args.SequenceEqual(expected.Item3, StringComparer.Ordinal))
             throw new InvalidDataException($"Doeakland {language} argument contract is invalid.");
+        var sourceTransport = RequiredString(runtime, "sourceTransport");
+        var expectedTransport = language is "python" or "nodejs" ? "argument" : "temporary-file";
+        if (sourceTransport != expectedTransport)
+            throw new InvalidDataException($"Doeakland {language} source transport contract is invalid.");
 
         var os = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "macos" : "linux";
         var executables = runtime.GetProperty("executables").GetProperty(os).EnumerateArray()
@@ -316,8 +320,15 @@ internal static class DoeaklandExternalRuntime
         var timeout = execution.GetProperty("timeoutSeconds").GetInt32();
         if (timeout is < 1 or > 30)
             throw new InvalidDataException($"Doeakland {language} timeout must be between 1 and 30 seconds.");
+        var maxSourceBytes = execution.GetProperty("maxSourceBytes").GetInt32();
+        var maxOutputBytes = execution.GetProperty("maxOutputBytesPerStream").GetInt32();
+        if (maxSourceBytes != 65536 || maxOutputBytes != 1048576 ||
+            RequiredString(execution, "outputEncoding") != "utf-8" ||
+            RequiredString(execution, "workingDirectory") != "project")
+            throw new InvalidDataException($"Doeakland {language} resource and encoding contract is unsupported.");
 
-        return new Adapter(language, executables, timeout, repository, branchUrl);
+        return new Adapter(language, executables, timeout, maxSourceBytes, maxOutputBytes,
+            sourceTransport, repository, branchUrl);
     }
 
     private static string RequiredString(JsonElement parent, string name)
