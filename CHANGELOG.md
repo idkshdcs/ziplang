@@ -5,7 +5,7 @@
 - Add `ziplang doeakland run|check` to forward commands to the installed Doeakland CLI without shell invocation.
 - Record the initial Doeakland interpreter subset and direct Python, Windows Batch, and PowerShell execution path.
 - Preserve existing ZipLang calcutol adapters as the no-Doeakland-key compatibility path.
-- Specify product-scoped monthly keys, public-IP/installation binding, createkey/resetkey commands, 10-second expiry enforcement, and the summer.cmd launcher contract.
+- Specify product-scoped monthly keys, public-IP/installation binding, createkey/resetkey commands, five-minute online heartbeat and fail-closed expiry enforcement, and the summer.cmd launcher contract.
 - Clarify that the Doeakland sandbox bridge is protected by a Doeakland-scoped key; authentication/bootstrap commands remain available without one.
 - Add summer.cmd as a double-clickable persistent-CMD launcher prototype; it detects the ZipLang CLI but does not validate keys.
 - The initial Doeakland interpreter subset is implemented; the production monthly key issuer and full language roadmap remain incomplete.
