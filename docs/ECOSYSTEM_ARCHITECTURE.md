@@ -90,7 +90,7 @@ Owns the human-facing workflow:
 - ZIP Builder, verification, and safe extraction.
 - GitHub project import and optional on-demand module retrieval.
 
-ZIP creation remains local and offline-capable. Generated project ZIPs are not uploaded to GitHub by default.
+ZIP creation executes locally. Protected ZIP commands require online entitlement validation, and generated project ZIPs are not uploaded to GitHub by default.
 
 ### 5. Doeakland language foundation
 
