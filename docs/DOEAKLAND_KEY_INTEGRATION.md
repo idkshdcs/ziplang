@@ -1,6 +1,6 @@
 # Doeakland key integration in ZipLang
 
-ZipLang has two separate execution paths. Existing .zl syntax and calcutol:<language>(...) calls retain their current compatibility behavior and do not require a Doeakland monthly key. The new Doeakland language/runtime path requires a valid Doeakland-scoped key.
+ZipLang has two separate execution paths. Existing .zl syntax and calcutol:<language>(...) calls retain their current compatibility behavior and do not require a Doeakland monthly key. Doeakland language, library, sandbox, and direct-runtime features require a valid Doeakland-scoped key. Authentication/bootstrap commands (help, createkey, resetkey, auth status) remain available without a key.
 
 See the shared key contract in the Doeakland repository: https://github.com/idkshdcs/doeakland/blob/feat/monthly-key-language-runtime/docs/KEY_SYSTEM.md
 
@@ -13,6 +13,9 @@ See the shared key contract in the Doeakland repository: https://github.com/idks
 | Existing calcutol:python/nodejs/java/c/cpp/go(...) | No |
 | Doeakland language syntax used inside ZipLang | Yes — Doeakland scope |
 | Doeakland direct run python, run batch, run powershell | Yes — Doeakland scope |
+| Doeakland library and Docker sandbox features | Yes — Doeakland scope |
+| ziplang sandbox run (Doeakland sandbox bridge) | Yes — Doeakland scope |
+| Authentication/bootstrap commands | No |
 | Standalone Doeakland protected language/runtime features | Yes — Doeakland scope |
 
 ## CLI interface contract
