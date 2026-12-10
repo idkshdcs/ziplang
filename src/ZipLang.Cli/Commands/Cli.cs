@@ -11,7 +11,7 @@ static class Cli
         {
             switch (args[0].ToLowerInvariant())
             {
-                case "version": Console.WriteLine("ZipLang 0.3.0"); return 0;
+                case "version": Console.WriteLine($"ZipLang {ZipLangVersion.Current}"); return 0;
                 case "run-v03":
                 {
                     var source = args.Length > 1 ? args[1] : "main.zl";
@@ -159,9 +159,10 @@ static class Cli
 
     static string FormatBytes(long bytes) => bytes < 1024 ? $"{bytes} B" : bytes < 1024 * 1024 ? $"{bytes / 1024d:0.##} KB" : $"{bytes / (1024d * 1024):0.##} MB";
 
-    static void Help() => Console.WriteLine("""
-ZipLang 0.3.0 — local-first project builder, language runtime, and ZIP verification
-
+    static void Help()
+    {
+        Console.WriteLine($"ZipLang {ZipLangVersion.Current} — local-first project builder, language runtime, and ZIP verification");
+        Console.WriteLine("""
   ziplang "<github-repository-url>" Khởi tạo registry, Project ID và secret key ngẫu nhiên
   ziplang analyze [file.zl]          Phân tích ngữ nghĩa source ZipLang 0.3.0
   ziplang run-v03 [file.zl]          Alias tương thích cho runtime 0.3.0
@@ -207,5 +208,6 @@ Environment:
   GITHUB_TOKEN        Token GitHub fine-grained để push qua HTTPS (không ghi vào source)
   ZIPLANG_VAULT_PASSWORD  Mật khẩu Vault (>=12 ký tự; không truyền trên command line)
 """);
+    }
 }
 
