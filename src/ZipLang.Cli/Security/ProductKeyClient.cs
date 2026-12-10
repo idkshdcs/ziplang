@@ -250,11 +250,11 @@ internal static class ProductKeyClient
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var token = document.RootElement.GetProperty("token").GetString()!;
         var expires = document.RootElement.GetProperty("expires_at").GetInt64();
-        Save(product, token);
+        if (product == "ziplang") Save(product, token);
         Console.WriteLine("Issued " + product + " key. Display it once and deliver it securely:");
         Console.WriteLine(token);
         Console.WriteLine("Expires: " + DateTimeOffset.FromUnixTimeSeconds(expires).ToString("u"));
-        Console.WriteLine("Token also installed in this machine's Windows Credential Manager.");
+        Console.WriteLine(product == "ziplang" ? "Token also installed in this machine's credential store." : "Install this token with the Doeakland CLI: doeakland key install.");
     }
 
     internal static async Task ResetFromRepositoryAsync(string repositoryUrl)
