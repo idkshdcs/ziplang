@@ -11,7 +11,7 @@ static class Cli
         {
             switch (args[0].ToLowerInvariant())
             {
-                case "version": Console.WriteLine("ZipLang 0.2.2"); return 0;
+                case "version": Console.WriteLine("ZipLang 0.3.0"); return 0;
                 case "run-v03":
                 {
                     var source = args.Length > 1 ? args[1] : "main.zl";
@@ -28,15 +28,8 @@ static class Cli
                     if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
                     var fullPath = Path.GetFullPath(source);
                     var text = await File.ReadAllTextAsync(fullPath);
-                    var tokens = ZipLangLexer.Tokenize(text, fullPath);
-                    var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens, fullPath, requireExplicitTypes: true);
-                    if (!analysis.Success)
-                    {
-                        foreach (var diagnostic in analysis.Diagnostics)
-                            Console.Error.WriteLine(diagnostic);
-                        return 1;
-                    }
-                    Console.WriteLine($"✓ Semantic analysis OK: {fullPath}");
+                    ZipLangV03Runtime.Validate(text, fullPath);
+                    Console.WriteLine($"✓ ZipLang 0.3.0 analysis OK: {fullPath}");
                     return 0;
                 }
                 case "check":
@@ -44,7 +37,11 @@ static class Cli
                     var source = args.Length > 1 ? args[1] : "main.zl";
                     if (!File.Exists(source)) throw new FileNotFoundException($"Không tìm thấy file: {source}");
                     var fullPath = Path.GetFullPath(source);
-                    await ZipLangSyntax.CheckAsync(fullPath);
+                    var sourceText = await File.ReadAllTextAsync(fullPath);
+                    if (ZipLangV03Runtime.IsV03Source(sourceText))
+                        ZipLangV03Runtime.Validate(sourceText, fullPath);
+                    else
+                        await ZipLangSyntax.CheckAsync(fullPath);
                     Console.WriteLine($"✓ Syntax OK: {fullPath}");
                     return 0;
                 }
@@ -159,11 +156,11 @@ static class Cli
     static string FormatBytes(long bytes) => bytes < 1024 ? $"{bytes} B" : bytes < 1024 * 1024 ? $"{bytes / 1024d:0.##} KB" : $"{bytes / (1024d * 1024):0.##} MB";
 
     static void Help() => Console.WriteLine("""
-ZipLang 0.2.2 — local-first project builder and ZIP packaging tool
+ZipLang 0.3.0 — local-first project builder, language runtime, and ZIP verification
 
   ziplang "<github-repository-url>" Khởi tạo registry, Project ID và secret key ngẫu nhiên
   ziplang analyze [file.zl]          Kiểm tra khai báo và tham chiếu biến v0.3
-  ziplang run-v03 [file.zl]          Chạy chương trình ZipLang v0.3 (thử nghiệm)
+  ziplang run-v03 [file.zl]          Alias tương thích; chạy chương trình ZipLang 0.3.0
   ziplang branch add <file> <branch> <source-path>  Gán một file vào branch riêng
   ziplang branch list               Liệt kê mapping file/branch
   ziplang sync                      Tải từng file từ branch đã chọn
@@ -191,7 +188,7 @@ ZipLang 0.2.2 — local-first project builder and ZIP packaging tool
   ziplang build main.zl --target web|desktop|both
   ziplang pack [file.zl] --name MyProject.zip
   ziplang zip <folder> [--output file.zip] [--force]  Create a ZIP without a .zl file
-  ziplang verify <archive.zip>        Validate ZIP structure, entry paths, and readable contents
+  ziplang verify <archive.zip>        Verify ZIP structure, CRC-readable contents, and optional SHA-256 manifest
   ziplang use <github-url> [dir] [--template] Import a GitHub branch; extract language starter files
   ziplang import <github-url> [dir] Alias of use (no git required)
   ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file
