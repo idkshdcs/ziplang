@@ -129,7 +129,7 @@ public static class ZipLangArchiveVerifier
         if (manifestBytes is null)
         {
             if (requireManifest)
-                throw new InvalidDataException("ZIP has no ZipLang SHA-256 integrity manifest. Repack it with ZipLang 0.3.0.");
+                throw new InvalidDataException("ZIP has no ZipLang SHA-256 integrity manifest. Repack it with ZipLang 0.3.1.");
             return new ZipLangArchiveVerification(archive.Entries.Count, totalBytes, false, 0);
         }
 
