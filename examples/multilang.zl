@@ -32,7 +32,7 @@ int main(void) {
 calcutol:cpp("""
 #include <iostream>
 int main() {
-    std::cout << "C++ adapter ready\\n";
+    std::cout << "C++ adapter ready\n";
     return 0;
 }
 """)
