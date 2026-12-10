@@ -6,6 +6,7 @@
 - Preserve existing ZipLang calcutol adapters as the no-Doeakland-key compatibility path.
 - Specify product-scoped monthly keys, public-IP/installation binding, createkey/resetkey commands, 10-second expiry enforcement, and the summer.cmd launcher contract.
 - Clarify that the Doeakland sandbox bridge is protected by a Doeakland-scoped key; authentication/bootstrap commands remain available without one.
+- Add summer.cmd as a double-clickable persistent-CMD launcher prototype; it detects the ZipLang CLI but does not validate keys.
 - These changes are specifications; production key issuance and Doeakland language execution are not claimed as shipped.
 
 
