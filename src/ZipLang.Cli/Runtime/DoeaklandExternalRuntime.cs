@@ -70,7 +70,7 @@ internal static class DoeaklandExternalRuntime
             }
             catch (TimeoutException ex)
             {
-                throw new TimeoutException($"Doeakland {language} code exceeded the {adapter.TimeoutSeconds}-second execution limit.", ex);
+                throw new TimeoutException($"Doeakland {language} code exceeded the {adapter.TimeoutSeconds}-second execution limit (source: {adapter.Repository}, branch: {adapter.BranchUrl}).", ex);
             }
 
             if (result.ExitCode != 0)
