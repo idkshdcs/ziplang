@@ -24,6 +24,8 @@ Verify the downloaded archive before extracting it:
 - Windows: compare `(Get-FileHash .\\ZipLang-win-x64.zip -Algorithm SHA256).Hash` with the value in `ZipLang-win-x64.zip.sha256`.
 - Linux: run `sha256sum -c ZipLang-linux-x64.tar.gz.sha256`.
 
+For project ZIP contents, run `ziplang verify project.zip --require-manifest` before extraction. New CLI and Workspace exports include a per-file SHA-256 manifest; legacy archives without one can only receive structural verification.
+
 The Windows executable is **not currently Authenticode code-signed** because the project has no signing certificate. GitHub provenance attests how the archive was built; it is not a replacement for Windows publisher signing or an antivirus scan.
 
 ## UI output modes
