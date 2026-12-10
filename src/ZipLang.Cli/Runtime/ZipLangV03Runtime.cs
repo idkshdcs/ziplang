@@ -140,6 +140,7 @@ public sealed class ZipLangV03Runtime
     private static void ExecuteModule(
         string relativePath,
         Dictionary<string, object?> variables,
+        Dictionary<string, string> variableTypes,
         TextReader input,
         TextWriter output,
         CancellationToken cancellationToken,
@@ -217,7 +218,6 @@ public sealed class ZipLangV03Runtime
     private static object? Evaluate(
         Expression expression,
         Dictionary<string, object?> variables,
-        Dictionary<string, string> variableTypes,
         TextReader input,
         TextWriter output,
         CancellationToken cancellationToken)
