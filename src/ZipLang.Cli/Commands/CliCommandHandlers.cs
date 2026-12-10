@@ -3,6 +3,26 @@ using System.Diagnostics;
 
 internal static class CliCommandHandlers
 {
+    internal static async Task<int> DoeaklandAsync(string[] args)
+    {
+        if (args.Length < 2 || args[1] is not ("run" or "check" or "version" or "library" or "sandbox"))
+            throw new ArgumentException("Usage: ziplang doeakland run <file.doe> | check <file.doe> | version | library ... | sandbox ...");
+
+        var info = new ProcessStartInfo
+        {
+            FileName = OperatingSystem.IsWindows() ? "doeakland.exe" : "doeakland",
+            WorkingDirectory = Directory.GetCurrentDirectory(),
+            UseShellExecute = false
+        };
+        foreach (var argument in args.Skip(1))
+            info.ArgumentList.Add(argument);
+
+        using var process = Process.Start(info)
+            ?? throw new InvalidOperationException("Could not start Doeakland CLI. Install Doeakland and ensure 'doeakland' is on PATH.");
+        await process.WaitForExitAsync();
+        return process.ExitCode;
+    }
+
     internal static async Task<int> SandboxAsync(string[] args)
     {
         if (args.Length < 4 || !args[1].Equals("run", StringComparison.OrdinalIgnoreCase))
