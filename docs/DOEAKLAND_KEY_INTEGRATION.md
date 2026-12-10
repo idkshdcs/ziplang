@@ -8,9 +8,9 @@ See the shared key contract in the Doeakland repository: https://github.com/idks
 
 | Feature | Key required |
 |---|---|
-| Existing ZipLang .zl declarative projects | No |
-| Existing ZipLang ZIP creation, verification, and project editing | No |
-| Existing calcutol:python/nodejs/java/c/cpp/go(...) | No |
+| ZipLang-native .zl declarative projects | Yes — ZipLang scope |
+| ZipLang-native ZIP creation, verification, Workspace, and project editing | Yes — ZipLang scope |
+| Existing calcutol:python/nodejs/java/c/cpp/go(...) | No — explicit exception |
 | Doeakland language syntax used inside ZipLang | Yes — Doeakland scope |
 | Doeakland direct run python, run batch, run powershell | Yes — Doeakland scope |
 | Doeakland library and Docker sandbox features | Yes — Doeakland scope |
@@ -28,7 +28,7 @@ resetkey --cd https://github.com/idkshdcs/ziplang
 resetkey --cd https://github.com/idkshdcs/doeakland
 ~~~
 
-A key is scoped to exactly one product. The issuer binds the key to the installation identity and public IP observed at issuance. An IP change enters a recovery/rebind flow. Protected Doeakland operations stop within 10 seconds after expiry while active. Credentials are never printed after issuance or renewal and are stored through the OS credential store.
+A key is scoped to exactly one product. A ZipLang key gates ZipLang-native features; a Doeakland key gates Doeakland language, library, sandbox, and direct-runtime features. Existing calcutol calls are the explicit no-key exception. The issuer binds the key to the installation identity and public IP observed at issuance. An IP change enters a recovery/rebind flow. Protected Doeakland operations stop within 10 seconds after expiry while active. The token is displayed once in CMD after issuance/reset, then stored through the OS credential store; status commands never reveal it.
 
 ## Launcher
 
