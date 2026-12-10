@@ -205,18 +205,7 @@ static class WorkspaceServer
                 var temp = Path.Combine(Path.GetTempPath(), $"ziplang-workspace-{Guid.NewGuid():N}.zip");
                 try
                 {
-                    await LimitClient.CheckAsync();
-                    using (var archive = ZipFile.Open(temp, ZipArchiveMode.Create))
-                    {
-                        foreach (var file in ZipLangPathGuard.EnumerateFilesWithoutLinks(Root))
-                        {
-                            var relative = Path.GetRelativePath(Root, file);
-                            var normalized = relative.Replace('\\', '/');
-                            if (normalized.Split('/').Any(x => x is ".git" or "bin" or "obj" or ".vs")) continue;
-                            if (normalized.Equals(".ziplang/secret.key", StringComparison.OrdinalIgnoreCase)) continue;
-                            archive.CreateEntryFromFile(file, normalized, CompressionLevel.Optimal);
-                        }
-                    }
+                    await ZipLangPacker.PackDirectoryAsync(Root, temp, overwrite: true);
                     response.StatusCode = 200;
                     response.ContentType = "application/zip";
                     response.AddHeader("Content-Disposition", "attachment; filename=\"ZipLang-Project.zip\"");
