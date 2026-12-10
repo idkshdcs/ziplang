@@ -1,3 +1,5 @@
+using ZipLang.Runtime;
+
 internal static class CliCommandHandlers
 {
     internal static async Task<int> ZipAsync(string[] args)
