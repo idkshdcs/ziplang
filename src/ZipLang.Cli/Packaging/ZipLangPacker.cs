@@ -54,13 +54,14 @@ internal static class ZipLangPacker
             using (var archive = ZipFile.Open(tempZip, ZipArchiveMode.Create))
             {
                 var manifestEntries = new List<ManifestEntry>();
+                var archiveNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var sources = ZipLangPathGuard.EnumerateFilesWithoutLinks(root, ignoreRules.ShouldExclude)
                     .OrderBy(source => Path.GetRelativePath(root, source).Replace('\\', '/'), StringComparer.Ordinal);
 
                 foreach (var source in sources)
                 {
                     var relative = Path.GetRelativePath(root, source);
-                    var normalized = relative.Replace('\\', '/');
+                    var normalized = ZipLangArchiveVerifier.ValidateEntryName(relative.Replace('\\', '/'));
                     if (ignoreRules.ShouldExclude(normalized))
                         continue;
                     if (source.Equals(zipPath, PathComparison) ||
@@ -69,6 +70,8 @@ internal static class ZipLangPacker
                         continue;
                     if (normalized.Equals(ZipLangArchiveVerifier.ManifestPath, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException($"The path '{ZipLangArchiveVerifier.ManifestPath}' is reserved for the ZipLang integrity manifest.");
+                    if (!archiveNames.Add(normalized))
+                        throw new InvalidDataException($"Two source files map to the same portable ZIP path: {normalized}");
 
                     manifestEntries.Add(await AddFileWithHashAsync(archive, source, normalized));
                 }
