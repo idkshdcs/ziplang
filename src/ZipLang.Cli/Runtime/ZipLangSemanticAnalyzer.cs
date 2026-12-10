@@ -64,6 +64,10 @@ public sealed class ZipLangSemanticAnalyzer
             {
                 if (tokens[index + 1].Kind == ZipLangTokenKind.Equals)
                 {
+                    // An untyped assignment to a name declared earlier is reassignment.
+                    if (declarations.TryGetValue(variableName, out var existing) && existing.Index < index)
+                        continue;
+
                     if (requireExplicitTypes)
                     {
                         diagnostics.Add(new ZipLangDiagnostic(
@@ -104,11 +108,13 @@ public sealed class ZipLangSemanticAnalyzer
                 continue;
 
             var isDeclaration = IsDeclaration(tokens, index);
+            var variableName = token.Value[..^3];
 
-            if (isDeclaration)
+            if (isDeclaration &&
+                declarations.TryGetValue(variableName, out var ownDeclaration) &&
+                ownDeclaration.Index == index)
                 continue;
 
-            var variableName = token.Value[..^3];
             if (variableName.Length > 0 &&
                 (!declarations.TryGetValue(variableName, out var declaration) || declaration.Index > index))
             {
