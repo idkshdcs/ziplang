@@ -163,8 +163,8 @@ static class Cli
 ZipLang 0.3.0 — local-first project builder, language runtime, and ZIP verification
 
   ziplang "<github-repository-url>" Khởi tạo registry, Project ID và secret key ngẫu nhiên
-  ziplang analyze [file.zl]          Kiểm tra khai báo và tham chiếu biến v0.3
-  ziplang run-v03 [file.zl]          Alias tương thích; chạy chương trình ZipLang 0.3.0
+  ziplang analyze [file.zl]          Phân tích ngữ nghĩa source ZipLang 0.3.0
+  ziplang run-v03 [file.zl]          Alias tương thích cho runtime 0.3.0
   ziplang branch add <file> <branch> <source-path>  Gán một file vào branch riêng
   ziplang branch list               Liệt kê mapping file/branch
   ziplang sync                      Tải từng file từ branch đã chọn
@@ -186,8 +186,8 @@ ZipLang 0.3.0 — local-first project builder, language runtime, and ZIP verific
   ziplang secure-pack <zip> <zlp>   Mã hóa ZIP thành gói .zlp
   ziplang secure-unpack <zlp> <zip> Giải mã gói .zlp
   ziplang init [folder]             Tạo project mẫu
-  ziplang check [file.zl]           Kiểm tra cú pháp ZipLang
-  ziplang run [file.zl]             Chạy và sinh file/UI
+  ziplang check [file.zl]           Tự nhận diện và kiểm tra cú pháp 0.2/0.3
+  ziplang run [file.zl]             Tự nhận diện: chạy 0.3 runtime hoặc project 0.2
   ziplang build [file.zl]           Build output (mặc định both)
   ziplang build main.zl --target web|desktop|both
   ziplang pack [file.zl] --name MyProject.zip
