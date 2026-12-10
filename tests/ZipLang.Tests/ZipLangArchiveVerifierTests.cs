@@ -71,6 +71,22 @@ public sealed class ZipLangArchiveVerifierTests
     }
 
     [Fact]
+    public void RejectsUnixSymbolicLinkEntries()
+    {
+        var path = CreateArchiveWithAttributes("link", "target", 0xA000 << 16);
+        try { Assert.Throws<InvalidDataException>(() => ZipLangArchiveVerifier.Verify(path)); }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void RejectsWindowsReparsePointEntries()
+    {
+        var path = CreateArchiveWithAttributes("linked.txt", "target", (int)FileAttributes.ReparsePoint);
+        try { Assert.Throws<InvalidDataException>(() => ZipLangArchiveVerifier.Verify(path)); }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void VerifiesSha256ManifestAndReportsHashedFiles()
     {
         var content = "verified payload";
@@ -136,6 +152,17 @@ public sealed class ZipLangArchiveVerifierTests
         var manifestEntry = archive.CreateEntry(ZipLangArchiveVerifier.ManifestPath);
         using (var writer = new StreamWriter(manifestEntry.Open(), new UTF8Encoding(false)))
             writer.Write(manifest);
+        return path;
+    }
+
+    private static string CreateArchiveWithAttributes(string name, string content, int attributes)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"ziplang-verify-attributes-{Guid.NewGuid():N}.zip");
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+        var entry = archive.CreateEntry(name);
+        entry.ExternalAttributes = attributes;
+        using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
+        writer.Write(content);
         return path;
     }
 
