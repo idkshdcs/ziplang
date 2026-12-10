@@ -3,6 +3,14 @@ using Xunit;
 public sealed class ZipLangV03RuntimeTests
 {
     [Fact]
+    public void DetectsTypedRuntimeSourceWithoutMisclassifyingLegacyProject()
+    {
+        Assert.True(ZipLangV03Runtime.IsV03Source("age-ru: number = 18\ninput(age-ru)"));
+        Assert.True(ZipLangV03Runtime.IsV03Source("calcutol:nodejs(\"console.log('hi')\")"));
+        Assert.False(ZipLangV03Runtime.IsV03Source("namezip = \"LegacyProject\"\ntext \"hello\""));
+    }
+
+    [Fact]
     public void InputWritesToConsole()
     {
         var output = new StringWriter();
@@ -485,7 +493,7 @@ public sealed class ZipLangV03RuntimeTests
     {
         RunExternalLanguage("nodejs", "https://github.com/nodejs/node", "main",
             new[] { "node" }, new[] { "-e", "{code}" },
-            """calcutol:nodejs("console.log('hello from Node.js')")""",
+            "calcutol:nodejs(\"\"\"\nconsole.log('hello from Node.js')\n\"\"\")",
             "hello from Node.js");
     }
 
