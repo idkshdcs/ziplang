@@ -6,7 +6,7 @@
 
 **ZipLang** is an open-source, local-first developer environment and code orchestrator for humans and AI tools. It provides a compact `.zl` control layer, project/runtime tools, and no-shell adapters that can delegate code to installed languages such as Python, Node.js, Java, C, C++, and Go. It does not need to replace every language with a separate general-purpose language of its own. ZIP creation remains a built-in offline capability, not the whole product.
 
-> Current implementation status: **ZipLang 0.3.0**. The release promotes the typed `.zl` runtime into the standard `check`, `analyze`, and `run` commands while preserving the existing declarative 0.2 project workflow. The runtime uses a single Doeakland 0.202 adapter host for Python, Node.js, Java, C, C++, and Go. Newly packed ZIPs include a SHA-256 manifest and can be verified strictly. Cross-module exports, package-backed resolution, the AI interface, and monthly token/`.zlp` reset system remain future work.
+> Current implementation status: **ZipLang 0.3.1**. The release promotes the typed `.zl` runtime into the standard `check`, `analyze`, and `run` commands while preserving the existing declarative 0.2 project workflow. The runtime uses a single Doeakland 0.202 adapter host for Python, Node.js, Java, C, C++, and Go. Newly packed ZIPs include a SHA-256 manifest and can be verified strictly. Cross-module exports, package-backed resolution, the AI interface, and monthly token/`.zlp` reset system remain future work.
 
 > Product direction and boundaries: read the [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md), [ecosystem roadmap](docs/ROADMAP.md), and [language design draft](docs/LANGUAGE_DESIGN_V0.3.md). Existing local ZIP and project workflows must remain usable offline.
 
@@ -24,7 +24,7 @@ Verify the downloaded archive before extracting it:
 - Windows: compare `(Get-FileHash .\\ZipLang-win-x64.zip -Algorithm SHA256).Hash` with the value in `ZipLang-win-x64.zip.sha256`.
 - Linux: run `sha256sum -c ZipLang-linux-x64.tar.gz.sha256`.
 
-For project ZIP contents, run `ziplang verify project.zip --require-manifest` before extraction. New CLI and Workspace exports include a per-file SHA-256 manifest; legacy archives without one can only receive structural verification.
+For project ZIP contents, run `ziplang verify project.zip` before extraction. New CLI and Workspace exports include a versioned per-file SHA-256 manifest; legacy archives without one require the explicit `--allow-legacy` option for structural verification.
 
 The Windows executable is **not currently Authenticode code-signed** because the project has no signing certificate. GitHub provenance attests how the archive was built; it is not a replacement for Windows publisher signing or an antivirus scan.
 
@@ -60,7 +60,7 @@ dotnet ../src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll build main.zl --target
 dotnet ../src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll pack main.zl
 ```
 
-## ZipLang 0.3.0 language
+## ZipLang 0.3.1 language
 
 Typed source is automatically detected by the standard CLI. Existing declarative 0.2 project files continue to use the compatible project pipeline:
 
@@ -83,7 +83,7 @@ rep {
 }:} riot 1 -> 3
 ```
 
-Run it with `ziplang run main.zl` and check variable declarations/references with `ziplang check main.zl` or `ziplang analyze main.zl`. Variables require explicit types: `number`, `string`, `boolean`, or `any`. This runtime is supported for the documented language subset. Delegate snippets with `calcutol:python(...)`, `calcutol:nodejs(...)`, `calcutol:java(...)`, `calcutol:c(...)`, `calcutol:cpp(...)`, or `calcutol:go(...)`. Python and Node.js use local runtimes; Java requires Java 11+ source-file support; C and C++ require a local GCC/Clang toolchain; Go requires the local Go toolchain. Install these yourself and place them on PATH—ZipLang never downloads runtimes or compilers. Each snippet is limited to 64 KiB, execution to 30 seconds, and stdout/stderr to 1 MiB each. Foreign code inherits the current user's OS permissions and is not sandboxed, so run trusted code only. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md) for the adapter repository and branch. To load a local module, add `ru("modules/greetings.zl")`; module paths are relative to the calling file, nested modules resolve relative to their parent, and each module runs at most once per execution. Only relative `.zl` files inside the project root are allowed; path traversal and symlink escapes are rejected. The loader currently limits a run to 128 modules and each module to 2 MiB. Modules are self-contained for now; cross-module variable exports and package-registry resolution are not implemented. Existing declarative 0.2 project files keep their current behavior.
+Run it with `ziplang run main.zl` and check variable declarations/references with `ziplang check main.zl` or `ziplang analyze main.zl`. Variables require explicit types: `number`, `string`, `boolean`, or `any`. This runtime is supported for the documented language subset. Delegate snippets with `calcutol:python(...)`, `calcutol:nodejs(...)`, `calcutol:java(...)`, `calcutol:c(...)`, `calcutol:cpp(...)`, or `calcutol:go(...)`. Python and Node.js use local runtimes; Java requires Java 11+ source-file support; C and C++ require a local GCC/Clang toolchain; Go requires the local Go toolchain. Install these yourself and place them on PATH—ZipLang never downloads runtimes or compilers. Each snippet is limited to 64 KiB, execution to 30 seconds, and stdout/stderr to 1 MiB each. Foreign code inherits the current user's OS permissions and is not sandboxed, so run trusted code only. Verify the local Doeakland contract with `ziplang registry verify`. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md) for the adapter repository and branch. To load a local module, add `ru("modules/greetings.zl")`; module paths are relative to the calling file, nested modules resolve relative to their parent, and each module runs at most once per execution. Only relative `.zl` files inside the project root are allowed; path traversal and symlink escapes are rejected. The loader currently limits a run to 128 modules and each module to 2 MiB. Modules are self-contained for now; cross-module variable exports and package-registry resolution are not implemented. Existing declarative 0.2 project files keep their current behavior.
 
 ## Create a ZIP from any folder
 

@@ -9,7 +9,9 @@ internal static class ZipLangPacker
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private sealed record ManifestEntry(string Path, long Length, string Sha256);
-    private sealed record ArchiveManifest(int SchemaVersion, string Algorithm, IReadOnlyList<ManifestEntry> Entries);
+    private sealed record ArchiveManifest(
+        int SchemaVersion, string Algorithm, string Product, string ProductVersion,
+        IReadOnlyList<ManifestEntry> Entries);
 
     public static Task<string> PackAsync(string zipName, string projectName) =>
         PackDirectoryCoreAsync(Directory.GetCurrentDirectory(), zipName, projectName, syncWebOutput: true, overwrite: true);
@@ -68,15 +70,18 @@ internal static class ZipLangPacker
                         source.Equals(tempZip, PathComparison) ||
                         (webZipPath is not null && source.Equals(webZipPath, PathComparison)))
                         continue;
-                    if (normalized.Equals(ZipLangArchiveVerifier.ManifestPath, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException($"The path '{ZipLangArchiveVerifier.ManifestPath}' is reserved for the ZipLang integrity manifest.");
+                    var manifestPath = ZipLangArchiveVerifier.ManifestPath;
+                    if (normalized.Equals("META-INF", StringComparison.OrdinalIgnoreCase) ||
+                        normalized.Equals(manifestPath, StringComparison.OrdinalIgnoreCase) ||
+                        normalized.StartsWith(manifestPath + "/", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException($"The path '{normalized}' conflicts with the reserved ZipLang integrity manifest location.");
                     if (!archiveNames.Add(normalized))
                         throw new InvalidDataException($"Two source files map to the same portable ZIP path: {normalized}");
 
                     manifestEntries.Add(await AddFileWithHashAsync(archive, source, normalized));
                 }
 
-                var manifest = new ArchiveManifest(1, "SHA-256", manifestEntries);
+                var manifest = new ArchiveManifest(2, "SHA-256", "ZipLang", ZipLangVersion.Current, manifestEntries);
                 var manifestEntry = archive.CreateEntry(ZipLangArchiveVerifier.ManifestPath, CompressionLevel.Optimal);
                 await using var manifestStream = manifestEntry.Open();
                 await JsonSerializer.SerializeAsync(manifestStream, manifest, new JsonSerializerOptions { WriteIndented = true });

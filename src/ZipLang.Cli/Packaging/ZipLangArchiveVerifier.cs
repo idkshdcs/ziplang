@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -34,6 +35,9 @@ public static class ZipLangArchiveVerifier
             throw new InvalidDataException($"ZIP contains more than {MaximumEntries} entries.");
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var directoryNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var descendantParents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var verified = new Dictionary<string, VerifiedEntry>(StringComparer.OrdinalIgnoreCase);
         long totalBytes = 0;
         byte[]? manifestBytes = null;
@@ -44,6 +48,30 @@ public static class ZipLangArchiveVerifier
             var normalized = ValidateEntryName(entry.FullName);
             if (!names.Add(normalized))
                 throw new InvalidDataException($"Duplicate ZIP entry: {entry.FullName}");
+
+            var isDirectory = normalized.EndsWith("/", StringComparison.Ordinal);
+            var logicalName = isDirectory ? normalized[..^1] : normalized;
+            var segments = logicalName.Split('/');
+            for (var index = 1; index < segments.Length; index++)
+            {
+                var parent = string.Join("/", segments[..index]);
+                if (fileNames.Contains(parent))
+                    throw new InvalidDataException($"ZIP entry is nested beneath a file entry: {entry.FullName}");
+            }
+            if (isDirectory)
+            {
+                if (fileNames.Contains(logicalName))
+                    throw new InvalidDataException($"ZIP path is declared as both a file and directory: {logicalName}");
+                directoryNames.Add(logicalName);
+            }
+            else
+            {
+                if (directoryNames.Contains(logicalName) || descendantParents.Contains(logicalName))
+                    throw new InvalidDataException($"ZIP file path conflicts with an existing directory or child entry: {logicalName}");
+                fileNames.Add(logicalName);
+            }
+            for (var index = 1; index < segments.Length; index++)
+                descendantParents.Add(string.Join("/", segments[..index]));
 
             var unixMode = (entry.ExternalAttributes >> 16) & 0xF000;
             if (unixMode == 0xA000)
@@ -58,7 +86,7 @@ public static class ZipLangArchiveVerifier
             if (entry.CompressedLength == 0 && entry.Length > 0)
                 throw new InvalidDataException($"ZIP entry has an invalid compressed size: {entry.FullName}");
             if (entry.Length > 1024 * 1024 && entry.CompressedLength > 0 &&
-                entry.Length / Math.Max(1, entry.CompressedLength) > 1000)
+                (double)entry.Length / entry.CompressedLength > 1000)
                 throw new InvalidDataException($"ZIP entry exceeds the maximum compression ratio: {entry.FullName}");
 
             using var entryStream = entry.Open();
@@ -101,7 +129,7 @@ public static class ZipLangArchiveVerifier
         if (manifestBytes is null)
         {
             if (requireManifest)
-                throw new InvalidDataException("ZIP has no ZipLang SHA-256 integrity manifest. Repack it with ZipLang 0.3.0.");
+                throw new InvalidDataException("ZIP has no ZipLang SHA-256 integrity manifest. Repack it with ZipLang 0.3.1.");
             return new ZipLangArchiveVerification(archive.Entries.Count, totalBytes, false, 0);
         }
 
@@ -111,7 +139,7 @@ public static class ZipLangArchiveVerifier
 
     internal static string ValidateEntryName(string name)
     {
-        var normalized = name.Replace('\\', '/');
+        var normalized = name.Replace('\\', '/').Normalize(NormalizationForm.FormC);
         if (string.IsNullOrWhiteSpace(normalized) ||
             normalized.StartsWith("/", StringComparison.Ordinal) ||
             (normalized.Length >= 2 && char.IsLetter(normalized[0]) && normalized[1] == ':') ||
@@ -149,21 +177,39 @@ public static class ZipLangArchiveVerifier
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 8 });
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object ||
-            root.GetProperty("SchemaVersion").GetInt32() != 1 ||
-            root.GetProperty("Algorithm").GetString() != "SHA-256" ||
+            !root.TryGetProperty("SchemaVersion", out var schemaElement) ||
+            schemaElement.ValueKind != JsonValueKind.Number ||
+            !schemaElement.TryGetInt32(out var schemaVersion) ||
+            schemaVersion is not (1 or 2) ||
+            !root.TryGetProperty("Algorithm", out var algorithmElement) ||
+            algorithmElement.ValueKind != JsonValueKind.String ||
+            algorithmElement.GetString() != "SHA-256" ||
             !root.TryGetProperty("Entries", out var entries) ||
             entries.ValueKind != JsonValueKind.Array ||
             entries.GetArrayLength() > MaximumEntries)
             throw new InvalidDataException("ZipLang integrity manifest format is unsupported.");
 
+        if (schemaVersion == 2 &&
+            (!root.TryGetProperty("Product", out var product) || product.ValueKind != JsonValueKind.String || product.GetString() != "ZipLang" ||
+             !root.TryGetProperty("ProductVersion", out var productVersion) ||
+             productVersion.ValueKind != JsonValueKind.String ||
+             !Regex.IsMatch(productVersion.GetString() ?? "", @"^[0-9]+[.][0-9]+[.][0-9]+$",
+                 RegexOptions.CultureInvariant)))
+            throw new InvalidDataException("ZipLang integrity manifest producer metadata is invalid.");
+
         var manifestEntries = new Dictionary<string, VerifiedEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in entries.EnumerateArray())
         {
-            var path = ValidateEntryName(item.GetProperty("Path").GetString() ?? "");
+            if (item.ValueKind != JsonValueKind.Object ||
+                !item.TryGetProperty("Path", out var pathElement) || pathElement.ValueKind != JsonValueKind.String ||
+                !item.TryGetProperty("Length", out var lengthElement) || !lengthElement.TryGetInt64(out var length) ||
+                !item.TryGetProperty("Sha256", out var digestElement) || digestElement.ValueKind != JsonValueKind.String)
+                throw new InvalidDataException("ZipLang integrity manifest contains an invalid entry record.");
+
+            var path = ValidateEntryName(pathElement.GetString() ?? "");
             if (path.Equals(ManifestPath, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Integrity manifest cannot list itself.");
-            var length = item.GetProperty("Length").GetInt64();
-            var digest = item.GetProperty("Sha256").GetString() ?? "";
+            var digest = digestElement.GetString() ?? "";
             if (length < 0 || !Regex.IsMatch(digest, "^[a-f0-9]{64}$", RegexOptions.CultureInvariant))
                 throw new InvalidDataException($"Invalid integrity manifest entry: {path}");
             if (!manifestEntries.TryAdd(path, new VerifiedEntry(length, digest)))

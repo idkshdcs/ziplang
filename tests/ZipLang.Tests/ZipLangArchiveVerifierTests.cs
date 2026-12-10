@@ -70,6 +70,53 @@ public sealed class ZipLangArchiveVerifierTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData("node", "node/child.txt")]
+    [InlineData("node/child.txt", "node")]
+    [InlineData("folder/", "folder")]
+    [InlineData("folder", "folder/")]
+    public void RejectsFileDirectoryPathCollisions(string first, string second)
+    {
+        var path = CreateArchive((first, "one"), (second, "two"));
+        try { Assert.Throws<InvalidDataException>(() => ZipLangArchiveVerifier.Verify(path)); }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void RejectsUnicodeNormalizationAliases()
+    {
+        var path = CreateArchive(("caf\u00e9.txt", "one"), ("cafe\u0301.txt", "two"));
+        try { Assert.Throws<InvalidDataException>(() => ZipLangArchiveVerifier.Verify(path)); }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void VerifiesVersionTwoManifestProducerMetadata()
+    {
+        var path = CreateManifestArchive(("src/app.txt", "payload"), ("README.md", "docs"), schemaVersion: 2);
+        try
+        {
+            var result = ZipLangArchiveVerifier.Verify(path, requireManifest: true);
+            Assert.True(result.ManifestVerified);
+            Assert.Equal(2, result.HashedEntryCount);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void RejectsInvalidVersionTwoManifestProducerMetadata()
+    {
+        var path = CreateManifestArchive(("src/app.txt", "payload"), ("README.md", "docs"),
+            schemaVersion: 2, product: "Other");
+        try
+        {
+            var error = Assert.Throws<InvalidDataException>(() =>
+                ZipLangArchiveVerifier.Verify(path, requireManifest: true));
+            Assert.Contains("producer metadata", error.Message);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void RejectsUnixSymbolicLinkEntries()
     {
@@ -129,7 +176,10 @@ public sealed class ZipLangArchiveVerifierTests
     private static string CreateManifestArchive(
         (string Name, string Content) first,
         (string Name, string Content) second,
-        string? manifestContentOverride = null)
+        string? manifestContentOverride = null,
+        int schemaVersion = 1,
+        string product = "ZipLang",
+        string productVersion = "0.3.1")
     {
         var path = Path.Combine(Path.GetTempPath(), $"ziplang-manifest-{Guid.NewGuid():N}.zip");
         var files = new[] { first, second };
@@ -148,7 +198,9 @@ public sealed class ZipLangArchiveVerifierTests
             Sha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
                 file.Name == first.Name && manifestContentOverride is not null ? manifestContentOverride : file.Content))).ToLowerInvariant()
         }).ToArray();
-        var manifest = JsonSerializer.Serialize(new { SchemaVersion = 1, Algorithm = "SHA-256", Entries = manifestEntries });
+        var manifest = schemaVersion == 1
+            ? JsonSerializer.Serialize(new { SchemaVersion = 1, Algorithm = "SHA-256", Entries = manifestEntries })
+            : JsonSerializer.Serialize(new { SchemaVersion = 2, Algorithm = "SHA-256", Product = product, ProductVersion = productVersion, Entries = manifestEntries });
         var manifestEntry = archive.CreateEntry(ZipLangArchiveVerifier.ManifestPath);
         using (var writer = new StreamWriter(manifestEntry.Open(), new UTF8Encoding(false)))
             writer.Write(manifest);

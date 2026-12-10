@@ -86,6 +86,14 @@ After creating or receiving a ZIP, inspect it with:
 ziplang verify "C:\Exports\My Project.zip"
 ```
 
-New ZIPs include `META-INF/ziplang-manifest.json`, containing the SHA-256 digest and byte length of every packaged file. CLI project packaging, folder ZIP creation, and Workspace export all use the same manifest-aware packer, so they share the same ignore rules and integrity format. The verifier checks path traversal, duplicate names (case-insensitively), symbolic links, decompression, entry and total size limits, and every manifest digest. Use `--require-manifest` to reject legacy archives that do not contain a ZipLang integrity manifest.
+New ZIPs include `META-INF/ziplang-manifest.json`, containing the SHA-256 digest and byte length of every packaged file plus the producing ZipLang release. Manifest schema 2 identifies the product and version; the verifier remains backward-compatible with schema 1 manifests. CLI project packaging, folder ZIP creation, and Workspace export all use the same manifest-aware packer.
 
-A successful result reports the entry count, total uncompressed size, and manifest verification status. Legacy archives without a manifest can still receive a structural/readability check, but are not SHA-256 manifest-verified. A manifest is an integrity check, not a publisher signature, malware scan, or proof that the archive is trustworthy. Only extract archives from sources you trust.
+Verification is strict by default:
+
+```cmd
+ziplang verify "C:\Exports\My Project.zip"
+```
+
+The verifier checks path traversal, portable-name rules, duplicate names, Unicode-normalization aliases, file/directory path collisions, symbolic links and reparse points, decompression and actual byte counts, compression-ratio limits, entry/total size limits, and every manifest SHA-256 digest. A ZIP without a manifest is rejected by default. Use `--allow-legacy` only when you intentionally need a structural/readability check for an older archive; it does not claim SHA-256 integrity verification.
+
+A manifest is an integrity check, not a publisher signature, malware scan, or proof that the archive is trustworthy. Only extract archives from sources you trust.

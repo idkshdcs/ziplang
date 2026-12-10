@@ -406,6 +406,30 @@ public sealed class ZipLangV03RuntimeTests
 
 
     [Fact]
+    public void RegistryVerificationRejectsIncompleteDoeaklandRelease()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-verify-" + Guid.NewGuid().ToString("N"));
+        var registryDirectory = Path.Combine(root, ".doeakland", "registry");
+        Directory.CreateDirectory(registryDirectory);
+        try
+        {
+            File.WriteAllText(Path.Combine(registryDirectory, "languages.json"), CreateDoeaklandRegistry());
+            var error = Assert.Throws<InvalidDataException>(() =>
+                DoeaklandExternalRuntime.VerifyRegistry(root));
+            Assert.Contains("exactly the six supported", error.Message);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void CalcutolRejectsUnknownLanguageDuringValidation()
+    {
+        var error = Assert.Throws<ZipLangParseException>(() =>
+            ZipLangV03Runtime.Validate("""calcutol:rust("println!(\"not supported\")")"""));
+        Assert.Contains("Unsupported calcutol language 'rust'", error.Message);
+    }
+
+    [Fact]
     public void CalcutolPythonReadsDoeaklandRegistryFromProject()
     {
         var root = Path.Combine(Path.GetTempPath(), "ziplang-doeakland-" + Guid.NewGuid().ToString("N"));
@@ -625,7 +649,7 @@ public sealed class ZipLangV03RuntimeTests
                     automaticInstall = false,
                     sourceTransport = language is "python" or "nodejs" ? "argument" : "temporary-file"
                 },
-                ziplang = new { syntax = $"calcutol:{language}(code)", minimumVersion = "0.3.0", adapterStatus = "supported" },
+                ziplang = new { syntax = $"calcutol:{language}(code)", minimumVersion = "0.3.1", adapterStatus = "supported" },
                 execution = new
                 {
                     mode = "local-child-process", shell = false, timeoutSeconds = 30,
@@ -705,7 +729,7 @@ public sealed class ZipLangV03RuntimeTests
         },
         "ziplang": {
           "syntax": "calcutol:python(code)",
-          "minimumVersion": "0.3.0",
+          "minimumVersion": "0.3.1",
           "adapterStatus": "supported"
         },
         "execution": {

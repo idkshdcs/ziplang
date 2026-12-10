@@ -29,7 +29,7 @@ static class Cli
                     var fullPath = Path.GetFullPath(source);
                     var text = await File.ReadAllTextAsync(fullPath);
                     ZipLangV03Runtime.Validate(text, fullPath);
-                    Console.WriteLine($"✓ ZipLang 0.3.0 analysis OK: {fullPath}");
+                    Console.WriteLine($"✓ ZipLang 0.3.1 analysis OK: {fullPath}");
                     return 0;
                 }
                 case "check":
@@ -70,8 +70,15 @@ static class Cli
                     else throw new ArgumentException("Usage: ziplang pkg search [query] | pkg info <name> | pkg add <name> <github-url> | pkg install [name] | pkg list | pkg verify [name] | pkg remove <name> | pkg uninstall <name> [--yes]");
                     return 0;
                 case "registry":
-                    if (args.Length == 3 && args[1] == "set") await ZipLangRegistry.SetRegistryAsync(args[2]);
-                    else throw new ArgumentException("Usage: ziplang registry set <github-repository-url>");
+                    if (args.Length == 2 && args[1] == "verify")
+                    {
+                        var verified = DoeaklandExternalRuntime.VerifyRegistry(Directory.GetCurrentDirectory());
+                        Console.WriteLine($"✓ Doeakland 0.202 registry contract verified ({verified.Count} adapters): {string.Join(", ", verified)}");
+                    }
+                    else if (args.Length == 3 && args[1] == "set")
+                        await ZipLangRegistry.SetRegistryAsync(args[2]);
+                    else
+                        throw new ArgumentException("Usage: ziplang registry verify | registry set <github-repository-url>");
                     return 0;
                 case "branch":
                     if (args.Length >= 2 && args[1] == "add") await ZipLangRegistry.AddFileAsync(args);
@@ -92,9 +99,11 @@ static class Cli
                 case "verify":
                 {
                     if (args.Length is < 2 or > 3 ||
-                        (args.Length == 3 && args[2] != "--require-manifest"))
-                        throw new ArgumentException("Usage: ziplang verify <archive.zip> [--require-manifest]");
-                    var result = ZipLangArchiveVerifier.Verify(args[1], requireManifest: args.Contains("--require-manifest", StringComparer.Ordinal));
+                        (args.Length == 3 && args[2] is not ("--require-manifest" or "--allow-legacy")))
+                        throw new ArgumentException("Usage: ziplang verify <archive.zip> [--allow-legacy]");
+                    var requireManifest = !args.Contains("--allow-legacy", StringComparer.Ordinal) ||
+                        args.Contains("--require-manifest", StringComparer.Ordinal);
+                    var result = ZipLangArchiveVerifier.Verify(args[1], requireManifest);
                     Console.WriteLine($"✓ ZIP verified: {Path.GetFullPath(args[1])}");
                     Console.WriteLine($"  Entries: {result.EntryCount}");
                     Console.WriteLine($"  Uncompressed size: {FormatBytes(result.UncompressedBytes)}");
@@ -164,11 +173,12 @@ static class Cli
         Console.WriteLine($"ZipLang {ZipLangVersion.Current} — local-first project builder, language runtime, and ZIP verification");
         Console.WriteLine("""
   ziplang "<github-repository-url>" Khởi tạo registry, Project ID và secret key ngẫu nhiên
-  ziplang analyze [file.zl]          Phân tích ngữ nghĩa source ZipLang 0.3.0
-  ziplang run-v03 [file.zl]          Alias tương thích cho runtime 0.3.0
+  ziplang analyze [file.zl]          Phân tích ngữ nghĩa source ZipLang 0.3.1
+  ziplang run-v03 [file.zl]          Alias tương thích cho runtime 0.3.1
   ziplang branch add <file> <branch> <source-path>  Gán một file vào branch riêng
   ziplang branch list               Liệt kê mapping file/branch
   ziplang sync                      Tải từng file từ branch đã chọn
+  ziplang registry verify          Verify the complete Doeakland 0.202 adapter contract
   ziplang registry set <url>        Đổi GitHub registry
   ziplang ui components            Liệt kê UI components tích hợp
   ziplang ui theme list             Liệt kê theme có sẵn
@@ -193,7 +203,7 @@ static class Cli
   ziplang build main.zl --target web|desktop|both
   ziplang pack [file.zl] --name MyProject.zip
   ziplang zip <folder> [--output file.zip] [--force]  Create a ZIP without a .zl file
-  ziplang verify <archive.zip> [--require-manifest]  Verify ZIP paths, content, and SHA-256 manifest
+  ziplang verify <archive.zip> [--allow-legacy]  Strictly verify ZIP paths, content, and SHA-256 manifest
   ziplang use <github-url> [dir] [--template] Import a GitHub branch; extract language starter files
   ziplang import <github-url> [dir] Alias of use (no git required)
   ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file

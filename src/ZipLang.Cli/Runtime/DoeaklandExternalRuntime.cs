@@ -8,6 +8,51 @@ internal static class DoeaklandExternalRuntime
         string Id, string[] Executables, int TimeoutSeconds, int MaxSourceBytes,
         int MaxOutputBytesPerStream, string SourceTransport, string Repository, string BranchUrl);
 
+    private static readonly string[] SupportedLanguages = ["python", "nodejs", "java", "c", "cpp", "go"];
+
+    public static IReadOnlyList<string> VerifyRegistry(string workingDirectory)
+    {
+        var registryPath = Environment.GetEnvironmentVariable("DOEAKLAND_REGISTRY_PATH");
+        if (string.IsNullOrWhiteSpace(registryPath))
+        {
+            var candidates = new[]
+            {
+                Path.Combine(workingDirectory, ".doeakland", "registry", "languages.json"),
+                Path.Combine(workingDirectory, "registry", "languages.json")
+            };
+            registryPath = candidates.FirstOrDefault(File.Exists);
+        }
+        if (string.IsNullOrWhiteSpace(registryPath) || !File.Exists(registryPath))
+            throw new InvalidOperationException("Doeakland registry is required. Place languages.json in .doeakland/registry; ZipLang will not fetch it online.");
+        if (new FileInfo(registryPath).Length > 1024 * 1024)
+            throw new InvalidDataException("Doeakland registry exceeds the 1 MiB size limit.");
+
+        using (var document = JsonDocument.Parse(File.ReadAllText(registryPath), new JsonDocumentOptions { MaxDepth = 16 }))
+        {
+            var root = document.RootElement;
+            if (root.GetProperty("schemaVersion").GetInt32() != 2 ||
+                RequiredString(root, "version") != "0.202" ||
+                RequiredString(root, "registry") != "Doeakland" ||
+                !root.TryGetProperty("languages", out var languages) ||
+                languages.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("Unsupported Doeakland 0.202 registry format.");
+
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in languages.EnumerateArray())
+            {
+                var id = RequiredString(item, "id");
+                if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-z][a-z0-9_-]*$") || !ids.Add(id))
+                    throw new InvalidDataException($"Invalid or duplicate Doeakland language id '{id}'.");
+            }
+            if (!ids.SetEquals(SupportedLanguages))
+                throw new InvalidDataException("Doeakland 0.202 must contain exactly the six supported language adapters: Python, Node.js, Java, C, C++, and Go.");
+        }
+
+        foreach (var language in SupportedLanguages)
+            _ = Load(language, workingDirectory);
+        return SupportedLanguages;
+    }
+
     public static void Execute(string language, string code, TextWriter output, CancellationToken cancellationToken, string workingDirectory)
     {
         var adapter = Load(language, workingDirectory);
@@ -45,7 +90,7 @@ internal static class DoeaklandExternalRuntime
                     result = Run(primary, new[] { "-e", code }, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
                     break;
                 case "java":
-                    result = Run(primary, new[] { sourcePath }, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
+                    result = Run(primary, new[] { "-Dfile.encoding=UTF-8", sourcePath }, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
                     break;
                 case "go":
                     result = Run(primary, new[] { "run", sourcePath }, workingDirectory, deadline, cancellationToken, adapter.MaxOutputBytesPerStream);
@@ -269,7 +314,7 @@ internal static class DoeaklandExternalRuntime
         var ziplang = entry.GetProperty("ziplang");
         if (RequiredString(ziplang, "syntax") != $"calcutol:{language}(code)" ||
             RequiredString(ziplang, "adapterStatus") != "supported" ||
-            RequiredString(ziplang, "minimumVersion") != "0.3.0")
+            RequiredString(ziplang, "minimumVersion") != ZipLangVersion.Current)
             throw new InvalidDataException($"Doeakland {language} ZipLang adapter metadata is unsupported.");
         var documentation = RequiredString(entry, "documentation");
         var expectedDocumentation = $"https://github.com/idkshdcs/doeakland/blob/main/adapters/{language}/README.md";

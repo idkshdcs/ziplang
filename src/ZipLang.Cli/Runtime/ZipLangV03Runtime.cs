@@ -366,6 +366,8 @@ public sealed class ZipLangV03Runtime
                 if (Current.Kind != ZipLangTokenKind.Identifier)
                     Throw("Expected a language name after calcutol:.");
                 var language = Advance().Value;
+                if (language is not ("python" or "nodejs" or "java" or "c" or "cpp" or "go"))
+                    Throw($"Unsupported calcutol language '{language}'. Supported adapters: python, nodejs, java, c, cpp, go.");
                 var call = ParseCallAfterName(language);
                 if (call.Arguments.Count != 1)
                     Throw("calcutol:<language> expects one string or multiline-string code argument.");
