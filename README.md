@@ -475,11 +475,11 @@ ZipLang keeps its own .zl language and legacy calcutol:<language>(...) adapter s
 
 | Path | Languages / behavior | Monthly key |
 |---|---|---|
-| Existing ZipLang calcutol | Python, Node.js, Java, C, C++, Go through the existing adapter registry | Not required |
+| ZipLang-native .zl, project, Workspace, and ZIP features | Existing native functionality | ZipLang-scoped key required |
 | Doeakland language/runtime | Doeakland syntax, direct Python, Windows Batch, PowerShell | Doeakland-scoped key required |
 | ZipLang's Doeakland integration | Opt-in use of Doeakland syntax/runtime from a ZipLang project | Doeakland-scoped key required |
 
-Existing calcutol calls are not silently rerouted, and this PR does not change their compatibility or execution permissions. Batch and PowerShell are direct Doeakland runtimes, not calcutol adapters. Batch is Windows-only and invokes cmd.exe; PowerShell requires pwsh or powershell.exe. These direct process launches inherit the user's OS permissions unless a separately supported sandbox is used.
+Existing calcutol calls are not silently rerouted and remain the explicit no-monthly-key exception. ZipLang-native features use a ZipLang-scoped key; Doeakland-native features use a separate Doeakland-scoped key. Batch and PowerShell are direct Doeakland runtimes, not calcutol adapters. Batch is Windows-only and invokes cmd.exe; PowerShell requires pwsh or powershell.exe. These direct process launches inherit the user's OS permissions unless a separately supported sandbox is used.
 
 The monthly key contract is one product per key and one month of validity. The intended commands are:
 
@@ -493,4 +493,4 @@ resetkey --cd https://github.com/idkshdcs/doeakland
 
 The key service binds issuance to the requesting installation and the public IP observed by the service. IP changes require an explicit rebind/recovery flow. Protected Doeakland features must stop no later than 10 seconds after expiry while active; the expiry must not delete user files. summer.cmd is the planned double-clickable CMD launcher in this repository. It must use the official CLI/credential-store API and must not treat the presence of a local plaintext file as proof of a valid key.
 
-**Implementation status:** this PR records the accepted interface and security contract. It does not claim a production key issuer, renewal service, auth CLI commands, or a working summer.cmd key validator. Existing ZipLang local project and ZIP workflows remain usable; the Doeakland token gate applies to the new Doeakland path, not the legacy calcutol adapter path. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md) and [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md).
+**Implementation status:** this PR records the accepted interface and security contract. It does not claim a production key issuer, renewal service, auth CLI commands, or a working summer.cmd key validator. ZipLang-native local project and ZIP workflows remain usable offline while a valid signed ZipLang key is cached. The legacy calcutol adapter path is exempt from the monthly key gate. See [Doeakland integration](docs/DOEAKLAND_INTEGRATION.md) and [ecosystem architecture](docs/ECOSYSTEM_ARCHITECTURE.md).
