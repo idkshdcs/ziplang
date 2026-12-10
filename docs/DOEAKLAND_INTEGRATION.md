@@ -71,6 +71,20 @@ ziplang sandbox run --language go ./main.go
 
 ZipLang forwards arguments directly to the Doeakland executable without invoking a shell. The sandbox refuses to fall back to host execution. It is an explicit CLI operation; existing `calcutol:<language>(...)` calls continue to use the legacy local adapter host and are **not** sandboxed by this bridge. Automatic sandbox routing for `calcutol` is a separate runtime integration and must not be implied by this command.
 
-## Scope
+## Doeakland language and monthly key boundary
 
-Doeakland's intended direction is an independent language foundation used by ZipLang. Its current library and sandbox tooling are local and do not require an account or paid API. The Doeakland language vocabulary is documented separately; a full parser/runtime and automatic `calcutol` sandbox routing are not claimed here. Core ZipLang features and ZIP creation remain local and offline-capable.
+Doeakland's direct language/runtime set is Python, Windows Batch, and PowerShell. The proposed source form is:
+
+~~~doe
+run python "scripts/task.py"
+run batch "scripts/build.bat"
+run powershell "scripts/deploy.ps1"
+~~~
+
+These are Doeakland statements and do not use ZipLang's calcutol syntax. The Doeakland language, library, and Docker sandbox features require a Doeakland-scoped monthly key. Authentication/bootstrap commands remain available without a key.
+
+ZipLang's existing calcutol:<language>(...) path remains the no-Doeakland-key compatibility route for Python, Node.js, Java, C, C++, and Go. The explicit ziplang sandbox bridge invokes Doeakland's protected sandbox and therefore requires a Doeakland-scoped key. No automatic rerouting of calcutol calls is introduced.
+
+Batch and PowerShell are host-process execution, not a sandbox. Batch is Windows-only; PowerShell requires an installed PowerShell host. Both inherit the user's OS permissions.
+
+See the [Doeakland language specification](https://github.com/idkshdcs/doeakland/blob/feat/monthly-key-language-runtime/docs/DOEAKLAND_LANGUAGE.md) and [monthly key contract](https://github.com/idkshdcs/doeakland/blob/feat/monthly-key-language-runtime/docs/KEY_SYSTEM.md). The full parser/runtime and production key issuer are not yet claimed as shipped.
