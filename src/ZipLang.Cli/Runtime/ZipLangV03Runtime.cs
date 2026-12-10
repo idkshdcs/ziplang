@@ -4,6 +4,26 @@ using System.Diagnostics;
 
 public sealed class ZipLangV03Runtime
 {
+    public static bool IsV03Source(string source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var tokens = ZipLangLexer.Tokenize(source);
+        return tokens.Any(token =>
+            token.Kind == ZipLangTokenKind.Identifier &&
+            (token.Value.EndsWith("-ru", StringComparison.Ordinal) ||
+             token.Value is "calcutol" or "re" or "rep"));
+    }
+
+    public static void Validate(string source, string fileName = "<memory>")
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var tokens = ZipLangLexer.Tokenize(source, fileName);
+        var analysis = new ZipLangSemanticAnalyzer().Analyze(tokens, fileName, requireExplicitTypes: true);
+        if (!analysis.Success)
+            throw new InvalidOperationException(string.Join(Environment.NewLine, analysis.Diagnostics));
+        _ = new Parser(tokens, fileName).ParseProgram();
+    }
+
     public void Execute(
         string source,
         TextReader? input = null,
