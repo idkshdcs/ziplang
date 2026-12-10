@@ -314,7 +314,7 @@ internal static class DoeaklandExternalRuntime
         var ziplang = entry.GetProperty("ziplang");
         if (RequiredString(ziplang, "syntax") != $"calcutol:{language}(code)" ||
             RequiredString(ziplang, "adapterStatus") != "supported" ||
-            RequiredString(ziplang, "minimumVersion") != "0.3.0")
+            RequiredString(ziplang, "minimumVersion") != ZipLangVersion.Current)
             throw new InvalidDataException($"Doeakland {language} ZipLang adapter metadata is unsupported.");
         var documentation = RequiredString(entry, "documentation");
         var expectedDocumentation = $"https://github.com/idkshdcs/doeakland/blob/main/adapters/{language}/README.md";
