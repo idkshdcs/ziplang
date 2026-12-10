@@ -51,6 +51,10 @@ public sealed class ZipLangArchiveVerifierTests
     [InlineData("/rooted.txt")]
     [InlineData("C:/outside.txt")]
     [InlineData("folder/../../outside.txt")]
+    [InlineData("folder/file.txt:stream")]
+    [InlineData("CON.txt")]
+    [InlineData("folder./file.txt")]
+    [InlineData("folder /file.txt")]
     public void RejectsUnsafeEntryPaths(string entryName)
     {
         var path = CreateArchive((entryName, "unsafe"));
