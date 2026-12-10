@@ -79,7 +79,7 @@ internal static class ProductKeyClient
 
     private static string? Load(string product)
     {
-        var injected = Environment.GetEnvironmentVariable("ZIPLANG_LICENSE_TOKEN");
+        var injected = Environment.GetEnvironmentVariable(product == "doeakland" ? "DOEAKLAND_LICENSE_TOKEN" : "ZIPLANG_LICENSE_TOKEN");
         if (!string.IsNullOrWhiteSpace(injected)) return injected.Trim();
         RequireCredentialStore();
         if (!OperatingSystem.IsWindows())
