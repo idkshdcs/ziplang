@@ -9,7 +9,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/api/keys/verify":
             self.send_error(404)
             return
-        result = {"valid": True, "product": body.get("product"), "expires_at": 4102444800}
+        result = {"valid": True, "product": body.get("product") or body.get("Product") or "ziplang", "expires_at": 4102444800}
         data = json.dumps(result).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
