@@ -23,14 +23,14 @@ See [ECOSYSTEM_ARCHITECTURE.md](ECOSYSTEM_ARCHITECTURE.md) for boundaries, trust
 
 **Goal:** Make the existing repository a reliable base for the larger ecosystem.
 
-- [x] Local ZIP creation and verification.
+- [x] Local ZIP creation with SHA-256 per-file manifests and strict manifest verification.
 - [x] GitHub project import kept separate from full ZipLang installation.
 - [x] Source-only package install, verification, remove, and uninstall.
 - [x] Local Workspace and developer preview.
-- [x] Windows and Ubuntu CI workflows.
-- [ ] Keep all current required CI jobs green on the active architecture branch.
-- [ ] Resolve lexer source-span test regressions before merging the current language-foundation work.
-- [ ] Document current features separately from design targets.
+- [x] Windows, Ubuntu, and macOS CI workflows, including actual six-language adapter execution.
+- [ ] Keep all required CI jobs green on the release branch before merging.
+- [x] Resolve lexer source-span regressions and keep source-located diagnostics in the release test suite.
+- [x] Separate implemented features from design targets in the 0.3.0 language and ecosystem docs.
 
 ### Stage 1 — Language foundation
 
@@ -38,26 +38,38 @@ See [ECOSYSTEM_ARCHITECTURE.md](ECOSYSTEM_ARCHITECTURE.md) for boundaries, trust
 
 - [x] Source-aware lexer and token source spans (foundation).
 - [x] Initial parser and AST foundations for existing syntax.
-- [ ] Finalize grammar and compatibility/mode detection.
-- [ ] Parse variable declarations and references with mandatory `-ru`.
-- [ ] Add expressions, types/values, scope, and useful diagnostics.
-- [ ] Implement `re` / `rit` conditions.
-- [ ] Implement `input(...)` display and `output(...)` prompt/read semantics.
-- [ ] Implement `rep { ... }:} riot start -> end` with inclusive range semantics.
-- [ ] Finalize the iteration value name and scope before exposing it publicly.
-- [ ] Add parser, semantic, interpreter, and compatibility tests.
+- [x] Finalize grammar and compatibility/mode detection for the implemented 0.3 subset.
+- [x] Parse variable declarations and references with mandatory `-ru`.
+- [x] Add explicit `number`, `string`, `boolean`, and `any` types, expression evaluation, and diagnostics.
+- [x] Implement `re` / `rit` conditions.
+- [x] Implement `input(...)` display and `output(...)` prompt/read semantics.
+- [x] Implement `rep { ... }:} riot start -> end` with inclusive range semantics.
+- [ ] Finalize and publish an iteration value name/scope; no public loop variable is exposed yet.
+- [x] Add parser, semantic, interpreter, and compatibility tests.
 
 ### Stage 2 — Runtime and resource system
 
 **Goal:** Separate language semantics from execution services.
 
-- [ ] Define stable runtime interfaces and explicit host capabilities.
-- [ ] Implement `ru` selective resource resolution and loading.
-- [ ] Specify module versioning, dependency resolution, duplicate-load behavior, caching, lifetime, and unloading.
-- [ ] Add safe cancellation checkpoints.
-- [ ] Watch the active source file and stop execution safely when it changes; do not silently restart.
-- [ ] Add resource limits and deterministic cleanup.
+- [x] Implement the local v0.3 runtime pipeline and a unified no-shell host for Doeakland adapters.
+- [x] Implement `ru` selective local .zl module resolution and loading.
+- [ ] Specify module versioning, dependency resolution, cross-module exports, caching, lifetime, and unloading.
+- [x] Add safe cancellation checkpoints.
+- [x] Watch the active main source file and stop execution safely when it changes; do not silently restart.
+- [x] Add source, module-count, output, and process-time limits with deterministic temporary-file cleanup.
 - [ ] Benchmark startup, peak memory, allocations, and throughput against documented workloads.
+
+### Stage 2.1 — Doeakland supported language adapters
+
+**Goal:** Make external language delegation a versioned, local, reproducible runtime feature.
+
+- [x] Release Doeakland 0.202 with registry schema version 2.
+- [x] Publish supported adapters for Python, Node.js, Java, C, C++, and Go with explicit upstream repository and branch provenance.
+- [x] Pin each language's argument contract, platform executable allowlist, manual-install policy, timeout, cancellation, and output capture.
+- [x] Execute all six languages through one ZipLang 0.3.0 process host without shell interpolation.
+- [x] Test the real Doeakland registry and all six runtimes on Linux, Windows, and macOS CI.
+- [x] Synchronize one ZipLang example and one adapter note for every supported language.
+- [ ] Add stronger OS-level sandboxing before any claim that foreign code is isolated; current code inherits the user's OS permissions.
 
 ### Stage 3 — Ecosystem package and developer APIs
 
