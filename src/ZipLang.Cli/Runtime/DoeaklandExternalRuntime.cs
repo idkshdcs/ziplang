@@ -166,27 +166,16 @@ internal static class DoeaklandExternalRuntime
             StandardErrorEncoding = Encoding.UTF8,
             CreateNoWindow = true
         };
-        info.Environment.Clear();
         var inheritedEnvironment = Environment.GetEnvironmentVariables()
             .Cast<DictionaryEntry>()
             .Select(entry => new KeyValuePair<string, string?>(
                 Convert.ToString(entry.Key) ?? "",
                 Convert.ToString(entry.Value)));
-        foreach (var pair in FilterRuntimeEnvironment(inheritedEnvironment))
+        info.Environment.Clear();
+        foreach (var pair in BuildRuntimeEnvironment(executable, inheritedEnvironment))
             info.Environment[pair.Key] = pair.Value;
         foreach (var argument in arguments)
             info.ArgumentList.Add(argument);
-        if (executable.Equals("go", StringComparison.Ordinal))
-        {
-            info.Environment["GOTOOLCHAIN"] = "local";
-            info.Environment["GOPROXY"] = "off";
-            info.Environment["GOSUMDB"] = "off";
-        }
-        if (executable is "python" or "python3")
-        {
-            info.Environment["PYTHONIOENCODING"] = "utf-8";
-            info.Environment["PYTHONUTF8"] = "1";
-        }
 
         using var process = new Process { StartInfo = info };
         try
@@ -246,6 +235,24 @@ internal static class DoeaklandExternalRuntime
         "CC", "CXX", "AR", "SDKROOT", "DEVELOPER_DIR",
         "INCLUDE", "LIB", "LIBPATH"
     };
+
+    internal static Dictionary<string, string> BuildRuntimeEnvironment(
+        string executable, IEnumerable<KeyValuePair<string, string?>> variables)
+    {
+        var environment = FilterRuntimeEnvironment(variables);
+        if (executable.Equals("go", StringComparison.Ordinal))
+        {
+            environment["GOTOOLCHAIN"] = "local";
+            environment["GOPROXY"] = "off";
+            environment["GOSUMDB"] = "off";
+        }
+        if (executable is "python" or "python3")
+        {
+            environment["PYTHONIOENCODING"] = "utf-8";
+            environment["PYTHONUTF8"] = "1";
+        }
+        return environment;
+    }
 
     internal static Dictionary<string, string> FilterRuntimeEnvironment(
         IEnumerable<KeyValuePair<string, string?>> variables)
