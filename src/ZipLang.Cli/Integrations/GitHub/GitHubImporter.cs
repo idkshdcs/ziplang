@@ -83,7 +83,7 @@ static class GitHubImporter
             var archiveEntries = archive.Entries
                 .Select(entry =>
                 {
-                    var rawName = entry.FullName.Replace('\\\\', '/');
+                    var rawName = entry.FullName.Replace('\\', '/');
                     var relative = rawName.StartsWith(prefix, StringComparison.Ordinal)
                         ? rawName[prefix.Length..] : rawName;
                     return (Entry: entry, Relative: relative);
