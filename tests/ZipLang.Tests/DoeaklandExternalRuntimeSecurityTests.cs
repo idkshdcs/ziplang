@@ -167,14 +167,14 @@ public sealed class DoeaklandExternalRuntimeSecurityTests
                     "cmd.exe");
             startInfo.ArgumentList.Add("/d");
             startInfo.ArgumentList.Add("/c");
-            startInfo.ArgumentList.Add("if defined GITHUB_TOKEN (echo LEAKED) else (echo CLEAN)");
+            startInfo.ArgumentList.Add("if defined GITHUB_TOKEN (echo LEAKED) else if defined AWS_SECRET_ACCESS_KEY (echo LEAKED) else (echo CLEAN)");
         }
         else
         {
             startInfo.FileName = "/bin/sh";
             startInfo.ArgumentList.Add("-c");
             startInfo.ArgumentList.Add(
-                "if [ \"${GITHUB_TOKEN+x}\" = x ]; then printf LEAKED; else printf CLEAN; fi");
+                "if [ \"${GITHUB_TOKEN+x}${AWS_SECRET_ACCESS_KEY+x}\" = xx ]; then printf LEAKED; else printf CLEAN; fi");
         }
 
         startInfo.Environment.Clear();
@@ -201,5 +201,4 @@ public sealed class DoeaklandExternalRuntimeSecurityTests
                 process.Kill(entireProcessTree: true);
         }
     }
-
 }
