@@ -39,3 +39,10 @@ The dashboard excludes `.ziplang/secret.key` from its statistics. It does not up
 - The registered-package count is read from the local package manifest. It is not a security or malware assessment.
 - The Workspace currently binds to localhost. This dashboard does not enable Wi-Fi/LAN access.
 - The Workspace remains local-first; no project contents are sent to a hosted ZipLang service by the dashboard.
+
+
+## Local API request limits
+
+The Workspace API accepts request bodies up to 8 MiB (including requests without a declared `Content-Length`, such as chunked/streamed bodies). Saved file content remains limited to 2 MiB, and file paths and GitHub import URLs have independent length limits. The local server processes at most 32 requests concurrently; additional connections wait for an available slot.
+
+The request-body cap is enforced while reading the stream, not only from the HTTP header. This protects the local Workspace from unbounded request buffering, but it is not a substitute for keeping the Workspace bound to loopback and maintaining its origin/CSRF checks.
