@@ -243,7 +243,7 @@ static class WorkspaceServer
 
             await JsonAsync(response, 404, new { error = "Not found." });
         }
-        catch (InvalidDataException ex)
+        catch (RequestBodyTooLargeException ex)
         {
             try { await JsonAsync(context.Response, 413, new { error = ex.Message }); }
             catch { context.Response.Abort(); }
@@ -255,6 +255,8 @@ static class WorkspaceServer
         }
     }
 
+    private sealed class RequestBodyTooLargeException(string message) : Exception(message);
+
     internal static async Task<byte[]> ReadBoundedBodyAsync(Stream input, int maximumBytes)
     {
         using var output = new MemoryStream();
@@ -263,7 +265,7 @@ static class WorkspaceServer
         while ((read = await input.ReadAsync(buffer)) > 0)
         {
             if (output.Length + read > maximumBytes)
-                throw new InvalidDataException($"Request body exceeds the {maximumBytes}-byte limit.");
+                throw new RequestBodyTooLargeException($"Request body exceeds the {maximumBytes}-byte limit.");
             await output.WriteAsync(buffer.AsMemory(0, read));
         }
         return output.ToArray();
