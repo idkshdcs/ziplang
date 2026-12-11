@@ -276,7 +276,7 @@ internal static class DoeaklandExternalRuntime
         var environment = FilterRuntimeEnvironment(source);
         var comparer = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
-        foreach (var key in new[] { "PRODUCT_KEY_ISSUER_URL", "DOEAKLAND_REGISTRY_PATH" })
+        foreach (var key in new[] { "PRODUCT_KEY_ISSUER_URL", "DOEAKLAND_LICENSE_ISSUER_URL", "DOEAKLAND_LICENSE_PUBLIC_KEY", "DOEAKLAND_REGISTRY_PATH" })
         {
             var value = source.FirstOrDefault(pair => pair.Key.Equals(key, comparer)).Value;
             if (!string.IsNullOrWhiteSpace(value))
