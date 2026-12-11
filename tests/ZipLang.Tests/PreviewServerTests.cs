@@ -34,8 +34,21 @@ public sealed class PreviewServerTests
     [Fact]
     public void LimitsConcurrentPreviewClients()
     {
-        Assert.InRange(PreviewServer.MaxConcurrentClients, 1, 64);
-        Assert.InRange(PreviewServer.MaxHeaderBytes, 1024, 64 * 1024);
-        Assert.InRange(PreviewServer.MaxRequestLineBytes, 1024, 16 * 1024);
+        var acquired = 0;
+        try
+        {
+            while (PreviewServer.TryAcquireClientSlot())
+                acquired++;
+
+            Assert.Equal(PreviewServer.MaxConcurrentClients, acquired);
+            Assert.False(PreviewServer.TryAcquireClientSlot());
+            Assert.InRange(PreviewServer.MaxHeaderBytes, 1024, 64 * 1024);
+            Assert.InRange(PreviewServer.MaxRequestLineBytes, 1024, 16 * 1024);
+        }
+        finally
+        {
+            for (var i = 0; i < acquired; i++)
+                PreviewServer.ReleaseClientSlot();
+        }
     }
 }
