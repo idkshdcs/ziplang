@@ -90,3 +90,10 @@ ZipLang's existing calcutol:<language>(...) path remains the no-Doeakland-key co
 Batch and PowerShell are host-process execution, not a sandbox. Batch is Windows-only; PowerShell requires an installed PowerShell host. Both inherit the user's OS permissions.
 
 See the [Doeakland language specification](https://github.com/idkshdcs/doeakland/blob/main/docs/DOEAKLAND_LANGUAGE.md) and [monthly key contract](https://github.com/idkshdcs/doeakland/blob/main/docs/KEY_SYSTEM.md). The first interpreter subset is shipped on Doeakland main; the complete language roadmap and production key issuer are not yet shipped.
+
+
+## Child runtime environment boundary
+
+The local `calcutol:<language>(...)` adapters start child processes with an explicit environment-variable allowlist. The child receives only variables needed for executable lookup, temporary directories, user-home paths, locale, and supported compiler/runtime toolchains. Common credential and runtime-injection variables (for example `GITHUB_TOKEN`, cloud access keys, `NODE_OPTIONS`, `PYTHONPATH`, and `JAVA_TOOL_OPTIONS`) are not inherited by default.
+
+This reduces accidental exposure of secrets stored in the ZipLang process environment; it is not a sandbox. Child programs still run with the current user's OS permissions and may access files and network resources available to that user. Do not run untrusted source with the local adapters; use an appropriately isolated execution boundary.
