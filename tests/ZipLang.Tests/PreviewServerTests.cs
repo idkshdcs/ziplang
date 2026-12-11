@@ -24,7 +24,7 @@ public sealed class PreviewServerTests
     [Fact]
     public async Task AcceptsLineExactlyAtByteLimit()
     {
-        await using var stream = new MemoryStream(Encoding.ASCII.GetBytes("12345678\\r\\n"));
+        await using var stream = new MemoryStream(Encoding.ASCII.GetBytes("12345678\r\n"));
 
         var line = await PreviewServer.ReadBoundedLineAsync(stream, 8, CancellationToken.None);
 
