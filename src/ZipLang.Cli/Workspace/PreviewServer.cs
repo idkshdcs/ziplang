@@ -11,6 +11,10 @@ static class PreviewServer
     internal const int MaxRequestLineBytes = 8 * 1024;
     private static readonly SemaphoreSlim ClientGate = new(MaxConcurrentClients, MaxConcurrentClients);
 
+    internal static bool TryAcquireClientSlot() => ClientGate.Wait(0);
+
+    internal static void ReleaseClientSlot() => ClientGate.Release();
+
     public static async Task RunAsync(string[] args)
     {
         var root = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "dist", "web"));
@@ -55,7 +59,7 @@ static class PreviewServer
             while (true)
             {
                 var client = await listener.AcceptTcpClientAsync();
-                if (!ClientGate.Wait(0))
+                if (!TryAcquireClientSlot())
                 {
                     client.Dispose();
                     continue;
@@ -63,7 +67,7 @@ static class PreviewServer
                 _ = Task.Run(async () =>
                 {
                     try { await HandleAsync(client, root, token, localAddresses, port); }
-                    finally { ClientGate.Release(); }
+                    finally { ReleaseClientSlot(); }
                 });
             }
         }
