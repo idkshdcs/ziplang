@@ -22,6 +22,27 @@ public sealed class PreviewServerTests
     }
 
     [Fact]
+    public async Task AcceptsLineExactlyAtByteLimit()
+    {
+        await using var stream = new MemoryStream(Encoding.ASCII.GetBytes("12345678\\r\\n"));
+
+        var line = await PreviewServer.ReadBoundedLineAsync(stream, 8, CancellationToken.None);
+
+        Assert.Equal("12345678", line);
+    }
+
+    [Fact]
+    public async Task HonorsCancellationWhileWaitingForLine()
+    {
+        await using var stream = new MemoryStream([]);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            PreviewServer.ReadBoundedLineAsync(stream, 32, cancellation.Token));
+    }
+
+    [Fact]
     public async Task ReturnsNullWhenPeerClosesBeforeSendingLine()
     {
         await using var stream = new MemoryStream([]);
