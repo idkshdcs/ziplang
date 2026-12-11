@@ -1,4 +1,5 @@
 using ZipLang.Runtime;
+using System.Collections;
 using System.Diagnostics;
 
 internal static class CliCommandHandlers
@@ -14,6 +15,7 @@ internal static class CliCommandHandlers
             WorkingDirectory = Directory.GetCurrentDirectory(),
             UseShellExecute = false
         };
+        ApplyDoeaklandEnvironment(info);
         foreach (var argument in args.Skip(1))
             info.ArgumentList.Add(argument);
 
@@ -34,6 +36,7 @@ internal static class CliCommandHandlers
             WorkingDirectory = Directory.GetCurrentDirectory(),
             UseShellExecute = false
         };
+        ApplyDoeaklandEnvironment(info);
         foreach (var argument in args.Skip(1))
             info.ArgumentList.Add(argument);
 
@@ -107,6 +110,19 @@ internal static class CliCommandHandlers
         var destination = args.Skip(2).FirstOrDefault(x => !x.StartsWith("--", StringComparison.Ordinal));
         await GitHubImporter.ImportAsync(args[1], destination, args.Contains("--template", StringComparer.OrdinalIgnoreCase));
         return 0;
+    }
+
+    private static void ApplyDoeaklandEnvironment(ProcessStartInfo info)
+    {
+        var inherited = Environment.GetEnvironmentVariables()
+            .Cast<DictionaryEntry>()
+            .Select(entry => new KeyValuePair<string, string?>(
+                Convert.ToString(entry.Key) ?? "",
+                Convert.ToString(entry.Value)));
+
+        info.Environment.Clear();
+        foreach (var pair in DoeaklandExternalRuntime.BuildDoeaklandCliEnvironment(inherited))
+            info.Environment[pair.Key] = pair.Value;
     }
 
     private static string? Value(string[] args, string option)
