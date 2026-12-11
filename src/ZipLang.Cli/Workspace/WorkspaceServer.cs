@@ -10,6 +10,7 @@ static class WorkspaceServer
     private static readonly SemaphoreSlim MutationGate = new(1, 1);
     private static readonly SemaphoreSlim RequestGate = new(32, 32);
     private const int MaxRequestBodyBytes = 8 * 1024 * 1024;
+    private static readonly TimeSpan RequestBodyReadTimeout = TimeSpan.FromSeconds(15);
     private static readonly Lazy<string> WorkspacePage = new(() => ZipLangIcons.ApplyToWorkspace(WorkspaceAssets.Html), LazyThreadSafetyMode.ExecutionAndPublication);
 
     public static async Task RunAsync(string[] args)
@@ -182,7 +183,8 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/file" && request.HttpMethod == "PUT")
             {
-                var requestBytes = await ReadBoundedBodyAsync(request.InputStream, MaxRequestBodyBytes);
+                using var bodyTimeout = new CancellationTokenSource(RequestBodyReadTimeout);
+                var requestBytes = await ReadBoundedBodyAsync(request.InputStream, MaxRequestBodyBytes, bodyTimeout.Token);
                 var body = JsonSerializer.Deserialize<SaveRequest>(requestBytes, JsonOptions);
                 if (body is null || string.IsNullOrWhiteSpace(body.Path)) { await JsonAsync(response, 400, new { error = "Path is required." }); return; }
                 if (body.Path.Length > 4096) { await JsonAsync(response, 400, new { error = "Path is too long." }); return; }
@@ -248,6 +250,11 @@ static class WorkspaceServer
             try { await JsonAsync(context.Response, 413, new { error = ex.Message }); }
             catch { context.Response.Abort(); }
         }
+        catch (RequestBodyTimeoutException ex)
+        {
+            try { await JsonAsync(context.Response, 408, new { error = ex.Message }); }
+            catch { context.Response.Abort(); }
+        }
         catch (Exception ex)
         {
             try { await JsonAsync(context.Response, 400, new { error = ex.Message }); }
@@ -260,16 +267,28 @@ static class WorkspaceServer
         public RequestBodyTooLargeException(string message) : base(message) { }
     }
 
-    internal static async Task<byte[]> ReadBoundedBodyAsync(Stream input, int maximumBytes)
+    internal sealed class RequestBodyTimeoutException : Exception
+    {
+        public RequestBodyTimeoutException(string message, Exception inner) : base(message, inner) { }
+    }
+
+    internal static async Task<byte[]> ReadBoundedBodyAsync(Stream input, int maximumBytes, CancellationToken cancellationToken = default)
     {
         using var output = new MemoryStream();
         var buffer = new byte[81920];
         int read;
-        while ((read = await input.ReadAsync(buffer)) > 0)
+        try
         {
+            while ((read = await input.ReadAsync(buffer.AsMemory(), cancellationToken)) > 0)
+            {
             if (output.Length + read > maximumBytes)
                 throw new RequestBodyTooLargeException($"Request body exceeds the {maximumBytes}-byte limit.");
-            await output.WriteAsync(buffer.AsMemory(0, read));
+                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            }
+        }
+        catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new RequestBodyTimeoutException("Request body was not received within 15 seconds.", ex);
         }
         return output.ToArray();
     }
