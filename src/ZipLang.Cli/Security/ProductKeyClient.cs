@@ -218,13 +218,35 @@ internal static class ProductKeyClient
         [JsonPropertyName("expires_at")] public long ExpiresAt { get; set; }
     }
 
+    internal static string DescribeIssuerFailure(HttpResponseMessage response, string operation)
+    {
+        if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+        {
+            var retryAfter = response.Headers.RetryAfter;
+            var retrySeconds = retryAfter?.Delta is TimeSpan delta
+                ? Math.Max(1, (int)Math.Ceiling(delta.TotalSeconds))
+                : retryAfter?.Date is DateTimeOffset date
+                    ? Math.Max(1, (int)Math.Ceiling((date - DateTimeOffset.UtcNow).TotalSeconds))
+                    : 60;
+            return $"Issuer rate limit reached while {operation} (HTTP 429). Wait at least {retrySeconds} seconds and retry. This response does not mean the key is invalid or revoked.";
+        }
+
+        if (response.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable)
+            return $"Issuer is unavailable or its required rate-limit configuration is missing (HTTP 503) while {operation}. Validation fails closed; retry when the issuer is healthy.";
+
+        return $"Issuer rejected {operation} (HTTP {(int)response.StatusCode}).";
+    }
+
     private static async Task<VerifyResponse> VerifyAsync(string product, string token)
     {
         RequireIssuer();
         using var response = await Http.PostAsJsonAsync(IssuerUrl + "/api/keys/verify",
             new Dictionary<string, object?> { ["token"] = token, ["product"] = product, ["installation_id"] = InstallationId() });
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException("Issuer rejected the " + product + " key (HTTP " + (int)response.StatusCode + "). Check expiry, IP binding, product scope, or revocation.");
+            throw new InvalidOperationException(DescribeIssuerFailure(response, "verifying the " + product + " key") +
+                (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests || response.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable
+                    ? ""
+                    : " Check expiry, IP binding, product scope, or revocation."));
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = document.RootElement;
         var valid = root.GetProperty("valid").GetBoolean();
@@ -246,7 +268,8 @@ internal static class ProductKeyClient
         request.Content = JsonContent.Create(new Dictionary<string, object?> { ["product"] = product, ["repository_url"] = repositoryUrl, ["installation_id"] = InstallationId() });
         using var response = await Http.SendAsync(request);
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException("Key issuer rejected request (HTTP " + (int)response.StatusCode + "): " + await response.Content.ReadAsStringAsync());
+            throw new InvalidOperationException(DescribeIssuerFailure(response, reset ? "resetting a key" : "issuing a key") +
+                ": " + await response.Content.ReadAsStringAsync());
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var token = document.RootElement.GetProperty("token").GetString()!;
         var expires = document.RootElement.GetProperty("expires_at").GetInt64();
