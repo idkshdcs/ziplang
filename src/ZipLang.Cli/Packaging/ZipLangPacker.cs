@@ -14,7 +14,16 @@ internal static class ZipLangPacker
         IReadOnlyList<ManifestEntry> Entries);
 
     public static Task<string> PackAsync(string zipName, string projectName) =>
-        PackDirectoryCoreAsync(Directory.GetCurrentDirectory(), zipName, projectName, syncWebOutput: true, overwrite: true);
+        PackDirectoryCoreAsync(Directory.GetCurrentDirectory(), ValidatePackOutputName(zipName), projectName, syncWebOutput: true, overwrite: true);
+
+    internal static string ValidatePackOutputName(string name)
+    {
+        var normalized = ZipLangArchiveVerifier.ValidateEntryName(name);
+        if (normalized.Contains('/', StringComparison.Ordinal) ||
+            normalized.EndsWith("/", StringComparison.Ordinal))
+            throw new ArgumentException("The pack output name must be a single filename, not a path.", nameof(name));
+        return normalized;
+    }
 
     public static Task<string> PackDirectoryAsync(string sourceDirectory, string zipName, bool overwrite = false) =>
         PackDirectoryCoreAsync(sourceDirectory, zipName, projectName: null, syncWebOutput: false, overwrite: overwrite);
