@@ -201,4 +201,25 @@ public sealed class DoeaklandExternalRuntimeSecurityTests
                 process.Kill(entireProcessTree: true);
         }
     }
+    [Fact]
+    public void DoeaklandCliReceivesNonSecretConfigurationButNotLicenseOrAdminTokens()
+    {
+        var environment = DoeaklandExternalRuntime.BuildDoeaklandCliEnvironment(
+            new Dictionary<string, string?>
+            {
+                ["PATH"] = "/usr/bin",
+                ["PRODUCT_KEY_ISSUER_URL"] = "https://issuer.example.invalid",
+                ["DOEAKLAND_REGISTRY_PATH"] = "/workspace/registry/languages.json",
+                ["DOEAKLAND_LICENSE_TOKEN"] = "license-secret",
+                ["PRODUCT_KEY_ISSUER_ADMIN_TOKEN"] = "admin-secret",
+                ["GITHUB_TOKEN"] = "github-secret"
+            });
+
+        Assert.Equal("https://issuer.example.invalid", environment["PRODUCT_KEY_ISSUER_URL"]);
+        Assert.Equal("/workspace/registry/languages.json", environment["DOEAKLAND_REGISTRY_PATH"]);
+        Assert.DoesNotContain("DOEAKLAND_LICENSE_TOKEN", environment.Keys);
+        Assert.DoesNotContain("PRODUCT_KEY_ISSUER_ADMIN_TOKEN", environment.Keys);
+        Assert.DoesNotContain("GITHUB_TOKEN", environment.Keys);
+    }
+
 }
