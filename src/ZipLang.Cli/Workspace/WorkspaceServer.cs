@@ -203,7 +203,8 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/import" && request.HttpMethod == "POST")
             {
-                var requestBytes = await ReadBoundedBodyAsync(request.InputStream, MaxRequestBodyBytes);
+                using var bodyTimeout = new CancellationTokenSource(RequestBodyReadTimeout);
+                var requestBytes = await ReadBoundedBodyAsync(request.InputStream, MaxRequestBodyBytes, bodyTimeout.Token);
                 var body = JsonSerializer.Deserialize<ImportRequest>(requestBytes, JsonOptions);
                 if (body is null || string.IsNullOrWhiteSpace(body.Url)) { await JsonAsync(response, 400, new { error = "GitHub URL is required." }); return; }
                 if (body.Url.Length > 2048) { await JsonAsync(response, 400, new { error = "GitHub URL is too long." }); return; }
