@@ -100,11 +100,24 @@ static class ZipLangRegistry
                 if (memory.Length + read > 10 * 1024 * 1024) throw new InvalidOperationException("File vượt quá 10 MB: " + f.Path);
                 await memory.WriteAsync(buffer.AsMemory(0, read));
             }
-            var destination = LocalPath(f.File);
+            var projectRoot = Path.GetFullPath(Directory.GetCurrentDirectory());
+            var destination = ResolveSafeSyncDestination(projectRoot, f.File);
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            // Revalidate after directory creation and immediately before writing. This
+            // rejects pre-existing linked parents and linked destination files.
+            destination = ResolveSafeSyncDestination(projectRoot, f.File);
             var temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            await File.WriteAllBytesAsync(temp, memory.ToArray());
-            File.Move(temp, destination, true);
+            ZipLangPathGuard.EnsureWithinRoot(projectRoot, temp);
+            try
+            {
+                await File.WriteAllBytesAsync(temp, memory.ToArray());
+                ZipLangPathGuard.EnsureWithinRoot(projectRoot, destination);
+                File.Move(temp, destination, true);
+            }
+            finally
+            {
+                if (File.Exists(temp)) File.Delete(temp);
+            }
             Console.WriteLine("✓ " + f.File + " [" + f.Branch + "]");
         }
         Console.WriteLine("✓ Sync hoàn tất: " + m.Files.Count + " file.");
@@ -151,12 +164,11 @@ static class ZipLangRegistry
             throw new ArgumentException("Đường dẫn phải là relative path an toàn.");
         return p;
     }
-    private static string LocalPath(string relative)
+    internal static string ResolveSafeSyncDestination(string root, string relative)
     {
-        var root = Path.GetFullPath(Directory.GetCurrentDirectory());
-        var full = Path.GetFullPath(Path.Combine(root, SafeRelative(relative).Replace('/', Path.DirectorySeparatorChar)));
-        if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Path nằm ngoài project.");
-        return full;
+        var fullRoot = Path.GetFullPath(root);
+        var full = Path.Combine(fullRoot, SafeRelative(relative).Replace('/', Path.DirectorySeparatorChar));
+        return ZipLangPathGuard.EnsureWithinRoot(fullRoot, full);
     }
     private static (string Owner, string Repo) ParseRepo(string value)
     {
