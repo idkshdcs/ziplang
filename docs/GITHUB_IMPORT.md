@@ -41,3 +41,10 @@ ziplang workspace
 Then open http://127.0.0.1:4783 in your browser. You can import one repository into the workspace, browse and edit text files (up to 2 MB per file), refresh the file list, and export the saved project as a ZIP. Choose another port with `ziplang workspace --port 5001`.
 
 The workspace binds only to the loopback interface (127.0.0.1); it is intended for the local computer and is not a hosted multi-user website. The current workspace stores one project in the `ziplang-workspace` folder under the current working directory. Save changes before exporting; unsaved editor content is not included in the ZIP.
+
+
+### Archive entry validation
+
+Each entry is limited to 256 MiB, total extracted data remains limited to 1 GiB, and entries larger than 1 MiB are rejected when their compression ratio exceeds 1000:1. The importer also rejects symbolic links, Windows reparse points, special filesystem entries, traversal/invalid paths, duplicate paths, case-insensitive aliases, Unicode-normalization aliases, and file/directory path collisions.
+
+These checks reduce archive extraction risks; they do not make imported source code safe to execute. Imported projects still run with the local user's permissions when launched.
