@@ -205,6 +205,7 @@ static class PreviewServer
             catch (IOException) { }
             catch (SocketException) { }
             catch (UriFormatException) { }
+            catch (InvalidDataException) { }
             catch (OperationCanceledException) { }
         }
     }
