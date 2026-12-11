@@ -6,6 +6,11 @@ using System.Text;
 
 static class PreviewServer
 {
+    internal const int MaxConcurrentClients = 32;
+    internal const int MaxHeaderBytes = 16 * 1024;
+    internal const int MaxRequestLineBytes = 8 * 1024;
+    private static readonly SemaphoreSlim ClientGate = new(MaxConcurrentClients, MaxConcurrentClients);
+
     public static async Task RunAsync(string[] args)
     {
         var root = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "dist", "web"));
@@ -50,7 +55,16 @@ static class PreviewServer
             while (true)
             {
                 var client = await listener.AcceptTcpClientAsync();
-                _ = Task.Run(() => HandleAsync(client, root, token, localAddresses, port));
+                if (!ClientGate.Wait(0))
+                {
+                    client.Dispose();
+                    continue;
+                }
+                _ = Task.Run(async () =>
+                {
+                    try { await HandleAsync(client, root, token, localAddresses, port); }
+                    finally { ClientGate.Release(); }
+                });
             }
         }
         catch (SocketException) { }
@@ -76,11 +90,10 @@ static class PreviewServer
         {
             try
             {
-                client.ReceiveTimeout = 5000;
                 client.SendTimeout = 15000;
                 await using var stream = client.GetStream();
-                using var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, leaveOpen: true);
-                var requestLine = await reader.ReadLineAsync();
+                using var headerTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                var requestLine = await ReadBoundedLineAsync(stream, MaxRequestLineBytes, headerTimeout.Token);
                 if (string.IsNullOrWhiteSpace(requestLine)) return;
                 var parts = requestLine.Split(' ', 3);
                 if (parts.Length != 3 || !parts[2].StartsWith("HTTP/1.", StringComparison.Ordinal))
@@ -90,9 +103,16 @@ static class PreviewServer
                 }
 
                 var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var totalHeaderBytes = 0;
                 string? line;
-                while (!string.IsNullOrEmpty(line = await reader.ReadLineAsync()))
+                while (!string.IsNullOrEmpty(line = await ReadBoundedLineAsync(stream, MaxRequestLineBytes, headerTimeout.Token)))
                 {
+                    totalHeaderBytes += Encoding.ASCII.GetByteCount(line) + 2;
+                    if (totalHeaderBytes > MaxHeaderBytes)
+                    {
+                        await RespondAsync(stream, 431, "Request Header Fields Too Large", "text/plain; charset=utf-8", "Headers too large");
+                        return;
+                    }
                     var colon = line.IndexOf(':');
                     if (colon > 0) headers[line[..colon].Trim()] = line[(colon + 1)..].Trim();
                 }
@@ -181,7 +201,29 @@ static class PreviewServer
             catch (IOException) { }
             catch (SocketException) { }
             catch (UriFormatException) { }
+            catch (OperationCanceledException) { }
         }
+    }
+
+    internal static async Task<string?> ReadBoundedLineAsync(Stream stream, int maximumBytes, CancellationToken cancellationToken)
+    {
+        if (maximumBytes <= 0) throw new ArgumentOutOfRangeException(nameof(maximumBytes));
+        using var buffer = new MemoryStream();
+        var oneByte = new byte[1];
+        while (true)
+        {
+            var read = await stream.ReadAsync(oneByte.AsMemory(0, 1), cancellationToken);
+            if (read == 0)
+            {
+                if (buffer.Length == 0) return null;
+                break;
+            }
+            if (oneByte[0] == (byte)'\\n') break;
+            if (buffer.Length >= maximumBytes)
+                throw new InvalidDataException("HTTP request line/header exceeds the configured limit.");
+            if (oneByte[0] != (byte)'\\r') buffer.WriteByte(oneByte[0]);
+        }
+        return Encoding.ASCII.GetString(buffer.GetBuffer(), 0, checked((int)buffer.Length));
     }
 
     private static bool IsSafeFilePath(string root, string full)
