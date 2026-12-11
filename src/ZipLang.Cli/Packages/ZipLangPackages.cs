@@ -313,8 +313,24 @@ static class ZipLangPackages
             throw new ArgumentException("URL package cần dạng https://github.com/owner/repository hoặc /tree/branch.");
     }
 
+    internal static void EnsureManifestLocationSafe(string root, string manifest)
+    {
+        var fullRoot = Path.GetFullPath(root);
+        var fullManifest = Path.GetFullPath(manifest);
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        if (!string.Equals(Path.GetDirectoryName(fullManifest), fullRoot, comparison))
+            throw new InvalidOperationException("Package manifest must be a direct child of the project .ziplang directory.");
+
+        // Reject a linked .ziplang directory or linked manifest before reading,
+        // creating temporary files, or atomically replacing the manifest.
+        _ = ZipLangPathGuard.EnsureWithinRoot(fullRoot, fullManifest);
+    }
+
     private static async Task<PackageManifest> ReadAsync()
     {
+        EnsureManifestLocationSafe(Root, Manifest);
         if (!File.Exists(Manifest)) return new PackageManifest();
         await using var stream = File.OpenRead(Manifest);
         var manifest = await JsonSerializer.DeserializeAsync<PackageManifest>(stream, JsonOptions)
@@ -326,7 +342,9 @@ static class ZipLangPackages
 
     private static async Task WriteAsync(PackageManifest manifest)
     {
+        EnsureManifestLocationSafe(Root, Manifest);
         Directory.CreateDirectory(Root);
+        EnsureManifestLocationSafe(Root, Manifest);
         var temp = Manifest + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
