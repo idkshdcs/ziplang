@@ -7,6 +7,8 @@ static class GitHubImporter
     private static readonly HttpClient Http = CreateClient();
     private const long MaxArchiveBytes = 250L * 1024 * 1024;
     private const long MaxExpandedBytes = 1024L * 1024 * 1024;
+    private const long MaxEntryBytes = 256L * 1024 * 1024;
+    private const double MaxCompressionRatio = 1000;
     private const int MaxEntries = 20_000;
 
     // ZIP paths collide case-insensitively on Windows, but Linux permits distinct casing.
@@ -77,40 +79,64 @@ static class GitHubImporter
 
             long expanded = 0;
             var extractionBuffer = new byte[81920];
-            var seenPaths = new HashSet<string>(PathComparer);
             var prefix = archive.Entries.Select(e => e.FullName.Split('/')[0]).FirstOrDefault() + "/";
-            foreach (var entry in archive.Entries)
-            {
-                var rawName = entry.FullName.Replace('\\', '/');
-                var relative = rawName.StartsWith(prefix, StringComparison.Ordinal)
-                    ? rawName[prefix.Length..] : rawName;
-                if (string.IsNullOrEmpty(relative)) continue;
-                if (relative.StartsWith('/') || relative.Contains(':') || relative.Split('/').Any(part => part is "." or ".." || part.Length == 0 && !relative.EndsWith('/')))
-                    throw new InvalidDataException("Archive chứa tên entry không an toàn.");
-                // Unix file type bits: 0120000 denotes a symbolic link.
-                var unixMode = (entry.ExternalAttributes >> 16) & 0xF000;
-                if (unixMode == 0xA000)
-                    throw new InvalidDataException("Không chấp nhận symbolic link trong ZIP import.");
-                var normalized = relative.TrimEnd('/');
-                if (!seenPaths.Add(normalized))
-                    throw new InvalidDataException("Archive chứa entry trùng đường dẫn: " + normalized);
-                var fullPath = Path.GetFullPath(Path.Combine(target, normalized.Replace('/', Path.DirectorySeparatorChar)));
-                if (!fullPath.StartsWith(target + Path.DirectorySeparatorChar, PathComparison)
-                    && !string.Equals(fullPath, target, PathComparison))
-                    throw new InvalidDataException("Archive chứa đường dẫn không an toàn.");
+            var archiveEntries = archive.Entries
+                .Select(entry =>
+                {
+                    var rawName = entry.FullName.Replace('\\\\', '/');
+                    var relative = rawName.StartsWith(prefix, StringComparison.Ordinal)
+                        ? rawName[prefix.Length..] : rawName;
+                    return (Entry: entry, Relative: relative);
+                })
+                .Where(item => !string.IsNullOrEmpty(item.Relative))
+                .ToArray();
+            var normalizedNames = ValidateArchiveEntrySet(archiveEntries.Select(item =>
+                (item.Relative, item.Entry.ExternalAttributes, item.Entry.Name.Length == 0)));
 
-                if (entry.Name.Length == 0) { Directory.CreateDirectory(fullPath); continue; }
-                Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+            for (var index = 0; index < archiveEntries.Length; index++)
+            {
+                var entry = archiveEntries[index].Entry;
+                var normalized = normalizedNames[index];
+                var logicalName = normalized.TrimEnd('/');
+                var fullPath = Path.GetFullPath(Path.Combine(target,
+                    logicalName.Replace('/', Path.DirectorySeparatorChar)));
+                ZipLangPathGuard.EnsureWithinRoot(target, fullPath);
+
+                if (entry.Length > MaxEntryBytes)
+                    throw new InvalidOperationException("Một file trong ZIP vượt quá giới hạn 256 MiB.");
+                if (entry.Length > 1024 * 1024 && entry.CompressedLength > 0 &&
+                    (double)entry.Length / entry.CompressedLength > MaxCompressionRatio)
+                    throw new InvalidDataException("ZIP entry vượt quá tỷ lệ nén tối đa 1000:1.");
+                if (entry.CompressedLength == 0 && entry.Length > 0)
+                    throw new InvalidDataException("ZIP entry có kích thước nén không hợp lệ.");
+
+                if (entry.Name.Length == 0)
+                {
+                    Directory.CreateDirectory(fullPath);
+                    ZipLangPathGuard.EnsureWithinRoot(target, fullPath);
+                    continue;
+                }
+
+                var parent = Path.GetDirectoryName(fullPath)!;
+                ZipLangPathGuard.EnsureWithinRoot(target, parent);
+                Directory.CreateDirectory(parent);
+                ZipLangPathGuard.EnsureWithinRoot(target, fullPath);
                 await using var source = entry.Open();
                 await using var dest = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                long entryExpanded = 0;
                 int read;
                 while ((read = await source.ReadAsync(extractionBuffer)) > 0)
                 {
-                    expanded += read;
+                    entryExpanded = checked(entryExpanded + read);
+                    expanded = checked(expanded + read);
+                    if (entryExpanded > MaxEntryBytes)
+                        throw new InvalidOperationException("Một file trong ZIP vượt quá giới hạn giải nén 256 MiB.");
                     if (expanded > MaxExpandedBytes)
                         throw new InvalidOperationException("Dung lượng giải nén thực tế vượt quá giới hạn 1 GB.");
                     await dest.WriteAsync(extractionBuffer.AsMemory(0, read));
                 }
+                if (entryExpanded != entry.Length)
+                    throw new InvalidDataException("Kích thước giải nén không khớp metadata của ZIP entry.");
             }
             if (extractTemplate)
             {
@@ -157,6 +183,60 @@ static class GitHubImporter
         Console.WriteLine($"  Folder: {target}");
         if (extractTemplate) Console.WriteLine("  Template: extracted to project root.");
         Console.WriteLine("  Public repository: không cần GitHub account hoặc token.");
+    }
+
+    internal static string[] ValidateArchiveEntrySet(
+        IEnumerable<(string Name, int ExternalAttributes, bool IsDirectory)> entries)
+    {
+        var normalizedNames = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var descendants = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (name, externalAttributes, isDirectoryEntry) in entries)
+        {
+            var normalized = ZipLangArchiveVerifier.ValidateEntryName(name);
+            var unixMode = (externalAttributes >> 16) & 0xF000;
+            if (unixMode == 0xA000 ||
+                (externalAttributes & (int)FileAttributes.ReparsePoint) != 0 ||
+                (unixMode != 0 && unixMode is not (0x8000 or 0x4000)))
+                throw new InvalidDataException("ZIP import không chấp nhận symbolic link, reparse point hoặc special filesystem entry.");
+
+            var isDirectory = isDirectoryEntry || normalized.EndsWith("/", StringComparison.Ordinal);
+            var logicalName = normalized.TrimEnd('/');
+            if (logicalName.Length == 0 || !seen.Add(logicalName))
+                throw new InvalidDataException("Archive chứa entry rỗng hoặc trùng đường dẫn.");
+
+            var segments = logicalName.Split('/');
+            for (var index = 1; index < segments.Length; index++)
+            {
+                var parent = string.Join("/", segments[..index]);
+                if (files.Contains(parent))
+                    throw new InvalidDataException("Archive chứa file cha của một entry khác.");
+            }
+
+            if (isDirectory)
+            {
+                if (files.Contains(logicalName))
+                    throw new InvalidDataException("Archive khai báo cùng một đường dẫn vừa là file vừa là thư mục.");
+                directories.Add(logicalName);
+                normalized = logicalName + "/";
+            }
+            else
+            {
+                if (directories.Contains(logicalName) || descendants.Contains(logicalName))
+                    throw new InvalidDataException("Archive có xung đột file/thư mục.");
+                files.Add(logicalName);
+                normalized = logicalName;
+            }
+
+            for (var index = 1; index < segments.Length; index++)
+                descendants.Add(string.Join("/", segments[..index]));
+            normalizedNames.Add(normalized);
+        }
+
+        return normalizedNames.ToArray();
     }
 
     private static StringComparison PathComparison => OperatingSystem.IsWindows()
