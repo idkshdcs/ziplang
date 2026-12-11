@@ -15,6 +15,17 @@ public sealed class WorkspaceServerTests
     }
 
     [Fact]
+    public async Task BoundedBodyReaderHonorsReadDeadlineCancellation()
+    {
+        using var input = new MemoryStream(new byte[] { 1, 2, 3 });
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAsync<WorkspaceServer.RequestBodyTimeoutException>(
+            () => WorkspaceServer.ReadBoundedBodyAsync(input, 128, cancellation.Token));
+    }
+
+    [Fact]
     public async Task BoundedBodyReaderRejectsOversizedStreamingBody()
     {
         // A stream without Content-Length models chunked/unknown-length input.
