@@ -60,7 +60,7 @@ internal static class DoeaklandExternalRuntime
             throw new InvalidOperationException($"{language} code snippets are limited to {adapter.MaxSourceBytes / 1024} KiB.");
         cancellationToken.ThrowIfCancellationRequested();
         var tempRoot = Path.Combine(Path.GetTempPath(), "ziplang-" + language + "-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempRoot);
+        CreatePrivateTempDirectory(tempRoot);
         try
         {
             var sourcePath = Path.Combine(tempRoot, language switch
@@ -128,6 +128,22 @@ internal static class DoeaklandExternalRuntime
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
+    }
+
+    internal static void CreatePrivateTempDirectory(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(path);
+            return;
+        }
+
+        // Source files for Java/C/C++/Go are written beneath this directory.
+        // Restrict traversal to the current user so other local accounts cannot
+        // read source while an adapter is compiling or executing it.
+        Directory.CreateDirectory(
+            path,
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     private sealed record ProcessResult(int ExitCode, string Stdout, string Stderr);
