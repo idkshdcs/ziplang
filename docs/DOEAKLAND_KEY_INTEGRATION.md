@@ -62,3 +62,10 @@ Offline mode is not implemented. The online issuer checks product scope, machine
 ## Production status
 
 The client code, issuer API source, Cloudflare Worker, D1 schema, and automated issuer tests are in the repositories. The live service is still pending account-owner deployment and secret provisioning. Do not describe the entitlement system as production-live until the Worker is deployed and issue/verify/reset flows have been tested against that live endpoint.
+
+
+## Rate-limit and issuer-unavailable responses
+
+The issuer applies server-side rate limits to issue/reset, verification, and public-key requests. A client receiving HTTP `429` must wait for the `Retry-After` interval (60 seconds if the header is absent) before retrying. A 429 is temporary throttling; it does **not** mean the key is invalid or revoked.
+
+HTTP `503` means the issuer is unavailable or a required server-side rate-limit binding is missing. Protected operations remain fail-closed, but the client reports this as an issuer availability/configuration problem rather than mislabeling the key as invalid. No offline entitlement mode is introduced.
