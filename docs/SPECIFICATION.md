@@ -30,6 +30,8 @@ The current implementation does not define Python-compatible escaping, interpola
 | Form | Meaning | Current behavior |
 |---|---|---|
 | `namezip = "Name"` | Set output ZIP base name | Used by build/pack flow |
+
+`namezip` is a filename, not a filesystem path. The `pack` command rejects path separators, traversal, drive/ADS syntax, and non-portable names; use the explicit `zip` command when selecting a separate output path.
 | `createfolder "path"` | Create a directory | Resolved under project root |
 | `createfile "path"` | Create an empty file | Parent directories are created |
 | `addfile "path" = "content"` | Create or replace a file | Writes UTF-8 without BOM |
