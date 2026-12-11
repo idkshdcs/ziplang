@@ -66,8 +66,8 @@ public sealed class GitHubImporterTests
 
         Assert.Throws<InvalidDataException>(() =>
             GitHubImporter.ValidateArchiveEntrySet(new[] {
-                ("caf\\u00e9.txt", 0, false),
-                ("cafe\\u0301.txt", 0, false)
+                ("caf\u00e9.txt", 0, false),
+                ("cafe\u0301.txt", 0, false)
             }));
     }
 
