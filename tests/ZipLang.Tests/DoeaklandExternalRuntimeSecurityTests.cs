@@ -58,6 +58,7 @@ public sealed class DoeaklandExternalRuntimeSecurityTests
                 ["JAVA_HOME"] = "/opt/java",
                 ["GOPATH"] = "/home/test/go",
                 ["SDKROOT"] = "/sdk",
+                ["DOTNET_ROOT"] = "/opt/dotnet",
                 ["LD_PRELOAD"] = "/tmp/evil.so",
                 ["DYLD_INSERT_LIBRARIES"] = "/tmp/evil.dylib",
                 ["BASH_ENV"] = "/tmp/evil.sh",
@@ -72,6 +73,7 @@ public sealed class DoeaklandExternalRuntimeSecurityTests
         Assert.Equal("/opt/java", filtered["JAVA_HOME"]);
         Assert.Equal("/home/test/go", filtered["GOPATH"]);
         Assert.Equal("/sdk", filtered["SDKROOT"]);
+        Assert.Equal("/opt/dotnet", filtered["DOTNET_ROOT"]);
         Assert.DoesNotContain("LD_PRELOAD", filtered.Keys);
         Assert.DoesNotContain("DYLD_INSERT_LIBRARIES", filtered.Keys);
         Assert.DoesNotContain("BASH_ENV", filtered.Keys);
