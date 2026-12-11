@@ -8,6 +8,9 @@ static class WorkspaceServer
     private static readonly string Root = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "ziplang-workspace"));
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly SemaphoreSlim MutationGate = new(1, 1);
+    private static readonly SemaphoreSlim RequestGate = new(32, 32);
+    private const int MaxRequestBodyBytes = 8 * 1024 * 1024;
+    private static readonly TimeSpan RequestBodyReadTimeout = TimeSpan.FromSeconds(15);
     private static readonly Lazy<string> WorkspacePage = new(() => ZipLangIcons.ApplyToWorkspace(WorkspaceAssets.Html), LazyThreadSafetyMode.ExecutionAndPublication);
 
     public static async Task RunAsync(string[] args)
@@ -29,8 +32,23 @@ static class WorkspaceServer
         {
             while (listener.IsListening)
             {
-                var context = await listener.GetContextAsync();
-                _ = Task.Run(() => HandleAsync(context, port));
+                await RequestGate.WaitAsync();
+                HttpListenerContext context;
+                try
+                {
+                    context = await listener.GetContextAsync();
+                }
+                catch
+                {
+                    RequestGate.Release();
+                    throw;
+                }
+
+                _ = Task.Run(async () =>
+                {
+                    try { await HandleAsync(context, port); }
+                    finally { RequestGate.Release(); }
+                });
             }
         }
         catch (HttpListenerException) { }
@@ -72,7 +90,7 @@ static class WorkspaceServer
                 return;
             }
 
-            if (request.ContentLength64 > 2 * 1024 * 1024 + 64 * 1024)
+            if (request.ContentLength64 > MaxRequestBodyBytes)
             {
                 await JsonAsync(response, 413, new { error = "Request body is too large." });
                 return;
@@ -165,8 +183,11 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/file" && request.HttpMethod == "PUT")
             {
-                var body = await JsonSerializer.DeserializeAsync<SaveRequest>(request.InputStream, JsonOptions);
+                using var bodyTimeout = new CancellationTokenSource(RequestBodyReadTimeout);
+                var requestBytes = await ReadBoundedBodyAsync(request.InputStream, MaxRequestBodyBytes, bodyTimeout.Token);
+                var body = JsonSerializer.Deserialize<SaveRequest>(requestBytes, JsonOptions);
                 if (body is null || string.IsNullOrWhiteSpace(body.Path)) { await JsonAsync(response, 400, new { error = "Path is required." }); return; }
+                if (body.Path.Length > 4096) { await JsonAsync(response, 400, new { error = "Path is too long." }); return; }
                 if (body.Content.Length > 2 * 1024 * 1024) { await JsonAsync(response, 413, new { error = "File exceeds 2 MB." }); return; }
                 await MutationGate.WaitAsync();
                 try
@@ -182,8 +203,11 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/import" && request.HttpMethod == "POST")
             {
-                var body = await JsonSerializer.DeserializeAsync<ImportRequest>(request.InputStream, JsonOptions);
+                using var bodyTimeout = new CancellationTokenSource(RequestBodyReadTimeout);
+                var requestBytes = await ReadBoundedBodyAsync(request.InputStream, MaxRequestBodyBytes, bodyTimeout.Token);
+                var body = JsonSerializer.Deserialize<ImportRequest>(requestBytes, JsonOptions);
                 if (body is null || string.IsNullOrWhiteSpace(body.Url)) { await JsonAsync(response, 400, new { error = "GitHub URL is required." }); return; }
+                if (body.Url.Length > 2048) { await JsonAsync(response, 400, new { error = "GitHub URL is too long." }); return; }
                 await MutationGate.WaitAsync();
                 try
                 {
@@ -222,11 +246,52 @@ static class WorkspaceServer
 
             await JsonAsync(response, 404, new { error = "Not found." });
         }
+        catch (RequestBodyTooLargeException ex)
+        {
+            try { await JsonAsync(context.Response, 413, new { error = ex.Message }); }
+            catch { context.Response.Abort(); }
+        }
+        catch (RequestBodyTimeoutException ex)
+        {
+            try { await JsonAsync(context.Response, 408, new { error = ex.Message }); }
+            catch { context.Response.Abort(); }
+        }
         catch (Exception ex)
         {
             try { await JsonAsync(context.Response, 400, new { error = ex.Message }); }
             catch { context.Response.Abort(); }
         }
+    }
+
+    internal sealed class RequestBodyTooLargeException : Exception
+    {
+        public RequestBodyTooLargeException(string message) : base(message) { }
+    }
+
+    internal sealed class RequestBodyTimeoutException : Exception
+    {
+        public RequestBodyTimeoutException(string message, Exception inner) : base(message, inner) { }
+    }
+
+    internal static async Task<byte[]> ReadBoundedBodyAsync(Stream input, int maximumBytes, CancellationToken cancellationToken = default)
+    {
+        using var output = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        try
+        {
+            while ((read = await input.ReadAsync(buffer.AsMemory(), cancellationToken)) > 0)
+            {
+                if (output.Length + read > maximumBytes)
+                    throw new RequestBodyTooLargeException($"Request body exceeds the {maximumBytes}-byte limit.");
+                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            }
+        }
+        catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new RequestBodyTimeoutException("Request body was not received within 15 seconds.", ex);
+        }
+        return output.ToArray();
     }
 
     private static string SafePath(string? relative)
