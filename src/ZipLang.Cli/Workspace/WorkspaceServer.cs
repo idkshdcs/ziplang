@@ -281,8 +281,8 @@ static class WorkspaceServer
         {
             while ((read = await input.ReadAsync(buffer.AsMemory(), cancellationToken)) > 0)
             {
-            if (output.Length + read > maximumBytes)
-                throw new RequestBodyTooLargeException($"Request body exceeds the {maximumBytes}-byte limit.");
+                if (output.Length + read > maximumBytes)
+                    throw new RequestBodyTooLargeException($"Request body exceeds the {maximumBytes}-byte limit.");
                 await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             }
         }
