@@ -48,6 +48,8 @@ internal static class ZipLangPacker
         var tempZip = Path.Combine(targetDirectory, $".{Path.GetFileName(zipPath)}.{Guid.NewGuid():N}.tmp.zip");
         var webOut = syncWebOutput ? Path.Combine(root, "dist", "web") : null;
         var webZipPath = webOut is null ? null : Path.GetFullPath(Path.Combine(webOut, Path.GetFileName(zipPath)));
+        if (webOut is not null)
+            _ = ValidateWebOutputPaths(root, webOut, webZipPath);
 
         try
         {
@@ -91,15 +93,15 @@ internal static class ZipLangPacker
 
             if (webOut is not null && Directory.Exists(webOut))
             {
-                if (webZipPath is not null && !webZipPath.Equals(zipPath, PathComparison))
-                    File.Copy(zipPath, webZipPath, true);
+                var safePaths = ValidateWebOutputPaths(root, webOut, webZipPath);
+                if (safePaths.WebZipPath is not null && !safePaths.WebZipPath.Equals(zipPath, PathComparison))
+                    File.Copy(zipPath, safePaths.WebZipPath, true);
 
-                var indexPath = Path.Combine(webOut, "index.html");
-                if (File.Exists(indexPath))
+                if (File.Exists(safePaths.IndexPath))
                 {
-                    var html = await File.ReadAllTextAsync(indexPath);
+                    var html = await File.ReadAllTextAsync(safePaths.IndexPath);
                     html = html.Replace(projectName + ".zip", Path.GetFileName(zipPath), StringComparison.Ordinal);
-                    await File.WriteAllTextAsync(indexPath, html, new UTF8Encoding(false));
+                    await File.WriteAllTextAsync(safePaths.IndexPath, html, new UTF8Encoding(false));
                 }
             }
 
@@ -111,6 +113,18 @@ internal static class ZipLangPacker
             if (File.Exists(tempZip))
                 File.Delete(tempZip);
         }
+    }
+
+    internal static (string WebOut, string? WebZipPath, string IndexPath) ValidateWebOutputPaths(
+        string root, string webOut, string? webZipPath)
+    {
+        var safeWebOut = ZipLangPathGuard.EnsureWithinRoot(root, webOut);
+        var safeWebZipPath = webZipPath is null
+            ? null
+            : ZipLangPathGuard.EnsureWithinRoot(root, webZipPath);
+        var safeIndexPath = ZipLangPathGuard.EnsureWithinRoot(
+            root, Path.Combine(safeWebOut, "index.html"));
+        return (safeWebOut, safeWebZipPath, safeIndexPath);
     }
 
     private static async Task<ManifestEntry> AddFileWithHashAsync(
