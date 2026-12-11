@@ -268,6 +268,23 @@ internal static class DoeaklandExternalRuntime
         return filtered;
     }
 
+    internal static Dictionary<string, string> BuildDoeaklandCliEnvironment(
+        IEnumerable<KeyValuePair<string, string?>> variables)
+    {
+        var source = variables.ToArray();
+        var environment = FilterRuntimeEnvironment(source);
+        var comparer = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        foreach (var key in new[] { "PRODUCT_KEY_ISSUER_URL", "DOEAKLAND_REGISTRY_PATH" })
+        {
+            var value = source.FirstOrDefault(pair => pair.Key.Equals(key, comparer)).Value;
+            if (!string.IsNullOrWhiteSpace(value))
+                environment[key] = value;
+        }
+
+        return environment;
+    }
+
     private static async Task<string> ReadBoundedAsync(StreamReader reader, CancellationToken token, int maximumBytes)
     {
         var builder = new StringBuilder();
