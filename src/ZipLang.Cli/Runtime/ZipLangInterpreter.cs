@@ -170,7 +170,9 @@ sealed class ZipLangInterpreter
 
     async Task WriteWebAsync(string folder)
     {
+        folder = ZipLangPathGuard.EnsureWithinRoot(_root, folder);
         Directory.CreateDirectory(folder);
+        folder = ZipLangPathGuard.EnsureWithinRoot(_root, folder);
         var body = new StringBuilder();
         foreach (var n in _nodes)
         {
@@ -185,7 +187,8 @@ sealed class ZipLangInterpreter
         </style></head><body><main class="app">{{{{body}}}}</main><script>document.querySelectorAll('button[data-action]').forEach(b=>b.addEventListener('click',()=>{const action=b.dataset.action;if(action==='downloadzip'){const a=document.createElement('a');a.href='{{{{E(_nameZip)}}}}.zip';a.download='{{{{E(_nameZip)}}}}.zip';a.click();}else if(action==='alert'){alert(b.dataset.message||'ZipLang action');}else if(action==='openurl'&&b.dataset.url){window.open(b.dataset.url,'_blank','noopener');}}));</script></body></html>
         """;
         EnsureSourceUnchanged();
-        await File.WriteAllTextAsync(Path.Combine(folder, "index.html"), html, new UTF8Encoding(false));
+        var indexPath = ZipLangPathGuard.EnsureWithinRoot(_root, Path.Combine(folder, "index.html"));
+        await File.WriteAllTextAsync(indexPath, html, new UTF8Encoding(false));
         EnsureSourceUnchanged();
     }
 
@@ -220,18 +223,24 @@ sealed class ZipLangInterpreter
     async Task WriteDesktopAsync(string folder)
     {
         EnsureSourceUnchanged();
+        folder = ZipLangPathGuard.EnsureWithinRoot(_root, folder);
         Directory.CreateDirectory(folder);
+        folder = ZipLangPathGuard.EnsureWithinRoot(_root, folder);
+        string SafeOutput(string name) => ZipLangPathGuard.EnsureWithinRoot(_root, Path.Combine(folder, name));
         var project = """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><Nullable>enable</Nullable></PropertyGroup><ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" /><Content Include="web\index.html" CopyToOutputDirectory="PreserveNewest" /></ItemGroup></Project>""";
-        await File.WriteAllTextAsync(Path.Combine(folder, "ZipLangDesktop.csproj"), project);
+        await File.WriteAllTextAsync(SafeOutput("ZipLangDesktop.csproj"), project);
         EnsureSourceUnchanged();
-        await File.WriteAllTextAsync(Path.Combine(folder, "App.xaml"), "<Application x:Class=\"ZipLangDesktop.App\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"><Application.StartupUri>MainWindow.xaml</Application.StartupUri></Application>");
-        await File.WriteAllTextAsync(Path.Combine(folder, "App.xaml.cs"), "namespace ZipLangDesktop; public partial class App : System.Windows.Application { }");
-        await File.WriteAllTextAsync(Path.Combine(folder, "MainWindow.xaml"), "<Window x:Class=\"ZipLangDesktop.MainWindow\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" xmlns:wv2=\"clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf\" Title=\"ZipLang App\" Width=\"1000\" Height=\"720\"><Grid><wv2:WebView2 x:Name=\"Browser\" /></Grid></Window>");
-        Directory.CreateDirectory(Path.Combine(folder, "web"));
-        var webIndex = Path.Combine(_root, "dist", "web", "index.html");
-        if (File.Exists(webIndex)) File.Copy(webIndex, Path.Combine(folder, "web", "index.html"), true);
-        await File.WriteAllTextAsync(Path.Combine(folder, "MainWindow.xaml.cs"), "using System; using System.IO; using System.Windows; namespace ZipLangDesktop; public partial class MainWindow : Window { public MainWindow(){ InitializeComponent(); Loaded += async (_,__) => { var p=Path.Combine(AppContext.BaseDirectory, \"web\", \"index.html\"); if(File.Exists(p)){ await Browser.EnsureCoreWebView2Async(); Browser.Source=new Uri(p); } }; } }");
-        await File.WriteAllTextAsync(Path.Combine(folder, "README.md"), "# ZipLang Desktop output\nBuild on Windows 10/11 with .NET 10 SDK: `dotnet build -c Release`. Requires WebView2 Runtime. Copy `dist/web` next to the desktop output as documented in the root README.\n");
+        await File.WriteAllTextAsync(SafeOutput("App.xaml"), "<Application x:Class=\"ZipLangDesktop.App\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"><Application.StartupUri>MainWindow.xaml</Application.StartupUri></Application>");
+        await File.WriteAllTextAsync(SafeOutput("App.xaml.cs"), "namespace ZipLangDesktop; public partial class App : System.Windows.Application { }");
+        await File.WriteAllTextAsync(SafeOutput("MainWindow.xaml"), "<Window x:Class=\"ZipLangDesktop.MainWindow\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" xmlns:wv2=\"clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf\" Title=\"ZipLang App\" Width=\"1000\" Height=\"720\"><Grid><wv2:WebView2 x:Name=\"Browser\" /></Grid></Window>");
+        var webFolder = ZipLangPathGuard.EnsureWithinRoot(_root, Path.Combine(folder, "web"));
+        Directory.CreateDirectory(webFolder);
+        webFolder = ZipLangPathGuard.EnsureWithinRoot(_root, webFolder);
+        var webIndex = ZipLangPathGuard.EnsureWithinRoot(_root, Path.Combine(_root, "dist", "web", "index.html"));
+        var desktopWebIndex = ZipLangPathGuard.EnsureWithinRoot(_root, Path.Combine(webFolder, "index.html"));
+        if (File.Exists(webIndex)) File.Copy(webIndex, desktopWebIndex, true);
+        await File.WriteAllTextAsync(SafeOutput("MainWindow.xaml.cs"), "using System; using System.IO; using System.Windows; namespace ZipLangDesktop; public partial class MainWindow : Window { public MainWindow(){ InitializeComponent(); Loaded += async (_,__) => { var p=Path.Combine(AppContext.BaseDirectory, \"web\", \"index.html\"); if(File.Exists(p)){ await Browser.EnsureCoreWebView2Async(); Browser.Source=new Uri(p); } }; } }");
+        await File.WriteAllTextAsync(SafeOutput("README.md"), "# ZipLang Desktop output\nBuild on Windows 10/11 with .NET 10 SDK: `dotnet build -c Release`. Requires WebView2 Runtime. Copy `dist/web` next to the desktop output as documented in the root README.\n");
         EnsureSourceUnchanged();
     }
 }
