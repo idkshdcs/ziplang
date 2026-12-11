@@ -211,6 +211,8 @@ public sealed class DoeaklandExternalRuntimeSecurityTests
             {
                 ["PATH"] = "/usr/bin",
                 ["PRODUCT_KEY_ISSUER_URL"] = "https://issuer.example.invalid",
+                ["DOEAKLAND_LICENSE_ISSUER_URL"] = "https://license-issuer.example.invalid",
+                ["DOEAKLAND_LICENSE_PUBLIC_KEY"] = "public-verification-key",
                 ["DOEAKLAND_REGISTRY_PATH"] = "/workspace/registry/languages.json",
                 ["DOEAKLAND_LICENSE_TOKEN"] = "license-secret",
                 ["PRODUCT_KEY_ISSUER_ADMIN_TOKEN"] = "admin-secret",
@@ -218,6 +220,8 @@ public sealed class DoeaklandExternalRuntimeSecurityTests
             });
 
         Assert.Equal("https://issuer.example.invalid", environment["PRODUCT_KEY_ISSUER_URL"]);
+        Assert.Equal("https://license-issuer.example.invalid", environment["DOEAKLAND_LICENSE_ISSUER_URL"]);
+        Assert.Equal("public-verification-key", environment["DOEAKLAND_LICENSE_PUBLIC_KEY"]);
         Assert.Equal("/workspace/registry/languages.json", environment["DOEAKLAND_REGISTRY_PATH"]);
         Assert.DoesNotContain("DOEAKLAND_LICENSE_TOKEN", environment.Keys);
         Assert.DoesNotContain("PRODUCT_KEY_ISSUER_ADMIN_TOKEN", environment.Keys);
