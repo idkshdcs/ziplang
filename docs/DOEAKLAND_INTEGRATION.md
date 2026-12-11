@@ -90,3 +90,8 @@ ZipLang's existing calcutol:<language>(...) path remains the no-Doeakland-key co
 Batch and PowerShell are host-process execution, not a sandbox. Batch is Windows-only; PowerShell requires an installed PowerShell host. Both inherit the user's OS permissions.
 
 See the [Doeakland language specification](https://github.com/idkshdcs/doeakland/blob/main/docs/DOEAKLAND_LANGUAGE.md) and [monthly key contract](https://github.com/idkshdcs/doeakland/blob/main/docs/KEY_SYSTEM.md). The first interpreter subset is shipped on Doeakland main; the complete language roadmap and production key issuer are not yet shipped.
+
+
+### Temporary source-file permissions
+
+Local adapters that compile from temporary source files create a per-execution directory under the OS temporary directory. On Unix-like systems, that directory is created with mode `0700` so other local accounts cannot traverse it or read source files while the adapter runs. On Windows, the directory uses the current user's temporary-directory ACLs. This protects temporary source confidentiality from other local accounts; it is not encryption and does not sandbox code from the current user.
