@@ -224,9 +224,10 @@ static class PreviewServer
                 break;
             }
             if (oneByte[0] == (byte)'\n') break;
+            if (oneByte[0] == (byte)'\r') continue;
             if (buffer.Length >= maximumBytes)
                 throw new InvalidDataException("HTTP request line/header exceeds the configured limit.");
-            if (oneByte[0] != (byte)'\r') buffer.WriteByte(oneByte[0]);
+            buffer.WriteByte(oneByte[0]);
         }
         return Encoding.ASCII.GetString(buffer.GetBuffer(), 0, checked((int)buffer.Length));
     }
