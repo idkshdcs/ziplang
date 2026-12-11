@@ -135,4 +135,71 @@ public sealed class DoeaklandExternalRuntimeSecurityTests
         Assert.DoesNotContain("PYTHONSTARTUP", environment.Keys);
         Assert.DoesNotContain("PYTHONINSPECT", environment.Keys);
     }
+    [Fact]
+    public void LaunchedChildProcessCannotReadParentCredentialVariables()
+    {
+        var inherited = Environment.GetEnvironmentVariables()
+            .Cast<System.Collections.DictionaryEntry>()
+            .ToDictionary(
+                entry => Convert.ToString(entry.Key)!,
+                entry => Convert.ToString(entry.Value),
+                OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        inherited["GITHUB_TOKEN"] = "ziplang-integration-test-secret";
+        inherited["AWS_SECRET_ACCESS_KEY"] = "ziplang-aws-test-secret";
+
+        var environment = DoeaklandExternalRuntime.BuildRuntimeEnvironment(
+            "security-probe",
+            inherited.Select(pair => new KeyValuePair<string, string?>(pair.Key, pair.Value)));
+
+        var startInfo = new System.Diagnostics.ProcessStartInfo
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        if (OperatingSystem.IsWindows())
+        {
+            startInfo.FileName = Environment.GetEnvironmentVariable("COMSPEC")
+                ?? System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.System),
+                    "cmd.exe");
+            startInfo.ArgumentList.Add("/d");
+            startInfo.ArgumentList.Add("/c");
+            startInfo.ArgumentList.Add("if defined GITHUB_TOKEN (echo LEAKED) else (echo CLEAN)");
+        }
+        else
+        {
+            startInfo.FileName = "/bin/sh";
+            startInfo.ArgumentList.Add("-c");
+            startInfo.ArgumentList.Add(
+                "if [ \"${GITHUB_TOKEN+x}\" = x ]; then printf LEAKED; else printf CLEAN; fi");
+        }
+
+        startInfo.Environment.Clear();
+        foreach (var pair in environment)
+            startInfo.Environment[pair.Key] = pair.Value;
+
+        using var process = System.Diagnostics.Process.Start(startInfo);
+        Assert.NotNull(process);
+
+        try
+        {
+            var outputTask = process!.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            Assert.True(process.WaitForExit(5000), "The environment probe child process timed out.");
+            var output = outputTask.GetAwaiter().GetResult().Trim();
+            var error = errorTask.GetAwaiter().GetResult();
+
+            Assert.True(process.ExitCode == 0, $"Child process failed: {error}");
+            Assert.Equal("CLEAN", output);
+        }
+        finally
+        {
+            if (!process!.HasExited)
+                process.Kill(entireProcessTree: true);
+        }
+    }
+
 }
