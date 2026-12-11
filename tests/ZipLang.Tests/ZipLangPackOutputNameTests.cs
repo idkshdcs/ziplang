@@ -14,7 +14,9 @@ public sealed class ZipLangPackOutputNameTests
     [InlineData("name ")]
     public void RejectsPathTraversalAndNonPortablePackNames(string name)
     {
-        Assert.ThrowsAny<Exception>(() => ZipLangPacker.ValidatePackOutputName(name));
+        var error = Record.Exception(() => ZipLangPacker.ValidatePackOutputName(name));
+        Assert.NotNull(error);
+        Assert.True(error is InvalidDataException or ArgumentException, error.ToString());
     }
 
     [Theory]
