@@ -30,7 +30,7 @@ The Windows executable is **not currently Authenticode code-signed** because the
 
 ## UI output modes
 
-- **Web:** generates `dist/web/index.html` with CSS and JavaScript.
+- **Web:** generates `dist/web/index.html` with CSS and JavaScript. Build and pack reject symbolic links/reparse points in generated `dist/web` and `dist/desktop` output paths, and the pack step also validates its ZIP-copy destination and `index.html` before synchronizing generated output.
 - **Desktop:** generates a WPF + WebView2 project under `dist/desktop` for Windows 10/11. Build that generated project on Windows with .NET 10 and the WebView2 Runtime installed.
 - **Both:** generates both outputs.
 
