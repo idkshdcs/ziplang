@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Collections;
 using System.Text;
 using System.Text.Json;
 
@@ -165,6 +166,14 @@ internal static class DoeaklandExternalRuntime
             StandardErrorEncoding = Encoding.UTF8,
             CreateNoWindow = true
         };
+        info.Environment.Clear();
+        var inheritedEnvironment = Environment.GetEnvironmentVariables()
+            .Cast<DictionaryEntry>()
+            .Select(entry => new KeyValuePair<string, string?>(
+                Convert.ToString(entry.Key) ?? "",
+                Convert.ToString(entry.Value)));
+        foreach (var pair in FilterRuntimeEnvironment(inheritedEnvironment))
+            info.Environment[pair.Key] = pair.Value;
         foreach (var argument in arguments)
             info.ArgumentList.Add(argument);
         if (executable.Equals("go", StringComparison.Ordinal))
@@ -224,6 +233,31 @@ internal static class DoeaklandExternalRuntime
             Observe(stdoutTask, stderrTask, exitTask);
             throw;
         }
+    }
+
+    private static readonly HashSet<string> RuntimeEnvironmentAllowlist = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "PATH", "PATHEXT", "SystemRoot", "WINDIR", "COMSPEC",
+        "TEMP", "TMP", "TMPDIR",
+        "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
+        "APPDATA", "LOCALAPPDATA",
+        "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TERM",
+        "JAVA_HOME", "GOROOT", "GOPATH", "GOCACHE",
+        "CC", "CXX", "AR", "SDKROOT", "DEVELOPER_DIR",
+        "INCLUDE", "LIB", "LIBPATH"
+    };
+
+    internal static Dictionary<string, string> FilterRuntimeEnvironment(
+        IEnumerable<KeyValuePair<string, string?>> variables)
+    {
+        var filtered = new Dictionary<string, string>(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (var (key, value) in variables)
+        {
+            if (value is not null && RuntimeEnvironmentAllowlist.Contains(key))
+                filtered[key] = value;
+        }
+        return filtered;
     }
 
     private static async Task<string> ReadBoundedAsync(StreamReader reader, CancellationToken token, int maximumBytes)
