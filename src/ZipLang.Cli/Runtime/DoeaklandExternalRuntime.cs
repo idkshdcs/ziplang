@@ -224,7 +224,8 @@ internal static class DoeaklandExternalRuntime
         }
     }
 
-    private static readonly HashSet<string> RuntimeEnvironmentAllowlist = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> RuntimeEnvironmentAllowlist = new(
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
     {
         "PATH", "PATHEXT", "SystemRoot", "WINDIR", "COMSPEC",
         "TEMP", "TMP", "TMPDIR",
