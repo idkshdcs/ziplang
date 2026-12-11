@@ -234,7 +234,8 @@ internal static class DoeaklandExternalRuntime
         "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TERM",
         "JAVA_HOME", "GOROOT", "GOPATH", "GOCACHE",
         "CC", "CXX", "AR", "SDKROOT", "DEVELOPER_DIR",
-        "INCLUDE", "LIB", "LIBPATH"
+        "INCLUDE", "LIB", "LIBPATH",
+        "DOTNET_ROOT", "DOTNET_ROOT_X64", "DOTNET_ROOT_X86"
     };
 
     internal static Dictionary<string, string> BuildRuntimeEnvironment(
