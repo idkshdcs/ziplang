@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Collections;
 using System.Text;
 using System.Text.Json;
 
@@ -165,19 +166,16 @@ internal static class DoeaklandExternalRuntime
             StandardErrorEncoding = Encoding.UTF8,
             CreateNoWindow = true
         };
+        var inheritedEnvironment = Environment.GetEnvironmentVariables()
+            .Cast<DictionaryEntry>()
+            .Select(entry => new KeyValuePair<string, string?>(
+                Convert.ToString(entry.Key) ?? "",
+                Convert.ToString(entry.Value)));
+        info.Environment.Clear();
+        foreach (var pair in BuildRuntimeEnvironment(executable, inheritedEnvironment))
+            info.Environment[pair.Key] = pair.Value;
         foreach (var argument in arguments)
             info.ArgumentList.Add(argument);
-        if (executable.Equals("go", StringComparison.Ordinal))
-        {
-            info.Environment["GOTOOLCHAIN"] = "local";
-            info.Environment["GOPROXY"] = "off";
-            info.Environment["GOSUMDB"] = "off";
-        }
-        if (executable is "python" or "python3")
-        {
-            info.Environment["PYTHONIOENCODING"] = "utf-8";
-            info.Environment["PYTHONUTF8"] = "1";
-        }
 
         using var process = new Process { StartInfo = info };
         try
@@ -224,6 +222,68 @@ internal static class DoeaklandExternalRuntime
             Observe(stdoutTask, stderrTask, exitTask);
             throw;
         }
+    }
+
+    private static readonly HashSet<string> RuntimeEnvironmentAllowlist = new(
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+    {
+        "PATH", "PATHEXT", "SystemRoot", "WINDIR", "COMSPEC",
+        "TEMP", "TMP", "TMPDIR",
+        "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
+        "APPDATA", "LOCALAPPDATA",
+        "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TERM",
+        "JAVA_HOME", "GOROOT", "GOPATH", "GOCACHE",
+        "CC", "CXX", "AR", "SDKROOT", "DEVELOPER_DIR",
+        "INCLUDE", "LIB", "LIBPATH",
+        "DOTNET_ROOT", "DOTNET_ROOT_X64", "DOTNET_ROOT_X86"
+    };
+
+    internal static Dictionary<string, string> BuildRuntimeEnvironment(
+        string executable, IEnumerable<KeyValuePair<string, string?>> variables)
+    {
+        var environment = FilterRuntimeEnvironment(variables);
+        if (executable.Equals("go", StringComparison.Ordinal))
+        {
+            environment["GOTOOLCHAIN"] = "local";
+            environment["GOPROXY"] = "off";
+            environment["GOSUMDB"] = "off";
+        }
+        if (executable is "python" or "python3")
+        {
+            environment["PYTHONIOENCODING"] = "utf-8";
+            environment["PYTHONUTF8"] = "1";
+        }
+        return environment;
+    }
+
+    internal static Dictionary<string, string> FilterRuntimeEnvironment(
+        IEnumerable<KeyValuePair<string, string?>> variables)
+    {
+        var filtered = new Dictionary<string, string>(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (var (key, value) in variables)
+        {
+            if (value is not null && RuntimeEnvironmentAllowlist.Contains(key))
+                filtered[key] = value;
+        }
+        return filtered;
+    }
+
+    internal static Dictionary<string, string> BuildDoeaklandCliEnvironment(
+        IEnumerable<KeyValuePair<string, string?>> variables)
+    {
+        var source = variables.ToArray();
+        var environment = FilterRuntimeEnvironment(source);
+        var comparer = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        foreach (var key in new[] { "PRODUCT_KEY_ISSUER_URL", "DOEAKLAND_LICENSE_ISSUER_URL", "DOEAKLAND_LICENSE_PUBLIC_KEY", "DOEAKLAND_REGISTRY_PATH" })
+        {
+            var value = source.FirstOrDefault(pair => pair.Key.Equals(key, comparer)).Value;
+            if (!string.IsNullOrWhiteSpace(value))
+                environment[key] = value;
+        }
+
+        return environment;
     }
 
     private static async Task<string> ReadBoundedAsync(StreamReader reader, CancellationToken token, int maximumBytes)
