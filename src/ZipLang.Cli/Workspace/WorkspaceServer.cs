@@ -255,7 +255,10 @@ static class WorkspaceServer
         }
     }
 
-    private sealed class RequestBodyTooLargeException(string message) : Exception(message);
+    private sealed class RequestBodyTooLargeException : Exception
+    {
+        public RequestBodyTooLargeException(string message) : base(message) { }
+    }
 
     internal static async Task<byte[]> ReadBoundedBodyAsync(Stream input, int maximumBytes)
     {
