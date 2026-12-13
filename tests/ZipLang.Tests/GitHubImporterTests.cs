@@ -85,6 +85,21 @@ public sealed class GitHubImporterTests
             }));
     }
 
+
+    [Fact]
+    public void RecognizesDirectoryEntriesFromUnixAndWindowsAttributes()
+    {
+        var unix = GitHubImporter.ValidateArchiveEntrySet(new[] {
+            ("unix-folder", 0x4000 << 16, false)
+        });
+        var windows = GitHubImporter.ValidateArchiveEntrySet(new[] {
+            ("windows-folder", (int)FileAttributes.Directory, false)
+        });
+
+        Assert.Equal(new[] { "unix-folder/" }, unix);
+        Assert.Equal(new[] { "windows-folder/" }, windows);
+    }
+
     [Fact]
     public void AllowsPortableDirectoryAndFileEntries()
     {
