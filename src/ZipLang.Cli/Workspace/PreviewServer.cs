@@ -227,17 +227,17 @@ static class PreviewServer
 
             if (pendingCarriageReturn)
             {
-                if (oneByte[0] != (byte)'\\n')
+                if (oneByte[0] != (byte)'\n')
                     throw new InvalidDataException("HTTP line contains a carriage return not followed by line feed.");
                 return Encoding.ASCII.GetString(buffer.GetBuffer(), 0, checked((int)buffer.Length));
             }
 
-            if (oneByte[0] == (byte)'\\r')
+            if (oneByte[0] == (byte)'\r')
             {
                 pendingCarriageReturn = true;
                 continue;
             }
-            if (oneByte[0] == (byte)'\\n')
+            if (oneByte[0] == (byte)'\n')
                 throw new InvalidDataException("HTTP line uses LF without the required CRLF terminator.");
             if (buffer.Length >= maximumBytes)
                 throw new InvalidDataException("HTTP request line/header exceeds the configured limit.");
