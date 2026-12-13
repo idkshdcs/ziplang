@@ -177,12 +177,15 @@ static class Cli
                     var root = args.Length > 2 ? args[2] : Directory.GetCurrentDirectory();
                     if (action == "init")
                     {
-                        var count = args.Length > 3 && int.TryParse(args[3], out var requested) ? requested : 8;
+                        if (args.Length > 4 || (args.Length == 4 && !int.TryParse(args[3], out _)))
+                            throw new ArgumentException("Usage: ziplang sentinel init [project-root] [marker-count]");
+                        var count = args.Length == 4 ? int.Parse(args[3]) : 8;
                         var created = ZipLangSentinel.Initialize(root, count);
                         Console.WriteLine($"✓ Security Sentinel initialized: {created} local canary markers.");
                     }
                     else if (action == "scan")
                     {
+                        if (args.Length > 3) throw new ArgumentException("Usage: ziplang sentinel scan [project-root]");
                         var result = ZipLangSentinel.Scan(root);
                         Console.WriteLine($"Sentinel scan: {result.ScannedFiles} files, {result.ScannedBytes} bytes.");
                         if (result.Findings.Count == 0) Console.WriteLine("✓ No canary integrity changes detected.");
