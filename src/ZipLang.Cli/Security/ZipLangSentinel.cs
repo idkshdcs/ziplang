@@ -70,10 +70,26 @@ internal static class ZipLangSentinel
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException("Project directory does not exist.");
         var manifestPath = SafePath(root, Path.Combine(root, StateDirectory.Replace('/', Path.DirectorySeparatorChar), "manifest.json"));
         if (!File.Exists(manifestPath)) throw new FileNotFoundException("Sentinel is not initialized. Run 'ziplang sentinel init' first.");
+        if (new FileInfo(manifestPath).Length > 64 * 1024)
+            throw new InvalidDataException("Sentinel manifest exceeds the 64 KiB limit.");
         var state = JsonSerializer.Deserialize<State>(File.ReadAllText(manifestPath))
             ?? throw new InvalidDataException("Sentinel manifest is invalid.");
-        if (state.Version != 1 || state.Markers.Count is < 1 or > MaxMarkers)
+        if (state.Version != 1 || state.Markers is null || state.Markers.Count is < 1 or > MaxMarkers)
             throw new InvalidDataException("Sentinel manifest version or marker count is invalid.");
+        var markerIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var marker in state.Markers)
+        {
+            if (marker is null
+                || marker.Id.Length != 24
+                || marker.Id.Any(ch => !Uri.IsHexDigit(ch))
+                || marker.Sha256.Length != 64
+                || marker.Sha256.Any(ch => !Uri.IsHexDigit(ch))
+                || !markerIds.Add(marker.Id))
+                throw new InvalidDataException("Sentinel manifest contains an invalid or duplicate marker.");
+            var expectedPath = Path.Combine(StateDirectory, "canaries", marker.Id + ".txt").Replace(Path.DirectorySeparatorChar, '/');
+            if (!StringComparer.Ordinal.Equals(marker.RelativePath, expectedPath))
+                throw new InvalidDataException("Sentinel manifest contains an unexpected marker path.");
+        }
 
         var byHash = state.Markers.ToDictionary(m => m.Sha256, StringComparer.OrdinalIgnoreCase);
         var occurrences = byHash.Keys.ToDictionary(k => k, _ => new List<string>(), StringComparer.OrdinalIgnoreCase);
@@ -141,8 +157,14 @@ internal static class ZipLangSentinel
         if (stream.Length > MaxFileBytes) return string.Empty;
         using var sha = SHA256.Create();
         var buffer = new byte[8192];
+        var total = 0;
         int read;
-        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0) sha.TransformBlock(buffer, 0, read, buffer, 0);
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            total += read;
+            if (total > MaxFileBytes) return string.Empty;
+            sha.TransformBlock(buffer, 0, read, buffer, 0);
+        }
         sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
         return Convert.ToHexString(sha.Hash!);
     }
