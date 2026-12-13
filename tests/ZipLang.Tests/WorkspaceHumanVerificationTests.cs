@@ -16,6 +16,7 @@ public sealed class WorkspaceHumanVerificationTests
         var result = service.Verify(challenge.Token, answer);
 
         Assert.True(result.Verified);
+        Assert.True(service.IsSessionValid(result.SessionToken));
         Assert.False(service.Verify(challenge.Token, answer).Verified);
     }
 
