@@ -93,7 +93,8 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/verify/challenge" && request.HttpMethod == "GET")
             {
-                await JsonAsync(response, 200, HumanVerification.Create());
+                try { await JsonAsync(response, 200, HumanVerification.Create(request.RemoteEndPoint?.Address.ToString())); }
+                catch (InvalidOperationException ex) { await JsonAsync(response, 429, new { error = ex.Message }); }
                 return;
             }
 
@@ -197,6 +198,11 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/import" && request.HttpMethod == "POST")
             {
+                if (!HumanVerification.IsSessionValid(request.Headers["X-ZipLang-Verification"]))
+                {
+                    await JsonAsync(response, 403, new { error = "Human verification is required before importing a project." });
+                    return;
+                }
                 var body = await JsonSerializer.DeserializeAsync<ImportRequest>(request.InputStream, JsonOptions);
                 if (body is null || string.IsNullOrWhiteSpace(body.Url)) { await JsonAsync(response, 400, new { error = "GitHub URL is required." }); return; }
                 await MutationGate.WaitAsync();
@@ -216,6 +222,11 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/export" && request.HttpMethod == "POST")
             {
+                if (!HumanVerification.IsSessionValid(request.Headers["X-ZipLang-Verification"]))
+                {
+                    await JsonAsync(response, 403, new { error = "Human verification is required before exporting a project." });
+                    return;
+                }
                 await MutationGate.WaitAsync();
                 var temp = Path.Combine(Path.GetTempPath(), $"ziplang-workspace-{Guid.NewGuid():N}.zip");
                 try
