@@ -122,7 +122,18 @@ public sealed class ZipLangSentinelTests
         Assert.Throws<InvalidDataException>(() => ZipLangSentinel.Scan(temp.Root));
     }
 
-    private sealed class TemporaryProject : IDisposable
+
+    [Fact]
+    public void ScanRejectsMalformedJsonManifestAsInvalidData()
+    {
+        using var temp = new TemporaryProject();
+        ZipLangSentinel.Initialize(temp.Root, 1);
+        var manifest = Path.Combine(temp.Root, ".ziplang", "sentinel", "manifest.json");
+        File.WriteAllText(manifest, "{ this is not valid JSON");
+
+        Assert.Throws<InvalidDataException>(() => ZipLangSentinel.Scan(temp.Root));
+    }
+\n    private sealed class TemporaryProject : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "ziplang-sentinel-" + Guid.NewGuid().ToString("N"));
         public TemporaryProject() => Directory.CreateDirectory(Root);
