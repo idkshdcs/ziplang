@@ -24,6 +24,8 @@ jobs:
       ZIPLANG_LICENSE_TOKEN: ci-only-test-token
     steps:
       - uses: actions/checkout@v4
+      - name: Validate Workspace UI assets
+        run: python tests/test_workspace_assets.py
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
