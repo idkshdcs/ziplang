@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Globalization;
+using System.Net;
 using System.Text;
 
 public sealed record HumanVerificationChallenge(string Token, string Expression, string Letter, int RotatingNumber, DateTimeOffset ExpiresAtUtc);
@@ -14,6 +15,9 @@ public sealed class WorkspaceHumanVerification
     private readonly ConcurrentDictionary<string, DateTimeOffset> _sessions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, (DateTimeOffset StartedUtc, int Count)> _issueRates = new(StringComparer.Ordinal);
     private readonly TimeProvider _timeProvider;
+    // Per-process pepper prevents practical precomputation of hashes for common client IPs.
+    // Fingerprints are intentionally ephemeral: rate-limit state is in-memory and resets on restart.
+    private static readonly byte[] ClientFingerprintPepper = RandomNumberGenerator.GetBytes(32);
     private static readonly string[] SmallNumbers =
     [
         "không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín",
@@ -23,6 +27,25 @@ public sealed class WorkspaceHumanVerification
 
     public WorkspaceHumanVerification(TimeProvider? timeProvider = null)
         => _timeProvider = timeProvider ?? TimeProvider.System;
+
+    /// <summary>
+    /// Creates an opaque, process-local client fingerprint using Base64 followed by SHA-256.
+    /// The random process pepper makes the digest harder to enumerate from the small IP address space.
+    /// This is pseudonymization for rate-limit keys, not encryption or a durable client identity.
+    /// </summary>
+    public static string CreateClientFingerprint(IPAddress? clientAddress)
+    {
+        if (clientAddress is null) return "local";
+
+        var normalizedAddress = clientAddress.IsIPv4MappedToIPv6
+            ? clientAddress.MapToIPv4()
+            : clientAddress;
+        var input = Encoding.UTF8.GetBytes(
+            Convert.ToHexString(ClientFingerprintPepper) + ":" + normalizedAddress);
+        var base64Layer = Convert.ToBase64String(input);
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(base64Layer));
+        return Convert.ToHexString(digest);
+    }
 
     public HumanVerificationChallenge Create(string? clientKey = null)
     {
