@@ -57,6 +57,41 @@ public sealed class WorkspaceHumanVerificationTests
         Assert.NotNull(service.Create("127.0.0.2"));
     }
 
+    [Fact]
+    public void ChallengeExpiresAfterTwoMinutes()
+    {
+        var clock = new MutableTimeProvider(DateTimeOffset.Parse("2026-12-13T00:00:00Z"));
+        var service = new WorkspaceHumanVerification(clock);
+        var challenge = service.Create();
+        var answer = $"{challenge.Letter} {WorkspaceHumanVerification.SpellNumber(challenge.RotatingNumber)}";
+
+        clock.Advance(TimeSpan.FromMinutes(2));
+
+        Assert.False(service.Verify(challenge.Token, answer).Verified);
+    }
+
+    [Fact]
+    public void VerificationSessionExpiresAfterTenMinutes()
+    {
+        var clock = new MutableTimeProvider(DateTimeOffset.Parse("2026-12-13T00:00:00Z"));
+        var service = new WorkspaceHumanVerification(clock);
+        var challenge = service.Create();
+        var answer = $"{challenge.Letter} {WorkspaceHumanVerification.SpellNumber(challenge.RotatingNumber)}";
+        var result = service.Verify(challenge.Token, answer);
+
+        Assert.True(service.IsSessionValid(result.SessionToken));
+        clock.Advance(TimeSpan.FromMinutes(10));
+        Assert.False(service.IsSessionValid(result.SessionToken));
+    }
+
+    private sealed class MutableTimeProvider : TimeProvider
+    {
+        private DateTimeOffset _now;
+        public MutableTimeProvider(DateTimeOffset now) => _now = now;
+        public override DateTimeOffset GetUtcNow() => _now;
+        public void Advance(TimeSpan amount) => _now += amount;
+    }
+
     [Theory]
     [InlineData(0, "không")]
     [InlineData(6, "sáu")]
