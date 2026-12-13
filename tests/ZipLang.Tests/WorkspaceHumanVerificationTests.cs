@@ -21,6 +21,26 @@ public sealed class WorkspaceHumanVerificationTests
     }
 
     [Fact]
+    public void AcceptsVietnameseNumberWordsWithoutToneMarks()
+    {
+        var service = new WorkspaceHumanVerification();
+        var challenge = service.Create();
+        var numberWord = RemoveDiacritics(WorkspaceHumanVerification.SpellNumber(challenge.RotatingNumber));
+        var result = service.Verify(challenge.Token, $"{challenge.Letter.ToLowerInvariant()} {numberWord}");
+
+        Assert.True(result.Verified);
+    }
+
+    private static string RemoveDiacritics(string value)
+    {
+        var normalized = value.Normalize(System.Text.NormalizationForm.FormD);
+        var chars = normalized.Where(character =>
+            System.Globalization.CharUnicodeInfo.GetUnicodeCategory(character)
+            != System.Globalization.UnicodeCategory.NonSpacingMark);
+        return new string(chars.ToArray()).Normalize(System.Text.NormalizationForm.FormC).Replace('đ', 'd');
+    }
+
+    [Fact]
     public void ChallengeCanOnlyBeConsumedOnceUnderConcurrentVerification()
     {
         var service = new WorkspaceHumanVerification();
