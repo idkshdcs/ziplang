@@ -14,6 +14,41 @@ main{height:calc(100vh - 64px);display:grid;grid-template-columns:290px 1fr;gap:
 .drawer[hidden]{display:none}.drawerHead{display:flex;justify-content:space-between;align-items:center;font-size:16px}.close{font-size:22px;padding:3px 10px}.hint{color:var(--muted);font-size:12px;line-height:1.5}.messages{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px}.bubble{padding:11px 13px;border-radius:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.bubble.bot{background:#20283a}.bubble.user{background:#343434;align-self:flex-end;max-width:92%}.composer{display:flex;flex-direction:column;gap:8px}.composer textarea{resize:vertical;min-height:70px;background:#0c101a;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px;font:13px/1.5 inherit}.communityTools{display:grid;grid-template-columns:1fr 125px;gap:8px}.communityTools input,.communityTools select{min-width:0;background:#0c101a;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px}.communityStats{font-size:11px;color:var(--muted);line-height:1.5}.communityList{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px}.projectCard{border:1px solid var(--line);background:#1c2332;border-radius:10px;padding:12px}.projectCard a{color:#e0e0e0;font-weight:700;text-decoration:none}.projectCard p{color:#b5bfd1;line-height:1.5;font-size:12px}.projectMeta{font-size:11px;color:var(--muted);margin:7px 0}.projectActions{display:flex;gap:8px;flex-wrap:wrap}.projectActions a,.projectActions button{font-size:11px;padding:7px 10px;border-radius:7px;border:1px solid var(--line);background:#252d40;color:#e7eaff;text-decoration:none;cursor:pointer}.projectLanguage{display:inline-block;border:1px solid #555;background:#292929;color:#e5e5e5;border-radius:99px;padding:3px 8px;font-size:10px;margin-top:7px}.shareLink{display:block;text-align:center;padding:12px;background:#dedede;border-radius:9px;color:#111;text-decoration:none;font-weight:700}
 @media(max-width:760px){.actions button{font-size:11px;padding:7px}.drawer{top:72px;right:8px;bottom:8px;width:calc(100vw - 16px)}}
 @media(max-width:760px){main{grid-template-columns:210px 1fr}.sidebar{padding:12px}.actions button{padding:8px}.brand{font-size:15px}}
+
+/* Original dark/neon Workspace refresh: no third-party assets. */
+:root{--bg:#090b12;--panel:#111725;--panel2:#192238;--line:#293752;--text:#edf3ff;--muted:#91a1bb;--accent:#a78bfa;--green:#67e8c0;--glow:rgba(139,92,246,.22)}
+body{background:radial-gradient(ellipse at 15% 0%,rgba(91,65,160,.16),transparent 38%),var(--bg)}
+header{background:rgba(10,13,23,.96);box-shadow:0 8px 28px #0005}
+.brand span{color:var(--accent);text-shadow:0 0 18px var(--glow)}
+.brandAvatar{border:1px solid #55457c;box-shadow:0 0 18px var(--glow)}
+button{transition:background .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease}
+button:hover:not(:disabled){border-color:#8069c4;background:#242f49;transform:translateY(-1px);box-shadow:0 5px 18px #0005}
+button.primary{background:linear-gradient(135deg,#a78bfa,#7c6ce0);border-color:#a78bfa;color:#090b12;box-shadow:0 0 20px rgba(139,92,246,.18)}
+button.primary:hover:not(:disabled){background:linear-gradient(135deg,#c4b5fd,#9585f0);box-shadow:0 0 24px rgba(139,92,246,.3)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
+main{background:transparent}
+.sidebar{background:rgba(13,18,30,.76)}
+.import,.projectCard{background:linear-gradient(145deg,#151e30,#101725);border-color:#2a3853;box-shadow:inset 0 1px #ffffff08}
+.import{border-left:2px solid var(--accent)}
+.import input,.communityTools input,.communityTools select{background:#0a101c;border-color:#2c3b58}
+.file{border:1px solid transparent;transition:background .14s ease,border-color .14s ease}
+.file:hover{background:#1c2940;border-color:#304363}
+.file.active{background:rgba(139,92,246,.16);border-color:#7662b8;color:#fff}
+.editor{background:rgba(10,14,23,.68)}
+.toolbar{background:#0d1422}
+.editor textarea{background:#0a0f19;caret-color:#67e8c0}
+.status{background:#0d1422}
+.status.ok{color:#67e8c0}.status.error{color:#fda4af}
+.drawer{background:linear-gradient(155deg,#151e30,#0d1421);border-color:#3a4b6b;box-shadow:0 24px 90px #000c,0 0 30px rgba(139,92,246,.08)}
+.bubble.bot{background:#1a2740;border:1px solid #293d5d}
+.bubble.user{background:#31264e;border:1px solid #514077}
+.projectCard a,.shareLink{color:#c4b5fd}
+.projectActions a,.projectActions button{background:#1b2941;border-color:#344765}
+.projectActions a:hover,.projectActions button:hover{border-color:#8b78d0}
+.projectLanguage{border-color:#5b4c88;background:#211c38;color:#d8ccff}
+.shareLink{background:linear-gradient(110deg,#a78bfa,#67e8f9);color:#0b1020}
+@media(prefers-reduced-motion:reduce){button,.file{transition:none}}
+
 </style></head><body>
 <header><div class="brand"><img class="brandAvatar" src="{{avatar}}" alt="">ZIP<span>LANG</span> <small style="color:#8792a8;font-weight:500">WORKSPACE</small></div><div class="actions"><button id="dashboard">{{icon:dashboard}} Dashboard</button><button id="community">{{icon:community}} Community</button><button id="refresh">{{icon:refresh}} Refresh</button><button id="export" class="primary">{{icon:download}} Export ZIP</button></div></header>
 <main><aside class="sidebar"><div class="import"><div class="label">Import from GitHub</div><input id="repo" placeholder="https://github.com/owner/repo"><button class="primary" id="import">Import Project {{icon:external-link}}</button><p style="font-size:11px;color:var(--muted);line-height:1.5;margin:10px 0 0">Public repositories need no GitHub login. Private repositories require GITHUB_TOKEN in the runtime environment.</p></div>
