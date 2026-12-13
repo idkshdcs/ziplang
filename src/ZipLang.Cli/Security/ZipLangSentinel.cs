@@ -77,7 +77,6 @@ internal static class ZipLangSentinel
 
         var byHash = state.Markers.ToDictionary(m => m.Sha256, StringComparer.OrdinalIgnoreCase);
         var occurrences = byHash.Keys.ToDictionary(k => k, _ => new List<string>(), StringComparer.OrdinalIgnoreCase);
-        var markerPaths = state.Markers.ToDictionary(m => m.RelativePath.Replace('/', Path.DirectorySeparatorChar), m => m, PathComparer());
         var scannedFiles = 0;
         long scannedBytes = 0;
 
