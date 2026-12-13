@@ -64,7 +64,7 @@ async function newVerifyChallenge(){
   const challenge=await(await api('/api/verify/challenge')).json();
   verifyToken=challenge.token;$('verifyAnswer').disabled=false;$('verifyNew').textContent='New challenge';$('verifyLetter').textContent=challenge.letter;$('verifyNumber').textContent=challenge.rotatingNumber;
   $('verifyExpression').textContent=challenge.expression;$('verifyAnswer').value='';$('verifySubmit').disabled=false;
-  $('verifyStatus').textContent='Enter the displayed letter, then the result written in Vietnamese words.';
+  $('verifyStatus').textContent='Enter the displayed letter, then the result written in Vietnamese words (tone marks optional).';
  }catch(e){verifyToken=null;$('verifyStatus').textContent=e.message;$('verifyStatus').className='verifyStatus error';}
  finally{$('verifyNew').disabled=false;}
 }
