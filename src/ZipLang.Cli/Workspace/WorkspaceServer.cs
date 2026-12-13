@@ -100,7 +100,11 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/verify/challenge" && request.HttpMethod == "GET")
             {
-                try { await JsonAsync(response, 200, HumanVerification.Create(request.RemoteEndPoint?.Address.ToString())); }
+                try
+                {
+                    var clientFingerprint = WorkspaceHumanVerification.CreateClientFingerprint(request.RemoteEndPoint?.Address);
+                    await JsonAsync(response, 200, HumanVerification.Create(clientFingerprint));
+                }
                 catch (InvalidOperationException ex) { await JsonAsync(response, 429, new { error = ex.Message }); }
                 return;
             }
