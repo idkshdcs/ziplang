@@ -262,7 +262,9 @@ static class Cli
   ziplang pkg remove <name>         Bỏ đăng ký package (giữ lại file đã cài)
   ziplang pkg uninstall <name>      Gỡ file package đã cài, xác nhận trước khi xóa
   ziplang pkg uninstall <name> --yes  Gỡ package không hỏi (dành cho AI/automation)
-  ziplang key install|status|remove [--doeakland]  Quản lý key tháng trong Credential Manager\n  createkey --zipland|--doeakland  Cấp key (chỉ maintainer có admin secret)\n  resetkey --cd <GitHub repo URL>  Thu hồi key cũ và cấp lại
+  ziplang key install|status|remove [--doeakland]  Quản lý key tháng trong Credential Manager
+  createkey --zipland|--doeakland  Cấp key (chỉ maintainer có admin secret)
+  resetkey --cd <GitHub repo URL>  Thu hồi key cũ và cấp lại
   ziplang secure-pack <zip> <zlp>   Mã hóa ZIP thành gói .zlp
   ziplang secure-unpack <zlp> <zip> Giải mã gói .zlp
   ziplang init [folder]             Tạo project mẫu
@@ -276,7 +278,9 @@ static class Cli
   ziplang use <github-url> [dir] [--template] Import a GitHub branch; extract language starter files
   ziplang import <github-url> [dir] Alias of use (no git required)
   ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file
-  ziplang sentinel init [root] [count]  Create local integrity canaries (1-32)\n  ziplang sentinel scan [root]       Detect missing, modified, or copied canaries\n  ziplang workspace [--port 4783]   Open local GitHub Import + file editor + ZIP export
+  ziplang sentinel init [root] [count]  Create local integrity canaries (1-32)
+  ziplang sentinel scan [root]       Detect missing, modified, or copied canaries
+  ziplang workspace [--port 4783]   Open local GitHub Import + file editor + ZIP export
   ziplang preview [file.zl]         Build web UI and serve it on localhost
     Add --lan to share the preview with devices on the same trusted Wi-Fi.
   ziplang push [commit message]     Commit và push repository hiện tại
