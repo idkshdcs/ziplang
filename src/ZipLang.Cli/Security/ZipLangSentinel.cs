@@ -39,31 +39,48 @@ internal static class ZipLangSentinel
         if (File.Exists(manifest)) throw new IOException("Sentinel is already initialized. Existing state was not overwritten.");
 
         var markers = new List<Marker>();
-        for (var i = 0; i < markerCount; i++)
-        {
-            var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
-            var relative = Path.Combine(StateDirectory, "canaries", id + ".txt").Replace(Path.DirectorySeparatorChar, '/');
-            var markerPath = SafePath(root, Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
-            var payload = "ZIPLANG-SENTINEL-CANARY-V1\n" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) + "\n";
-            var bytes = System.Text.Encoding.UTF8.GetBytes(payload);
-            using (var stream = new FileStream(markerPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                stream.Write(bytes);
-            markers.Add(new Marker(id, relative, Convert.ToHexString(SHA256.HashData(bytes))));
-        }
-
-        var state = new State(1, markers);
-        var json = JsonSerializer.Serialize(state, JsonOptions);
-        var temp = manifest + "." + Convert.ToHexString(RandomNumberGenerator.GetBytes(8)) + ".tmp";
+        var createdCanaries = new List<string>();
+        string? temp = null;
         try
         {
+            for (var i = 0; i < markerCount; i++)
+            {
+                var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
+                var relative = Path.Combine(StateDirectory, "canaries", id + ".txt").Replace(Path.DirectorySeparatorChar, '/');
+                var markerPath = SafePath(root, Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
+                var payload = "ZIPLANG-SENTINEL-CANARY-V1\\n" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) + "\\n";
+                var bytes = System.Text.Encoding.UTF8.GetBytes(payload);
+                using (var stream = new FileStream(markerPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    stream.Write(bytes);
+                createdCanaries.Add(markerPath);
+                markers.Add(new Marker(id, relative, Convert.ToHexString(SHA256.HashData(bytes))));
+            }
+
+            var state = new State(1, markers);
+            var json = JsonSerializer.Serialize(state, JsonOptions);
+            temp = manifest + "." + Convert.ToHexString(RandomNumberGenerator.GetBytes(8)) + ".tmp";
             File.WriteAllText(temp, json);
             File.Move(temp, manifest, overwrite: false);
+            temp = null;
+            return markers.Count;
+        }
+        catch
+        {
+            foreach (var path in createdCanaries)
+            {
+                try { File.Delete(path); }
+                catch { /* Preserve the original initialization failure. */ }
+            }
+            throw;
         }
         finally
         {
-            if (File.Exists(temp)) File.Delete(temp);
+            if (temp is not null && File.Exists(temp))
+            {
+                try { File.Delete(temp); }
+                catch { /* Preserve the original initialization failure. */ }
+            }
         }
-        return markers.Count;
     }
 
     public static SentinelScanResult Scan(string projectRoot)
@@ -74,8 +91,16 @@ internal static class ZipLangSentinel
         if (!File.Exists(manifestPath)) throw new FileNotFoundException("Sentinel is not initialized. Run 'ziplang sentinel init' first.");
         if (new FileInfo(manifestPath).Length > 64 * 1024)
             throw new InvalidDataException("Sentinel manifest exceeds the 64 KiB limit.");
-        var state = JsonSerializer.Deserialize<State>(File.ReadAllText(manifestPath))
-            ?? throw new InvalidDataException("Sentinel manifest is invalid.");
+        State state;
+        try
+        {
+            state = JsonSerializer.Deserialize<State>(File.ReadAllText(manifestPath))
+                ?? throw new InvalidDataException("Sentinel manifest is invalid.");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("Sentinel manifest is not valid JSON.", ex);
+        }
         if (state.Version != 1 || state.Markers is null || state.Markers.Count is < 1 or > MaxMarkers)
             throw new InvalidDataException("Sentinel manifest version or marker count is invalid.");
         var markerIds = new HashSet<string>(StringComparer.Ordinal);
