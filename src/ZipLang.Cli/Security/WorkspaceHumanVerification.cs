@@ -2,12 +2,14 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 
 public sealed record HumanVerificationChallenge(string Token, string Expression, string Letter, int RotatingNumber, DateTimeOffset ExpiresAtUtc);
-public sealed record HumanVerificationResult(bool Verified, int AttemptsRemaining, string Message);
+public sealed record HumanVerificationResult(bool Verified, int AttemptsRemaining, string Message, string? SessionToken = null);
 
 public sealed class WorkspaceHumanVerification
 {
     private sealed record State(string Letter, int Result, DateTimeOffset ExpiresAtUtc, int Attempts);
     private readonly ConcurrentDictionary<string, State> _challenges = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _sessions = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (DateTimeOffset StartedUtc, int Count)> _issueRates = new(StringComparer.Ordinal);
     private readonly TimeProvider _timeProvider;
     private static readonly string[] SmallNumbers =
     [
@@ -19,9 +21,14 @@ public sealed class WorkspaceHumanVerification
     public WorkspaceHumanVerification(TimeProvider? timeProvider = null)
         => _timeProvider = timeProvider ?? TimeProvider.System;
 
-    public HumanVerificationChallenge Create()
+    public HumanVerificationChallenge Create(string? clientKey = null)
     {
         PruneExpired();
+        var rateKey = string.IsNullOrWhiteSpace(clientKey) ? "local" : clientKey;
+        var now = _timeProvider.GetUtcNow();
+        var rate = _issueRates.AddOrUpdate(rateKey, _ => (now, 1), (_, current) =>
+            now - current.StartedUtc >= TimeSpan.FromMinutes(1) ? (now, 1) : (current.StartedUtc, current.Count + 1));
+        if (rate.Count > 10) throw new InvalidOperationException("Đã tạo quá nhiều challenge. Hãy đợi một phút rồi thử lại.");
         var left = RandomNumberGenerator.GetInt32(1, 10);
         var right = RandomNumberGenerator.GetInt32(1, 10);
         var subtract = RandomNumberGenerator.GetInt32(0, 2) == 1;
@@ -29,7 +36,7 @@ public sealed class WorkspaceHumanVerification
         var result = subtract ? left - right : left + right;
         var letter = ((char)('A' + RandomNumberGenerator.GetInt32(0, 26))).ToString();
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        var expires = _timeProvider.GetUtcNow().AddMinutes(2);
+        var expires = now.AddMinutes(2);
         _challenges[token] = new State(letter, result, expires, 0);
         return new HumanVerificationChallenge(token, $"{left} {(subtract ? "-" : "+")} {right} = ?", letter, result, expires);
     }
@@ -48,7 +55,9 @@ public sealed class WorkspaceHumanVerification
         if (Normalize(answer) == Normalize(expected))
         {
             _challenges.TryRemove(token, out _);
-            return new(true, 0, "Xác minh thành công.");
+            var sessionToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            _sessions[sessionToken] = _timeProvider.GetUtcNow().AddMinutes(10);
+            return new(true, 0, "Xác minh thành công.", sessionToken);
         }
 
         var remaining = 2 - state.Attempts;
@@ -61,6 +70,15 @@ public sealed class WorkspaceHumanVerification
         return new(false, remaining, "Sai đáp án. Hãy thử lại.");
     }
 
+    public bool IsSessionValid(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || !_sessions.TryGetValue(token, out var expires))
+            return false;
+        if (_timeProvider.GetUtcNow() < expires) return true;
+        _sessions.TryRemove(token, out _);
+        return false;
+    }
+
     public static string SpellNumber(int value)
         => value is >= 0 and < 19 ? SmallNumbers[value] : throw new ArgumentOutOfRangeException(nameof(value));
 
@@ -69,6 +87,8 @@ public sealed class WorkspaceHumanVerification
         var now = _timeProvider.GetUtcNow();
         foreach (var item in _challenges)
             if (item.Value.ExpiresAtUtc <= now) _challenges.TryRemove(item.Key, out _);
+        foreach (var item in _sessions)
+            if (item.Value <= now) _sessions.TryRemove(item.Key, out _);
         if (_challenges.Count > 4096)
             foreach (var item in _challenges.Take(_challenges.Count - 4096))
                 _challenges.TryRemove(item.Key, out _);
