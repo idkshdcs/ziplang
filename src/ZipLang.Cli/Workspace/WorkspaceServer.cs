@@ -187,6 +187,11 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/file" && request.HttpMethod == "PUT")
             {
+                if (!HumanVerification.IsSessionValid(request.Headers["X-ZipLang-Verification"]))
+                {
+                    await JsonAsync(response, 403, new { error = "Human verification is required before saving workspace files." });
+                    return;
+                }
                 var body = await JsonSerializer.DeserializeAsync<SaveRequest>(request.InputStream, JsonOptions);
                 if (body is null || string.IsNullOrWhiteSpace(body.Path)) { await JsonAsync(response, 400, new { error = "Path is required." }); return; }
                 if (body.Content.Length > 2 * 1024 * 1024) { await JsonAsync(response, 413, new { error = "File exceeds 2 MB." }); return; }
