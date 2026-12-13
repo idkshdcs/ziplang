@@ -100,7 +100,11 @@ public sealed class WorkspaceHumanVerification
     {
         var now = _timeProvider.GetUtcNow();
         foreach (var item in _challenges)
-            if (item.Value.ExpiresAtUtc <= now)\n            {\n                _challenges.TryRemove(item.Key, out _);\n                _challengeGates.TryRemove(item.Key, out _);\n            }
+            if (item.Value.ExpiresAtUtc <= now)
+            {
+                _challenges.TryRemove(item.Key, out _);
+                _challengeGates.TryRemove(item.Key, out _);
+            }
         foreach (var item in _sessions)
             if (item.Value <= now) _sessions.TryRemove(item.Key, out _);
         if (_challenges.Count > 4096)
