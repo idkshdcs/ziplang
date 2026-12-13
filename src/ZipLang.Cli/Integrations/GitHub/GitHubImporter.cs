@@ -110,8 +110,10 @@ static class GitHubImporter
                 if (entry.CompressedLength == 0 && entry.Length > 0)
                     throw new InvalidDataException("ZIP entry có kích thước nén không hợp lệ.");
 
-                if (entry.Name.Length == 0)
+                if (normalized.EndsWith("/", StringComparison.Ordinal))
                 {
+                    if (entry.Length != 0)
+                        throw new InvalidDataException("ZIP directory entry must not contain file data.");
                     Directory.CreateDirectory(fullPath);
                     ZipLangPathGuard.EnsureWithinRoot(target, fullPath);
                     continue;
@@ -203,7 +205,10 @@ static class GitHubImporter
                 (unixMode != 0 && unixMode is not (0x8000 or 0x4000)))
                 throw new InvalidDataException("ZIP import không chấp nhận symbolic link, reparse point hoặc special filesystem entry.");
 
-            var isDirectory = isDirectoryEntry || normalized.EndsWith("/", StringComparison.Ordinal);
+            var isDirectory = isDirectoryEntry
+                || normalized.EndsWith("/", StringComparison.Ordinal)
+                || unixMode == 0x4000
+                || (externalAttributes & (int)FileAttributes.Directory) != 0;
             var logicalName = normalized.TrimEnd('/');
             if (logicalName.Length == 0 || !seen.Add(logicalName))
                 throw new InvalidDataException("Archive chứa entry rỗng hoặc trùng đường dẫn.");
