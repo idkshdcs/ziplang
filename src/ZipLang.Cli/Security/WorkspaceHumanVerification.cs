@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using System.Globalization;
+using System.Text;
 
 public sealed record HumanVerificationChallenge(string Token, string Expression, string Letter, int RotatingNumber, DateTimeOffset ExpiresAtUtc);
 public sealed record HumanVerificationResult(bool Verified, int AttemptsRemaining, string Message, string? SessionToken = null);
@@ -113,5 +115,15 @@ public sealed class WorkspaceHumanVerification
     }
 
     private static string Normalize(string? value)
-        => string.Join(' ', (value ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+    {
+        var compact = string.Join(' ', (value ?? string.Empty)
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            .ToLowerInvariant()
+            .Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(compact.Length);
+        foreach (var character in compact)
+            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+                builder.Append(character);
+        return builder.ToString().Normalize(NormalizationForm.FormC).Replace('đ', 'd');
+    }
 }
