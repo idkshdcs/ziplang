@@ -69,6 +69,30 @@ public sealed class ZipLangSentinelTests
         Assert.Throws<ArgumentOutOfRangeException>(() => ZipLangSentinel.Initialize(temp.Root, 33));
     }
 
+
+    [Fact]
+    public void ScanRejectsManifestWithUnexpectedMarkerPath()
+    {
+        using var temp = new TemporaryProject();
+        ZipLangSentinel.Initialize(temp.Root, 1);
+        var manifest = Path.Combine(temp.Root, ".ziplang", "sentinel", "manifest.json");
+        var json = File.ReadAllText(manifest).Replace(".ziplang/canaries/", "../../", StringComparison.Ordinal);
+        File.WriteAllText(manifest, json);
+
+        Assert.Throws<InvalidDataException>(() => ZipLangSentinel.Scan(temp.Root));
+    }
+
+    [Fact]
+    public void ScanRejectsOversizedManifest()
+    {
+        using var temp = new TemporaryProject();
+        ZipLangSentinel.Initialize(temp.Root, 1);
+        var manifest = Path.Combine(temp.Root, ".ziplang", "sentinel", "manifest.json");
+        File.WriteAllText(manifest, new string('x', 65 * 1024));
+
+        Assert.Throws<InvalidDataException>(() => ZipLangSentinel.Scan(temp.Root));
+    }
+
     private sealed class TemporaryProject : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "ziplang-sentinel-" + Guid.NewGuid().ToString("N"));
