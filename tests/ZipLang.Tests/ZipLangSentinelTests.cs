@@ -105,6 +105,23 @@ public sealed class ZipLangSentinelTests
         Assert.Throws<InvalidDataException>(() => ZipLangSentinel.Scan(temp.Root));
     }
 
+
+    [Fact]
+    public void ScanRejectsManifestWithDuplicateMarkerHashes()
+    {
+        using var temp = new TemporaryProject();
+        ZipLangSentinel.Initialize(temp.Root, 2);
+        var manifest = Path.Combine(temp.Root, ".ziplang", "sentinel", "manifest.json");
+        var json = File.ReadAllText(manifest);
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        var markers = document.RootElement.GetProperty("Markers");
+        var firstHash = markers[0].GetProperty("Sha256").GetString()!;
+        var secondHash = markers[1].GetProperty("Sha256").GetString()!;
+        File.WriteAllText(manifest, json.Replace(secondHash, firstHash, StringComparison.Ordinal));
+
+        Assert.Throws<InvalidDataException>(() => ZipLangSentinel.Scan(temp.Root));
+    }
+
     private sealed class TemporaryProject : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "ziplang-sentinel-" + Guid.NewGuid().ToString("N"));
