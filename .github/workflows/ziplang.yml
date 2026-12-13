@@ -360,8 +360,15 @@ jobs:
             $csrf = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -Headers @{ Origin = "http://evil.example" } -ContentType "application/json" -Body '{"path":"csrf.txt","content":"blocked"}' -SkipHttpErrorCheck
             if ($csrf.StatusCode -ne 403) { throw "Workspace must reject cross-origin mutation requests." }
 
-            $traversal = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -ContentType "application/json" -Body '{"path":"../ziplang-workspace-escape.txt","content":"blocked"}' -SkipHttpErrorCheck
-            if ($traversal.StatusCode -ne 400) { throw "Workspace must reject paths that escape its root." }
+            $challenge = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/verify/challenge"
+            $numberWords = @("không","một","hai","ba","bốn","năm","sáu","bảy","tám","chín","mười","mười một","mười hai","mười ba","mười bốn","mười lăm","mười sáu","mười bảy","mười tám")
+            $answer = "$($challenge.letter) $($numberWords[[int]$challenge.rotatingNumber])"
+            $verified = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/verify/answer" -Method POST -ContentType "application/json" -Body (@{ token = $challenge.token; answer = $answer } | ConvertTo-Json -Compress)
+            if (!$verified.verified -or !$verified.sessionToken) { throw "Workspace human verification did not issue a session." }
+            $authHeaders = @{ "X-ZipLang-Verification" = $verified.sessionToken }
+
+            $traversal = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -Headers $authHeaders -ContentType "application/json" -Body '{"path":"../ziplang-workspace-escape.txt","content":"blocked"}' -SkipHttpErrorCheck
+            if ($traversal.StatusCode -ne 400) { throw "Workspace must reject paths that escape its root after verification." }
             if (Test-Path (Join-Path $env:GITHUB_WORKSPACE "ziplang-workspace-escape.txt")) { throw "Workspace path traversal wrote outside its root." }
 
             if ($IsLinux) {
@@ -370,7 +377,7 @@ jobs:
               New-Item -ItemType Directory -Force -Path $outsideRoot | Out-Null
               New-Item -ItemType SymbolicLink -Path (Join-Path $workspaceRoot "escape") -Target $outsideRoot | Out-Null
               try {
-                $linked = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -ContentType "application/json" -Body '{"path":"escape/owned.txt","content":"blocked"}' -SkipHttpErrorCheck
+                $linked = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -Headers $authHeaders -ContentType "application/json" -Body '{"path":"escape/owned.txt","content":"blocked"}' -SkipHttpErrorCheck
                 if ($linked.StatusCode -ne 400) { throw "Workspace must reject paths through symbolic links." }
                 if (Test-Path (Join-Path $outsideRoot "owned.txt")) { throw "Workspace wrote through a symbolic link." }
               } finally {
