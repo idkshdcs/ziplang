@@ -133,7 +133,8 @@ public sealed class ZipLangSentinelTests
 
         Assert.Throws<InvalidDataException>(() => ZipLangSentinel.Scan(temp.Root));
     }
-\n    private sealed class TemporaryProject : IDisposable
+
+    private sealed class TemporaryProject : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "ziplang-sentinel-" + Guid.NewGuid().ToString("N"));
         public TemporaryProject() => Directory.CreateDirectory(Root);
