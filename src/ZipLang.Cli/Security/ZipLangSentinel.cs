@@ -179,5 +179,4 @@ internal static class ZipLangSentinel
 
     private static string SafePath(string root, string path) => ZipLangPathGuard.EnsureWithinRoot(root, path);
     private static StringComparison PathComparison() => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-    private static StringComparer PathComparer() => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 }
