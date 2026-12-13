@@ -34,6 +34,15 @@ public sealed class WorkspaceHumanVerificationTests
         Assert.False(service.Verify(challenge.Token, "wrong").Verified);
     }
 
+    [Fact]
+    public void ChallengeIssuanceIsRateLimitedPerClient()
+    {
+        var service = new WorkspaceHumanVerification();
+        for (var i = 0; i < 10; i++) service.Create("127.0.0.1");
+        Assert.Throws<InvalidOperationException>(() => service.Create("127.0.0.1"));
+        Assert.NotNull(service.Create("127.0.0.2"));
+    }
+
     [Theory]
     [InlineData(0, "không")]
     [InlineData(6, "sáu")]
