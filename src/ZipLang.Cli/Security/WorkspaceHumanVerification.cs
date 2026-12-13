@@ -8,6 +8,7 @@ public sealed class WorkspaceHumanVerification
 {
     private sealed record State(string Letter, int Result, DateTimeOffset ExpiresAtUtc, int Attempts);
     private readonly ConcurrentDictionary<string, State> _challenges = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, object> _challengeGates = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _sessions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, (DateTimeOffset StartedUtc, int Count)> _issueRates = new(StringComparer.Ordinal);
     private readonly TimeProvider _timeProvider;
@@ -43,31 +44,44 @@ public sealed class WorkspaceHumanVerification
 
     public HumanVerificationResult Verify(string? token, string? answer)
     {
-        if (string.IsNullOrWhiteSpace(token) || !_challenges.TryGetValue(token, out var state))
+        if (string.IsNullOrWhiteSpace(token))
             return new(false, 0, "Challenge không hợp lệ hoặc đã được sử dụng.");
-        if (_timeProvider.GetUtcNow() >= state.ExpiresAtUtc)
-        {
-            _challenges.TryRemove(token, out _);
-            return new(false, 0, "Challenge đã hết hạn. Hãy tạo câu hỏi mới.");
-        }
 
-        var expected = $"{state.Letter} {SpellNumber(state.Result)}";
-        if (Normalize(answer) == Normalize(expected))
+        var gate = _challengeGates.GetOrAdd(token, _ => new object());
+        lock (gate)
         {
-            _challenges.TryRemove(token, out _);
-            var sessionToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            _sessions[sessionToken] = _timeProvider.GetUtcNow().AddMinutes(10);
-            return new(true, 0, "Xác minh thành công.", sessionToken);
-        }
+            if (!_challenges.TryGetValue(token, out var state))
+            {
+                _challengeGates.TryRemove(token, out _);
+                return new(false, 0, "Challenge không hợp lệ hoặc đã được sử dụng.");
+            }
+            if (_timeProvider.GetUtcNow() >= state.ExpiresAtUtc)
+            {
+                _challenges.TryRemove(token, out _);
+                _challengeGates.TryRemove(token, out _);
+                return new(false, 0, "Challenge đã hết hạn. Hãy tạo câu hỏi mới.");
+            }
 
-        var remaining = 2 - state.Attempts;
-        if (remaining <= 0)
-        {
-            _challenges.TryRemove(token, out _);
-            return new(false, 0, "Đã vượt quá số lần thử. Hãy tạo câu hỏi mới.");
+            var expected = $"{state.Letter} {SpellNumber(state.Result)}";
+            if (Normalize(answer) == Normalize(expected))
+            {
+                _challenges.TryRemove(token, out _);
+                _challengeGates.TryRemove(token, out _);
+                var sessionToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+                _sessions[sessionToken] = _timeProvider.GetUtcNow().AddMinutes(10);
+                return new(true, 0, "Xác minh thành công.", sessionToken);
+            }
+
+            var remaining = 2 - state.Attempts;
+            if (remaining <= 0)
+            {
+                _challenges.TryRemove(token, out _);
+                _challengeGates.TryRemove(token, out _);
+                return new(false, 0, "Đã vượt quá số lần thử. Hãy tạo câu hỏi mới.");
+            }
+            _challenges[token] = state with { Attempts = state.Attempts + 1 };
+            return new(false, remaining, "Sai đáp án. Hãy thử lại.");
         }
-        _challenges[token] = state with { Attempts = state.Attempts + 1 };
-        return new(false, remaining, "Sai đáp án. Hãy thử lại.");
     }
 
     public bool IsSessionValid(string? token)
@@ -86,7 +100,7 @@ public sealed class WorkspaceHumanVerification
     {
         var now = _timeProvider.GetUtcNow();
         foreach (var item in _challenges)
-            if (item.Value.ExpiresAtUtc <= now) _challenges.TryRemove(item.Key, out _);
+            if (item.Value.ExpiresAtUtc <= now)\n            {\n                _challenges.TryRemove(item.Key, out _);\n                _challengeGates.TryRemove(item.Key, out _);\n            }
         foreach (var item in _sessions)
             if (item.Value <= now) _sessions.TryRemove(item.Key, out _);
         if (_challenges.Count > 4096)
