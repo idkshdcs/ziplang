@@ -21,6 +21,20 @@ public sealed class WorkspaceHumanVerificationTests
     }
 
     [Fact]
+    public void ChallengeCanOnlyBeConsumedOnceUnderConcurrentVerification()
+    {
+        var service = new WorkspaceHumanVerification();
+        var challenge = service.Create();
+        var answer = $"{challenge.Letter} {WorkspaceHumanVerification.SpellNumber(challenge.RotatingNumber)}";
+        var results = new System.Collections.Concurrent.ConcurrentBag<HumanVerificationResult>();
+
+        Parallel.For(0, 16, _ => results.Add(service.Verify(challenge.Token, answer)));
+
+        Assert.Single(results.Where(result => result.Verified));
+        Assert.Equal(15, results.Count(result => !result.Verified));
+    }
+
+    [Fact]
     public void WrongAnswersAreBoundedToThreeAttempts()
     {
         var service = new WorkspaceHumanVerification();
