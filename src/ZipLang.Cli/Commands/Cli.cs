@@ -171,6 +171,31 @@ static class Cli
                     Console.WriteLine(args[1] == "encrypt" ? "✓ Đã mã hóa ZipLang Vault." : "✓ Đã giải mã ZipLang Vault.");
                     return 0;
                 }
+                case "sentinel":
+                {
+                    var action = args.Length > 1 ? args[1].ToLowerInvariant() : "scan";
+                    var root = args.Length > 2 ? args[2] : Directory.GetCurrentDirectory();
+                    if (action == "init")
+                    {
+                        if (args.Length > 4 || (args.Length == 4 && !int.TryParse(args[3], out _)))
+                            throw new ArgumentException("Usage: ziplang sentinel init [project-root] [marker-count]");
+                        var count = args.Length == 4 ? int.Parse(args[3]) : 8;
+                        var created = ZipLangSentinel.Initialize(root, count);
+                        Console.WriteLine($"✓ Security Sentinel initialized: {created} local canary markers.");
+                    }
+                    else if (action == "scan")
+                    {
+                        if (args.Length > 3) throw new ArgumentException("Usage: ziplang sentinel scan [project-root]");
+                        var result = ZipLangSentinel.Scan(root);
+                        Console.WriteLine($"Sentinel scan: {result.ScannedFiles} files, {result.ScannedBytes} bytes.");
+                        if (result.Findings.Count == 0) Console.WriteLine("✓ No canary integrity changes detected.");
+                        foreach (var finding in result.Findings)
+                            Console.WriteLine($"[ALERT] {finding.Kind}: {finding.RelativePath}" + (finding.Count > 1 ? $" ({finding.Count} copies)" : ""));
+                        return result.Findings.Count == 0 ? 0 : 2;
+                    }
+                    else throw new ArgumentException("Usage: ziplang sentinel init [project-root] [marker-count] | sentinel scan [project-root]");
+                    return 0;
+                }
                 case "workspace":
                     await ProductKeyClient.EnsureValidAsync("ziplang");
                     await WorkspaceServer.RunAsync(args.Skip(1).ToArray());
@@ -237,7 +262,9 @@ static class Cli
   ziplang pkg remove <name>         Bỏ đăng ký package (giữ lại file đã cài)
   ziplang pkg uninstall <name>      Gỡ file package đã cài, xác nhận trước khi xóa
   ziplang pkg uninstall <name> --yes  Gỡ package không hỏi (dành cho AI/automation)
-  ziplang key install|status|remove [--doeakland]  Quản lý key tháng trong Credential Manager\n  createkey --zipland|--doeakland  Cấp key (chỉ maintainer có admin secret)\n  resetkey --cd <GitHub repo URL>  Thu hồi key cũ và cấp lại
+  ziplang key install|status|remove [--doeakland]  Quản lý key tháng trong Credential Manager
+  createkey --zipland|--doeakland  Cấp key (chỉ maintainer có admin secret)
+  resetkey --cd <GitHub repo URL>  Thu hồi key cũ và cấp lại
   ziplang secure-pack <zip> <zlp>   Mã hóa ZIP thành gói .zlp
   ziplang secure-unpack <zlp> <zip> Giải mã gói .zlp
   ziplang init [folder]             Tạo project mẫu
@@ -251,6 +278,8 @@ static class Cli
   ziplang use <github-url> [dir] [--template] Import a GitHub branch; extract language starter files
   ziplang import <github-url> [dir] Alias of use (no git required)
   ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file
+  ziplang sentinel init [root] [count]  Create local integrity canaries (1-32)
+  ziplang sentinel scan [root]       Detect missing, modified, or copied canaries
   ziplang workspace [--port 4783]   Open local GitHub Import + file editor + ZIP export
   ziplang preview [file.zl]         Build web UI and serve it on localhost
     Add --lan to share the preview with devices on the same trusted Wi-Fi.
