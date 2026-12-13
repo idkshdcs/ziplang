@@ -7,7 +7,8 @@ static class WorkspaceServer
 {
     private static readonly string Root = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "ziplang-workspace"));
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly SemaphoreSlim MutationGate = new(1, 1);\n    private static readonly WorkspaceHumanVerification HumanVerification = new();
+    private static readonly SemaphoreSlim MutationGate = new(1, 1);
+    private static readonly WorkspaceHumanVerification HumanVerification = new();
     private static readonly Lazy<string> WorkspacePage = new(() => ZipLangIcons.ApplyToWorkspace(WorkspaceAssets.Html), LazyThreadSafetyMode.ExecutionAndPublication);
 
     public static async Task RunAsync(string[] args)
