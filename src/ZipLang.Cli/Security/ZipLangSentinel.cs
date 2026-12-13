@@ -48,7 +48,7 @@ internal static class ZipLangSentinel
                 var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
                 var relative = Path.Combine(StateDirectory, "canaries", id + ".txt").Replace(Path.DirectorySeparatorChar, '/');
                 var markerPath = SafePath(root, Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
-                var payload = "ZIPLANG-SENTINEL-CANARY-V1\\n" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) + "\\n";
+                var payload = "ZIPLANG-SENTINEL-CANARY-V1\n" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) + "\n";
                 var bytes = System.Text.Encoding.UTF8.GetBytes(payload);
                 using (var stream = new FileStream(markerPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     stream.Write(bytes);
