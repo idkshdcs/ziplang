@@ -10,7 +10,7 @@ public sealed class ZipLangSentinelTests
         var result = ZipLangSentinel.Scan(temp.Root);
 
         Assert.Equal(4, created);
-        Assert.Equal(0, result.Findings.Count);
+        Assert.Empty(result.Findings);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class ZipLangSentinelTests
         using var temp = new TemporaryProject();
         ZipLangSentinel.Initialize(temp.Root, 1);
         var manifest = Path.Combine(temp.Root, ".ziplang", "sentinel", "manifest.json");
-        var json = File.ReadAllText(manifest).Replace(".ziplang/canaries/", "../../", StringComparison.Ordinal);
+        var json = File.ReadAllText(manifest).Replace(".ziplang/sentinel/canaries/", "../../", StringComparison.Ordinal);
         File.WriteAllText(manifest, json);
 
         Assert.Throws<InvalidDataException>(() => ZipLangSentinel.Scan(temp.Root));
