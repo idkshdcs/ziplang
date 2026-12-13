@@ -79,6 +79,7 @@ internal static class ZipLangSentinel
         if (state.Version != 1 || state.Markers is null || state.Markers.Count is < 1 or > MaxMarkers)
             throw new InvalidDataException("Sentinel manifest version or marker count is invalid.");
         var markerIds = new HashSet<string>(StringComparer.Ordinal);
+        var markerHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var marker in state.Markers)
         {
             if (marker is null
@@ -89,7 +90,8 @@ internal static class ZipLangSentinel
                 || marker.Sha256.Length != 64
                 || marker.Sha256.Any(ch => !Uri.IsHexDigit(ch))
                 || string.IsNullOrEmpty(marker.RelativePath)
-                || !markerIds.Add(marker.Id))
+                || !markerIds.Add(marker.Id)
+                || !markerHashes.Add(marker.Sha256))
                 throw new InvalidDataException("Sentinel manifest contains an invalid or duplicate marker.");
             var expectedPath = Path.Combine(StateDirectory, "canaries", marker.Id + ".txt").Replace(Path.DirectorySeparatorChar, '/');
             if (!StringComparer.Ordinal.Equals(marker.RelativePath, expectedPath))
