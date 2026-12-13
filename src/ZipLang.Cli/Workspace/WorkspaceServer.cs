@@ -278,6 +278,7 @@ static class WorkspaceServer
     }
 
     private sealed record SaveRequest(string Path, string Content);
-    private sealed record ImportRequest(string Url);\n    private sealed record VerifyRequest(string Token, string Answer);
+    private sealed record ImportRequest(string Url);
+    private sealed record VerifyRequest(string Token, string Answer);
 
 }
