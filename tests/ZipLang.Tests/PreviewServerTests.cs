@@ -50,6 +50,24 @@ public sealed class PreviewServerTests
     }
 
     [Fact]
+    public async Task RejectsBareLineFeed()
+    {
+        await using var stream = new MemoryStream(Encoding.ASCII.GetBytes("GET / HTTP/1.1\n"));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            PreviewServer.ReadBoundedLineAsync(stream, 64, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsUnterminatedPartialLineAtEndOfStream()
+    {
+        await using var stream = new MemoryStream(Encoding.ASCII.GetBytes("GET / HTTP/1.1"));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            PreviewServer.ReadBoundedLineAsync(stream, 64, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task HonorsCancellationWhileWaitingForLine()
     {
         await using var stream = new MemoryStream([]);
