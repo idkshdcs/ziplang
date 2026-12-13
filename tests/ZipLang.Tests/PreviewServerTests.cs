@@ -32,6 +32,24 @@ public sealed class PreviewServerTests
     }
 
     [Fact]
+    public async Task RejectsCarriageReturnInsideLine()
+    {
+        await using var stream = new MemoryStream(Encoding.ASCII.GetBytes("abc\\rXdef\\n"));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            PreviewServer.ReadBoundedLineAsync(stream, 32, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsCarriageReturnAtEndOfStream()
+    {
+        await using var stream = new MemoryStream(Encoding.ASCII.GetBytes("abc\\r"));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            PreviewServer.ReadBoundedLineAsync(stream, 32, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task HonorsCancellationWhileWaitingForLine()
     {
         await using var stream = new MemoryStream([]);
