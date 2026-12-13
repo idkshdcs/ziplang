@@ -7,7 +7,7 @@ static class WorkspaceServer
 {
     private static readonly string Root = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "ziplang-workspace"));
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly SemaphoreSlim MutationGate = new(1, 1);
+    private static readonly SemaphoreSlim MutationGate = new(1, 1);\n    private static readonly WorkspaceHumanVerification HumanVerification = new();
     private static readonly Lazy<string> WorkspacePage = new(() => ZipLangIcons.ApplyToWorkspace(WorkspaceAssets.Html), LazyThreadSafetyMode.ExecutionAndPublication);
 
     public static async Task RunAsync(string[] args)
@@ -88,6 +88,21 @@ static class WorkspaceServer
             if (request.Url?.AbsolutePath == "/" && request.HttpMethod == "GET")
             {
                 await WriteAsync(response, 200, "text/html; charset=utf-8", WorkspacePage.Value);
+                return;
+            }
+
+            if (request.Url?.AbsolutePath == "/api/verify/challenge" && request.HttpMethod == "GET")
+            {
+                await JsonAsync(response, 200, HumanVerification.Create());
+                return;
+            }
+
+            if (request.Url?.AbsolutePath == "/api/verify/answer" && request.HttpMethod == "POST")
+            {
+                var body = await JsonSerializer.DeserializeAsync<VerifyRequest>(request.InputStream, JsonOptions);
+                if (body is null) { await JsonAsync(response, 400, new { error = "Verification answer is required." }); return; }
+                var result = HumanVerification.Verify(body.Token, body.Answer);
+                await JsonAsync(response, result.Verified ? 200 : 400, result);
                 return;
             }
 
@@ -251,6 +266,6 @@ static class WorkspaceServer
     }
 
     private sealed record SaveRequest(string Path, string Content);
-    private sealed record ImportRequest(string Url);
+    private sealed record ImportRequest(string Url);\n    private sealed record VerifyRequest(string Token, string Answer);
 
 }
