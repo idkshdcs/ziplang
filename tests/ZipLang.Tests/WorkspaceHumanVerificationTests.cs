@@ -1,3 +1,4 @@
+using System.Net;
 using Xunit;
 
 public sealed class WorkspaceHumanVerificationTests
@@ -66,6 +67,29 @@ public sealed class WorkspaceHumanVerificationTests
         Assert.False(locked.Verified);
         Assert.Equal(0, locked.AttemptsRemaining);
         Assert.False(service.Verify(challenge.Token, "wrong").Verified);
+    }
+
+    [Fact]
+    public void ClientIpFingerprintUsesBase64ThenSha256WithoutExposingAddress()
+    {
+        var address = IPAddress.Parse("203.0.113.42");
+        var fingerprint = WorkspaceHumanVerification.CreateClientFingerprint(address);
+
+        Assert.Matches("^[A-F0-9]{64}$", fingerprint);
+        Assert.Equal(fingerprint, WorkspaceHumanVerification.CreateClientFingerprint(address));
+        Assert.NotEqual(fingerprint, WorkspaceHumanVerification.CreateClientFingerprint(IPAddress.Parse("203.0.113.43")));
+        Assert.DoesNotContain("203.0.113.42", fingerprint, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ClientIpFingerprintNormalizesIpv4MappedIpv6()
+    {
+        var ipv4 = IPAddress.Parse("192.0.2.10");
+        var mapped = IPAddress.Parse("::ffff:192.0.2.10");
+
+        Assert.Equal(
+            WorkspaceHumanVerification.CreateClientFingerprint(ipv4),
+            WorkspaceHumanVerification.CreateClientFingerprint(mapped));
     }
 
     [Fact]
