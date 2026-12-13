@@ -19,7 +19,7 @@ class WorkspaceAssetTests(unittest.TestCase):
             "dashboardPanel", "communityPanel", "communitySearch",
             "communityLanguage", "communityList", "shareProject",
         }
-        found_ids = set(re.findall(r'\\bid="([^"]+)"', self.html))
+        found_ids = set(re.findall(r'\bid="([^"]+)"', self.html))
         self.assertTrue(required_ids.issubset(found_ids), required_ids - found_ids)
 
     def test_workspace_has_no_remote_script_or_stylesheet_dependency(self):
