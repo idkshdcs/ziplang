@@ -6,7 +6,7 @@ The local Workspace includes a short arithmetic interaction check before GitHub 
 
 - The server generates a random addition or subtraction expression.
 - The result is displayed in the center with a small CSS rotation animation, alongside a random A–Z letter.
-- The user enters the letter followed by the result spelled in Vietnamese (for example, `K mười bốn`).
+- The user enters the letter followed by the result spelled in Vietnamese (for example, `K mười bốn` or `K muoi bon`; tone marks are optional).
 - Challenge tokens expire after two minutes and allow at most three attempts.
 - Challenge issuance is limited to ten per client address per minute.
 - A successful answer creates a ten-minute server-side session token. File-save (PUT), import, and export endpoints require that token.
