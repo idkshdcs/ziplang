@@ -93,6 +93,18 @@ public sealed class ZipLangSentinelTests
         Assert.Throws<InvalidDataException>(() => ZipLangSentinel.Scan(temp.Root));
     }
 
+    [Fact]
+    public void ScanRejectsManifestWithNullMarkerFields()
+    {
+        using var temp = new TemporaryProject();
+        ZipLangSentinel.Initialize(temp.Root, 1);
+        var manifest = Path.Combine(temp.Root, ".ziplang", "sentinel", "manifest.json");
+        File.WriteAllText(manifest,
+            """{"Version":1,"Markers":[{"Id":null,"RelativePath":null,"Sha256":null}]}""");
+
+        Assert.Throws<InvalidDataException>(() => ZipLangSentinel.Scan(temp.Root));
+    }
+
     private sealed class TemporaryProject : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "ziplang-sentinel-" + Guid.NewGuid().ToString("N"));
