@@ -171,6 +171,28 @@ static class Cli
                     Console.WriteLine(args[1] == "encrypt" ? "✓ Đã mã hóa ZipLang Vault." : "✓ Đã giải mã ZipLang Vault.");
                     return 0;
                 }
+                case "sentinel":
+                {
+                    var action = args.Length > 1 ? args[1].ToLowerInvariant() : "scan";
+                    var root = args.Length > 2 ? args[2] : Directory.GetCurrentDirectory();
+                    if (action == "init")
+                    {
+                        var count = args.Length > 3 && int.TryParse(args[3], out var requested) ? requested : 8;
+                        var created = ZipLangSentinel.Initialize(root, count);
+                        Console.WriteLine($"✓ Security Sentinel initialized: {created} local canary markers.");
+                    }
+                    else if (action == "scan")
+                    {
+                        var result = ZipLangSentinel.Scan(root);
+                        Console.WriteLine($"Sentinel scan: {result.ScannedFiles} files, {result.ScannedBytes} bytes.");
+                        if (result.Findings.Count == 0) Console.WriteLine("✓ No canary integrity changes detected.");
+                        foreach (var finding in result.Findings)
+                            Console.WriteLine($"[ALERT] {finding.Kind}: {finding.RelativePath}" + (finding.Count > 1 ? $" ({finding.Count} copies)" : ""));
+                        return result.Findings.Count == 0 ? 0 : 2;
+                    }
+                    else throw new ArgumentException("Usage: ziplang sentinel init [project-root] [marker-count] | sentinel scan [project-root]");
+                    return 0;
+                }
                 case "workspace":
                     await ProductKeyClient.EnsureValidAsync("ziplang");
                     await WorkspaceServer.RunAsync(args.Skip(1).ToArray());
@@ -251,7 +273,7 @@ static class Cli
   ziplang use <github-url> [dir] [--template] Import a GitHub branch; extract language starter files
   ziplang import <github-url> [dir] Alias of use (no git required)
   ziplang vault encrypt|decrypt <input> <output>  AES-256-GCM protected ZLV1 file
-  ziplang workspace [--port 4783]   Open local GitHub Import + file editor + ZIP export
+  ziplang sentinel init [root] [count]  Create local integrity canaries (1-32)\n  ziplang sentinel scan [root]       Detect missing, modified, or copied canaries\n  ziplang workspace [--port 4783]   Open local GitHub Import + file editor + ZIP export
   ziplang preview [file.zl]         Build web UI and serve it on localhost
     Add --lan to share the preview with devices on the same trusted Wi-Fi.
   ziplang push [commit message]     Commit và push repository hiện tại
