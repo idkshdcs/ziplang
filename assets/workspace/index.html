@@ -57,6 +57,7 @@ async function api(url,options={}){options.headers={...(options.headers||{}),...
 async function refresh(){const data=await (await api('/api/files')).json();const root=$('files');root.innerHTML='';if(!data.files.length){root.className='empty';root.textContent='No project imported yet. Paste a GitHub URL above.';return;}root.className='';for(const f of data.files){const el=document.createElement('div');el.className='file'+(selected===f.path?' active':'');const fileIcon=document.createElement('span');fileIcon.className='fileIcon';fileIcon.innerHTML='{{icon:file}}';el.appendChild(fileIcon);el.appendChild(document.createTextNode(f.path));el.title=f.path;el.onclick=()=>openFile(f.path);root.appendChild(el);}}
 async function openFile(path){if(dirty&&!confirm('Discard unsaved changes?'))return;const data=await (await api('/api/file?path='+encodeURIComponent(path))).json();selected=path;$('filename').textContent=path;$('content').value=data.content;$('content').hidden=false;$('welcome').hidden=true;$('save').disabled=false;dirty=false;await refresh();status('Opened '+path);}
 let verifyToken=null;
+$('import').disabled=true;$('export').disabled=true;
 async function newVerifyChallenge(){
  $('verifyNew').disabled=true;$('verifySubmit').disabled=true;$('verifyStatus').textContent='Generating challenge…';$('verifyStatus').className='verifyStatus';
  try{
@@ -76,7 +77,7 @@ $('verifySubmit').onclick=async()=>{
   const result=await response.json();
   $('verifyStatus').textContent=result.message+(result.attemptsRemaining>0?' Remaining attempts: '+result.attemptsRemaining+'.':'');
   $('verifyStatus').className='verifyStatus '+(result.verified?'ok':'error');
-  if(result.verified){verifyToken=null;verificationSession=result.sessionToken||null;$('verifyAnswer').disabled=true;$('verifyNew').textContent='Generate another challenge';$('verifyStatus').textContent+=' Import and Export are now enabled for 10 minutes.';}
+  if(result.verified){verifyToken=null;verificationSession=result.sessionToken||null;$('import').disabled=false;$('export').disabled=false;renderCommunity();$('verifyAnswer').disabled=true;$('verifyNew').textContent='Generate another challenge';$('verifyStatus').textContent+=' Import and Export are now enabled for 10 minutes.';}
   else if(result.attemptsRemaining===0){verifyToken=null;$('verifySubmit').disabled=true;}
   else $('verifySubmit').disabled=false;
  }catch(e){$('verifyStatus').textContent=e.message;$('verifyStatus').className='verifyStatus error';$('verifySubmit').disabled=false;}
@@ -104,7 +105,7 @@ function renderCommunity(){
   if(p.projectUrl){
    const repo=document.createElement('a');repo.href=p.projectUrl;repo.target='_blank';repo.rel='noopener';repo.textContent='Open GitHub';actions.append(repo);
    const zip=document.createElement('a');zip.href='https://api.github.com/repos/'+p.projectUrl.slice('https://github.com/'.length).replace(/\/$/,'')+'/zipball';zip.target='_blank';zip.rel='noopener';zip.textContent='Download ZIP';actions.append(zip);
-   const imp=document.createElement('button');imp.textContent='Import to Workspace';imp.onclick=async()=>{if(!confirm('Import this project? Your current Workspace must be empty.'))return;try{await api('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:p.projectUrl})});showPanel('');selected=null;dirty=false;await refresh();status('Community project imported.','ok');}catch(e){alert(e.message);}};actions.append(imp);
+   const imp=document.createElement('button');imp.textContent='Import to Workspace';imp.disabled=!verificationSession;imp.onclick=async()=>{if(!confirm('Import this project? Your current Workspace must be empty.'))return;try{await api('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:p.projectUrl})});showPanel('');selected=null;dirty=false;await refresh();status('Community project imported.','ok');}catch(e){alert(e.message);}};actions.append(imp);
   }
   card.append(title,tag,desc,meta,actions);root.appendChild(card);
  }
