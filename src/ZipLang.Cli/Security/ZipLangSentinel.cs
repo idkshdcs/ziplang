@@ -82,10 +82,13 @@ internal static class ZipLangSentinel
         foreach (var marker in state.Markers)
         {
             if (marker is null
+                || string.IsNullOrEmpty(marker.Id)
                 || marker.Id.Length != 24
                 || marker.Id.Any(ch => !Uri.IsHexDigit(ch))
+                || string.IsNullOrEmpty(marker.Sha256)
                 || marker.Sha256.Length != 64
                 || marker.Sha256.Any(ch => !Uri.IsHexDigit(ch))
+                || string.IsNullOrEmpty(marker.RelativePath)
                 || !markerIds.Add(marker.Id))
                 throw new InvalidDataException("Sentinel manifest contains an invalid or duplicate marker.");
             var expectedPath = Path.Combine(StateDirectory, "canaries", marker.Id + ".txt").Replace(Path.DirectorySeparatorChar, '/');
