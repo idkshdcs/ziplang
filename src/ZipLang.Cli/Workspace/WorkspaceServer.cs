@@ -73,6 +73,12 @@ static class WorkspaceServer
                 return;
             }
 
+            if ((request.HttpMethod is "POST" or "PUT") && request.ContentLength64 < 0)
+            {
+                await JsonAsync(response, 411, new { error = "A bounded Content-Length is required for Workspace mutations." });
+                return;
+            }
+
             if (request.ContentLength64 > 2 * 1024 * 1024 + 64 * 1024)
             {
                 await JsonAsync(response, 413, new { error = "Request body is too large." });
