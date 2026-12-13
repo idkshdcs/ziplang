@@ -15,6 +15,8 @@ internal static class ZipLangSentinel
 {
     private const int MaxMarkers = 32;
     private const int MaxFiles = 10_000;
+    private const int MaxDirectories = 10_000;
+    private const int MaxEntries = 20_000;
     private const long MaxTotalBytes = 64L * 1024 * 1024;
     private const int MaxFileBytes = 1024 * 1024;
     private const string StateDirectory = ".ziplang/sentinel";
@@ -135,11 +137,17 @@ internal static class ZipLangSentinel
     {
         var pending = new Stack<string>();
         pending.Push(root);
+        var visitedDirectories = 0;
+        var visitedEntries = 0;
         while (pending.Count > 0)
         {
+            if (++visitedDirectories > MaxDirectories)
+                throw new IOException($"Sentinel scan stopped: directory limit ({MaxDirectories}) exceeded.");
             var directory = pending.Pop();
             foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
             {
+                if (++visitedEntries > MaxEntries)
+                    throw new IOException($"Sentinel scan stopped: entry limit ({MaxEntries}) exceeded.");
                 FileAttributes attributes;
                 try { attributes = File.GetAttributes(entry); }
                 catch (FileNotFoundException) { continue; }
