@@ -101,6 +101,11 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/verify/answer" && request.HttpMethod == "POST")
             {
+                if (request.ContentLength64 is < 0 or > 4096)
+                {
+                    await JsonAsync(response, 413, new { error = "Verification request must be between 1 and 4096 bytes." });
+                    return;
+                }
                 var body = await JsonSerializer.DeserializeAsync<VerifyRequest>(request.InputStream, JsonOptions);
                 if (body is null) { await JsonAsync(response, 400, new { error = "Verification answer is required." }); return; }
                 var result = HumanVerification.Verify(body.Token, body.Answer);
