@@ -8,6 +8,7 @@ static class WorkspaceServer
     private static readonly string Root = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "ziplang-workspace"));
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly SemaphoreSlim MutationGate = new(1, 1);
+    private static readonly WorkspaceHumanVerification HumanVerification = new();
     private static readonly Lazy<string> WorkspacePage = new(() => ZipLangIcons.ApplyToWorkspace(WorkspaceAssets.Html), LazyThreadSafetyMode.ExecutionAndPublication);
 
     public static async Task RunAsync(string[] args)
@@ -72,6 +73,12 @@ static class WorkspaceServer
                 return;
             }
 
+            if ((request.HttpMethod is "POST" or "PUT") && request.ContentLength64 < 0)
+            {
+                await JsonAsync(response, 411, new { error = "A bounded Content-Length is required for Workspace mutations." });
+                return;
+            }
+
             if (request.ContentLength64 > 2 * 1024 * 1024 + 64 * 1024)
             {
                 await JsonAsync(response, 413, new { error = "Request body is too large." });
@@ -88,6 +95,31 @@ static class WorkspaceServer
             if (request.Url?.AbsolutePath == "/" && request.HttpMethod == "GET")
             {
                 await WriteAsync(response, 200, "text/html; charset=utf-8", WorkspacePage.Value);
+                return;
+            }
+
+            if (request.Url?.AbsolutePath == "/api/verify/challenge" && request.HttpMethod == "GET")
+            {
+                try
+                {
+                    var clientFingerprint = WorkspaceHumanVerification.CreateClientFingerprint(request.RemoteEndPoint?.Address);
+                    await JsonAsync(response, 200, HumanVerification.Create(clientFingerprint));
+                }
+                catch (InvalidOperationException ex) { await JsonAsync(response, 429, new { error = ex.Message }); }
+                return;
+            }
+
+            if (request.Url?.AbsolutePath == "/api/verify/answer" && request.HttpMethod == "POST")
+            {
+                if (request.ContentLength64 is < 0 or > 4096)
+                {
+                    await JsonAsync(response, 413, new { error = "Verification request must be between 1 and 4096 bytes." });
+                    return;
+                }
+                var body = await JsonSerializer.DeserializeAsync<VerifyRequest>(request.InputStream, JsonOptions);
+                if (body is null) { await JsonAsync(response, 400, new { error = "Verification answer is required." }); return; }
+                var result = HumanVerification.Verify(body.Token, body.Answer);
+                await JsonAsync(response, result.Verified ? 200 : 400, result);
                 return;
             }
 
@@ -165,6 +197,11 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/file" && request.HttpMethod == "PUT")
             {
+                if (!HumanVerification.IsSessionValid(request.Headers["X-ZipLang-Verification"]))
+                {
+                    await JsonAsync(response, 403, new { error = "Human verification is required before saving workspace files." });
+                    return;
+                }
                 var body = await JsonSerializer.DeserializeAsync<SaveRequest>(request.InputStream, JsonOptions);
                 if (body is null || string.IsNullOrWhiteSpace(body.Path)) { await JsonAsync(response, 400, new { error = "Path is required." }); return; }
                 if (body.Content.Length > 2 * 1024 * 1024) { await JsonAsync(response, 413, new { error = "File exceeds 2 MB." }); return; }
@@ -182,6 +219,11 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/import" && request.HttpMethod == "POST")
             {
+                if (!HumanVerification.IsSessionValid(request.Headers["X-ZipLang-Verification"]))
+                {
+                    await JsonAsync(response, 403, new { error = "Human verification is required before importing a project." });
+                    return;
+                }
                 var body = await JsonSerializer.DeserializeAsync<ImportRequest>(request.InputStream, JsonOptions);
                 if (body is null || string.IsNullOrWhiteSpace(body.Url)) { await JsonAsync(response, 400, new { error = "GitHub URL is required." }); return; }
                 await MutationGate.WaitAsync();
@@ -201,6 +243,11 @@ static class WorkspaceServer
 
             if (request.Url?.AbsolutePath == "/api/export" && request.HttpMethod == "POST")
             {
+                if (!HumanVerification.IsSessionValid(request.Headers["X-ZipLang-Verification"]))
+                {
+                    await JsonAsync(response, 403, new { error = "Human verification is required before exporting a project." });
+                    return;
+                }
                 await MutationGate.WaitAsync();
                 var temp = Path.Combine(Path.GetTempPath(), $"ziplang-workspace-{Guid.NewGuid():N}.zip");
                 try
@@ -252,5 +299,6 @@ static class WorkspaceServer
 
     private sealed record SaveRequest(string Path, string Content);
     private sealed record ImportRequest(string Url);
+    private sealed record VerifyRequest(string Token, string Answer);
 
 }

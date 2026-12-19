@@ -360,8 +360,14 @@ jobs:
             $csrf = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -Headers @{ Origin = "http://evil.example" } -ContentType "application/json" -Body '{"path":"csrf.txt","content":"blocked"}' -SkipHttpErrorCheck
             if ($csrf.StatusCode -ne 403) { throw "Workspace must reject cross-origin mutation requests." }
 
-            $traversal = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -ContentType "application/json" -Body '{"path":"../ziplang-workspace-escape.txt","content":"blocked"}' -SkipHttpErrorCheck
-            if ($traversal.StatusCode -ne 400) { throw "Workspace must reject paths that escape its root." }
+            $challenge = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/verify/challenge"
+            if ($challenge.expression -notmatch '^(\d+) ([+-]) (\d+) = \?
+            $verified = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/verify/answer" -Method POST -ContentType "application/json" -Body (@{ token = $challenge.token; answer = $answer } | ConvertTo-Json -Compress)
+            if (!$verified.verified -or !$verified.sessionToken) { throw "Workspace human verification did not issue a session." }
+            $authHeaders = @{ "X-ZipLang-Verification" = $verified.sessionToken }
+
+            $traversal = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -Headers $authHeaders -ContentType "application/json" -Body '{"path":"../ziplang-workspace-escape.txt","content":"blocked"}' -SkipHttpErrorCheck
+            if ($traversal.StatusCode -ne 400) { throw "Workspace must reject paths that escape its root after verification." }
             if (Test-Path (Join-Path $env:GITHUB_WORKSPACE "ziplang-workspace-escape.txt")) { throw "Workspace path traversal wrote outside its root." }
 
             if ($IsLinux) {
@@ -370,7 +376,210 @@ jobs:
               New-Item -ItemType Directory -Force -Path $outsideRoot | Out-Null
               New-Item -ItemType SymbolicLink -Path (Join-Path $workspaceRoot "escape") -Target $outsideRoot | Out-Null
               try {
-                $linked = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -ContentType "application/json" -Body '{"path":"escape/owned.txt","content":"blocked"}' -SkipHttpErrorCheck
+                $linked = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -Headers $authHeaders -ContentType "application/json" -Body '{"path":"escape/owned.txt","content":"blocked"}' -SkipHttpErrorCheck
+                if ($linked.StatusCode -ne 400) { throw "Workspace must reject paths through symbolic links." }
+                if (Test-Path (Join-Path $outsideRoot "owned.txt")) { throw "Workspace wrote through a symbolic link." }
+              } finally {
+                Remove-Item (Join-Path $workspaceRoot "escape") -Force -ErrorAction SilentlyContinue
+              }
+            }
+
+            $community = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/community"
+            if ($community.languages -notcontains "Python") { throw "Python must be present in the Community language catalog." }
+            if ($community.languages.Count -lt 1 -or $community.pythonLanguageSharePercent -lt 2) { throw "Python language share must be at least 2%." }
+            if (!$page.Content.Contains("communitySearch") -or !$page.Content.Contains("communityLanguage")) { throw "Community search and language filters are missing." }
+          } finally {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          }
+      - name: Import this public repository (real GitHub URL)
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP "ziplang-import-smoke"
+          dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- import https://github.com/idkshdcs/ziplang/tree/main $destination
+          if (!(Test-Path (Join-Path $destination "README.md"))) { throw "README.md missing after import" }
+          if (!(Test-Path (Join-Path $destination "src/ZipLang.Cli/Integrations/GitHub/GitHubImporter.cs"))) { throw "Nested source file missing after import" }
+          Write-Host "GitHub Import smoke test passed."
+
+      - name: Import Python language branch using ziplang use
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP "ziplang-python-pack"
+          dotnet run --project src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release --no-build -- use https://github.com/idkshdcs/ziplang/tree/lang/python $destination --template
+          if (!(Test-Path (Join-Path $destination "src/main.py"))) { throw "Python starter was not extracted to the project root" }
+          if (Test-Path (Join-Path $destination "templates")) { throw "Template source folder should not remain after extraction" }
+          if (!(Test-Path (Join-Path $destination "run.bat"))) { throw "Windows run.bat launcher is missing from the imported template" }
+          if (Test-Path (Join-Path $destination "src/ZipLang.Cli")) { throw "ZipLang repository source leaked into the starter project" }
+          if (Test-Path (Join-Path $destination ".github")) { throw "ZipLang repository metadata leaked into the starter project" }
+          Write-Host "Clean language starter extraction smoke test passed."
+
+  actions-runtime:
+    name: GitHub Actions runtime pack test
+    runs-on: ubuntu-latest
+    env:
+      PRODUCT_KEY_ISSUER_URL: http://127.0.0.1:8765
+      ZIPLANG_LICENSE_TOKEN: ci-only-test-token
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Start loopback-only mock key issuer
+        shell: bash
+        run: python3 .github/scripts/mock-key-issuer.py > "$RUNNER_TEMP/mock-issuer.log" 2>&1 &
+      - name: Build CLI
+        run: dotnet build src/ZipLang.Cli/ZipLang.Cli.csproj --configuration Release
+      - name: Build and pack sample
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ziplang-actions-project"
+          cp examples/github-zip-test.zl "$RUNNER_TEMP/ziplang-actions-project/main.zl"
+          cd "$RUNNER_TEMP/ziplang-actions-project"
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" build main.zl --target both
+          mkdir -p .ziplang assets/資料
+          printf 'must not be packaged' > .ziplang/secret.key
+          printf 'outside project' > "$RUNNER_TEMP/ziplang-outside-secret.txt"
+          printf 'nested project asset' > assets/nested.txt
+          : > assets/empty.txt
+          ln -s "$RUNNER_TEMP/ziplang-outside-secret.txt" linked-secret.txt
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("assets/inner-archive.zip", "w", compression=zipfile.ZIP_DEFLATED) as nested:
+              nested.writestr("inside.txt", "A user-owned ZIP asset must be preserved.")
+          with open("assets/資料/こんにちは.txt", "w", encoding="utf-8") as sample:
+              sample.write("Unicode paths must survive packaging.")
+          PY
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-Actions-Test.zip
+          test -s ZipLang-Actions-Test.zip
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" verify ZipLang-Actions-Test.zip
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("legacy.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.writestr("legacy.txt", "legacy archive")
+          PY
+          if dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" verify legacy.zip; then
+            echo "Strict ZIP verification unexpectedly accepted a legacy archive without a manifest."
+            exit 1
+          fi
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" verify legacy.zip --allow-legacy
+          # Repacking to the same destination must not include the previous output
+          # or its web copy inside the new archive.
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" pack main.zl --name ZipLang-Actions-Test.zip
+          python3 - <<'PY'
+          import io
+          import zipfile
+          with zipfile.ZipFile("ZipLang-Actions-Test.zip") as archive:
+              names = archive.namelist()
+              name_set = set(names)
+              assert archive.testzip() is None, "ZIP CRC/integrity validation failed."
+              assert len(names) == len(name_set), "ZIP contains duplicate entry names."
+              assert "main.zl" in name_set, "Project source missing from ZIP."
+              assert "assets/nested.txt" in name_set, "Nested project file missing from ZIP."
+              assert "assets/empty.txt" in name_set, "Empty files must be preserved."
+              assert "assets/資料/こんにちは.txt" in name_set, "Unicode file path missing from ZIP."
+              assert "assets/inner-archive.zip" in name_set, "User-owned ZIP asset was incorrectly excluded."
+              assert ".ziplang/secret.key" not in name_set, "ZipLang secret key leaked into ZIP."
+              assert "linked-secret.txt" not in name_set, "Symbolic link was followed into ZIP."
+              assert "ZipLang-Actions-Test.zip" not in name_set, "Output ZIP was included in itself."
+              assert "dist/web/ZipLang-Actions-Test.zip" not in name_set, "Previous web ZIP copy was nested."
+              assert not any(".tmp.zip" in name for name in names), "Temporary archive leaked into ZIP."
+              assert all(not name.startswith("/") and ".." not in name.split("/") for name in names), "Unsafe ZIP entry path."
+              with zipfile.ZipFile(io.BytesIO(archive.read("assets/inner-archive.zip"))) as nested:
+                  assert nested.testzip() is None, "Nested user ZIP is corrupt."
+                  assert nested.read("inside.txt") == b"A user-owned ZIP asset must be preserved."
+              assert archive.read("assets/資料/こんにちは.txt").decode("utf-8") == "Unicode paths must survive packaging."
+              archive.extractall("round-trip")
+          with open("round-trip/assets/nested.txt", encoding="utf-8") as nested:
+              assert nested.read() == "nested project asset"
+          PY
+      - name: Test direct folder-to-ZIP command without a .zl project
+        shell: bash
+        run: |
+          source_dir="$RUNNER_TEMP/ziplang-folder-source"
+          output_dir="$RUNNER_TEMP/ziplang-folder-output"
+          mkdir -p "$source_dir/nested" "$output_dir"
+          printf 'ordinary folder content' > "$source_dir/nested/readme.txt"
+          : > "$source_dir/empty.txt"
+          mkdir -p "$source_dir/logs" "$source_dir/node_modules/sample"
+          printf 'do not package' > "$source_dir/.env"
+          printf 'EXAMPLE_VALUE=replace-me' > "$source_dir/.env.example"
+          printf 'private key material' > "$source_dir/id_ed25519"
+          printf 'certificate material' > "$source_dir/private.pem"
+          printf 'ignored log' > "$source_dir/logs/build.log"
+          printf 'ignored dependency' > "$source_dir/node_modules/sample/index.js"
+          printf 'ignored cache' > "$source_dir/output.cache"
+          printf 'logs/\n*.cache\n' > "$source_dir/.ziplangignore"
+          python3 - "$source_dir" <<'PY'
+          import sys, zipfile
+          root = sys.argv[1]
+          with zipfile.ZipFile(root + "/user-asset.zip", "w", compression=zipfile.ZIP_DEFLATED) as nested:
+              nested.writestr("inside.txt", "nested archive asset")
+          PY
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" zip "$source_dir" --output "$output_dir/project.zip"
+          test -s "$output_dir/project.zip"
+          before="$(sha256sum "$output_dir/project.zip" | cut -d' ' -f1)"
+          if dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" zip "$source_dir" --output "$output_dir/project.zip"; then
+            echo "zip unexpectedly overwrote an existing archive without --force"
+            exit 1
+          fi
+          after="$(sha256sum "$output_dir/project.zip" | cut -d' ' -f1)"
+          test "$before" = "$after"
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" zip "$source_dir" --output "$output_dir/project.zip" --force
+          dotnet "$GITHUB_WORKSPACE/src/ZipLang.Cli/bin/Release/net10.0/ziplang.dll" verify "$output_dir/project.zip" --require-manifest
+          python3 - "$output_dir/project.zip" <<'PY'
+          import sys, zipfile, io
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              names = set(archive.namelist())
+              assert archive.testzip() is None
+              assert "nested/readme.txt" in names
+              assert "empty.txt" in names
+              assert "user-asset.zip" in names
+              assert ".env.example" in names
+              assert ".ziplangignore" in names
+              assert ".env" not in names
+              assert "id_ed25519" not in names
+              assert "private.pem" not in names
+              assert "logs/build.log" not in names
+              assert "node_modules/sample/index.js" not in names
+              assert "output.cache" not in names
+              assert archive.read("nested/readme.txt") == b"ordinary folder content"
+              with zipfile.ZipFile(io.BytesIO(archive.read("user-asset.zip"))) as nested:
+                  assert nested.read("inside.txt") == b"nested archive asset"
+          PY
+      - name: Upload Actions runtime output
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZipLang-Actions-Test
+          path: |
+            ${{ runner.temp }}/ziplang-actions-project/ZipLang-Actions-Test.zip
+            ${{ runner.temp }}/ziplang-actions-project/dist/**
+          if-no-files-found: error
+          retention-days: 7
+) { throw "Workspace challenge expression has an unexpected format." }
+            $left = [int]$Matches[1]
+            $operator = $Matches[2]
+            $right = [int]$Matches[3]
+            $result = if ($operator -eq "+") { $left + $right } else { $left - $right }
+            $numberWords = @("không","một","hai","ba","bốn","năm","sáu","bảy","tám","chín","mười","mười một","mười hai","mười ba","mười bốn","mười lăm","mười sáu","mười bảy","mười tám")
+            $answer = "$($challenge.letter) $($numberWords[$result])"
+            $verified = Invoke-RestMethod -Uri "http://127.0.0.1:4784/api/verify/answer" -Method POST -ContentType "application/json" -Body (@{ token = $challenge.token; answer = $answer } | ConvertTo-Json -Compress)
+            if (!$verified.verified -or !$verified.sessionToken) { throw "Workspace human verification did not issue a session." }
+            $authHeaders = @{ "X-ZipLang-Verification" = $verified.sessionToken }
+
+            $traversal = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -Headers $authHeaders -ContentType "application/json" -Body '{"path":"../ziplang-workspace-escape.txt","content":"blocked"}' -SkipHttpErrorCheck
+            if ($traversal.StatusCode -ne 400) { throw "Workspace must reject paths that escape its root after verification." }
+            if (Test-Path (Join-Path $env:GITHUB_WORKSPACE "ziplang-workspace-escape.txt")) { throw "Workspace path traversal wrote outside its root." }
+
+            if ($IsLinux) {
+              $workspaceRoot = Join-Path $env:GITHUB_WORKSPACE "ziplang-workspace"
+              $outsideRoot = Join-Path $env:RUNNER_TEMP "ziplang-workspace-outside"
+              New-Item -ItemType Directory -Force -Path $outsideRoot | Out-Null
+              New-Item -ItemType SymbolicLink -Path (Join-Path $workspaceRoot "escape") -Target $outsideRoot | Out-Null
+              try {
+                $linked = Invoke-WebRequest -Uri "http://127.0.0.1:4784/api/file" -Method PUT -Headers $authHeaders -ContentType "application/json" -Body '{"path":"escape/owned.txt","content":"blocked"}' -SkipHttpErrorCheck
                 if ($linked.StatusCode -ne 400) { throw "Workspace must reject paths through symbolic links." }
                 if (Test-Path (Join-Path $outsideRoot "owned.txt")) { throw "Workspace wrote through a symbolic link." }
               } finally {
