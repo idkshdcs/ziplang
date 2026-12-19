@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 
-public sealed record HumanVerificationChallenge(string Token, string Expression, string Letter, int RotatingNumber, DateTimeOffset ExpiresAtUtc);
+public sealed record HumanVerificationChallenge(string Token, string Expression, string Letter, DateTimeOffset ExpiresAtUtc);
 public sealed record HumanVerificationResult(bool Verified, int AttemptsRemaining, string Message, string? SessionToken = null);
 
 public sealed class WorkspaceHumanVerification
@@ -64,7 +64,7 @@ public sealed class WorkspaceHumanVerification
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var expires = now.AddMinutes(2);
         _challenges[token] = new State(letter, result, expires, 0);
-        return new HumanVerificationChallenge(token, $"{left} {(subtract ? "-" : "+")} {right} = ?", letter, result, expires);
+        return new HumanVerificationChallenge(token, $"{left} {(subtract ? "-" : "+")} {right} = ?", letter, expires);
     }
 
     public HumanVerificationResult Verify(string? token, string? answer)
