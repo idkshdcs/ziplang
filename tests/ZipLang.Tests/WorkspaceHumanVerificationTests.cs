@@ -11,9 +11,9 @@ public sealed class WorkspaceHumanVerificationTests
 
         Assert.Matches("^[A-Z]$", challenge.Letter);
         Assert.Matches(@"^\d+ [+-] \d+ = \?$", challenge.Expression);
-        Assert.InRange(challenge.RotatingNumber, 0, 18);
+        Assert.InRange(GetResult(challenge), 0, 18);
 
-        var answer = $"{challenge.Letter} {WorkspaceHumanVerification.SpellNumber(challenge.RotatingNumber)}";
+        var answer = $"{challenge.Letter} {WorkspaceHumanVerification.SpellNumber(GetResult(challenge))}";
         var result = service.Verify(challenge.Token, answer);
 
         Assert.True(result.Verified);
@@ -26,10 +26,28 @@ public sealed class WorkspaceHumanVerificationTests
     {
         var service = new WorkspaceHumanVerification();
         var challenge = service.Create();
-        var numberWord = RemoveDiacritics(WorkspaceHumanVerification.SpellNumber(challenge.RotatingNumber));
+        var numberWord = RemoveDiacritics(WorkspaceHumanVerification.SpellNumber(GetResult(challenge)));
         var result = service.Verify(challenge.Token, $"{challenge.Letter.ToLowerInvariant()} {numberWord}");
 
         Assert.True(result.Verified);
+    }
+
+    [Fact]
+    public void ChallengePayloadDoesNotExposeTheExpectedResult()
+    {
+        var challenge = new WorkspaceHumanVerification().Create();
+        var json = System.Text.Json.JsonSerializer.Serialize(challenge);
+
+        Assert.DoesNotContain("rotatingNumber", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("result", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int GetResult(HumanVerificationChallenge challenge)
+    {
+        var parts = challenge.Expression.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var left = int.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture);
+        var right = int.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture);
+        return parts[1] == "+" ? left + right : left - right;
     }
 
     private static string RemoveDiacritics(string value)
@@ -46,7 +64,7 @@ public sealed class WorkspaceHumanVerificationTests
     {
         var service = new WorkspaceHumanVerification();
         var challenge = service.Create();
-        var answer = $"{challenge.Letter} {WorkspaceHumanVerification.SpellNumber(challenge.RotatingNumber)}";
+        var answer = $"{challenge.Letter} {WorkspaceHumanVerification.SpellNumber(GetResult(challenge))}";
         var results = new System.Collections.Concurrent.ConcurrentBag<HumanVerificationResult>();
 
         Parallel.For(0, 16, _ => results.Add(service.Verify(challenge.Token, answer)));
@@ -107,7 +125,7 @@ public sealed class WorkspaceHumanVerificationTests
         var clock = new MutableTimeProvider(DateTimeOffset.Parse("2026-12-13T00:00:00Z"));
         var service = new WorkspaceHumanVerification(clock);
         var challenge = service.Create();
-        var answer = $"{challenge.Letter} {WorkspaceHumanVerification.SpellNumber(challenge.RotatingNumber)}";
+        var answer = $"{challenge.Letter} {WorkspaceHumanVerification.SpellNumber(GetResult(challenge))}";
 
         clock.Advance(TimeSpan.FromMinutes(2));
 
@@ -120,7 +138,7 @@ public sealed class WorkspaceHumanVerificationTests
         var clock = new MutableTimeProvider(DateTimeOffset.Parse("2026-12-13T00:00:00Z"));
         var service = new WorkspaceHumanVerification(clock);
         var challenge = service.Create();
-        var answer = $"{challenge.Letter} {WorkspaceHumanVerification.SpellNumber(challenge.RotatingNumber)}";
+        var answer = $"{challenge.Letter} {WorkspaceHumanVerification.SpellNumber(GetResult(challenge))}";
         var result = service.Verify(challenge.Token, answer);
 
         Assert.True(service.IsSessionValid(result.SessionToken));
