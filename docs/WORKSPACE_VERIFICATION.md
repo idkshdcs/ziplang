@@ -5,7 +5,7 @@ The local Workspace includes a short arithmetic interaction check before GitHub 
 ## Challenge format
 
 - The server generates a random addition or subtraction expression.
-- The result is displayed in the center with a small CSS rotation animation, alongside a random A–Z letter.
+- The arithmetic expression and a random A–Z letter are displayed; the expected result remains server-side and is not included in the challenge JSON.
 - The user enters the letter followed by the result spelled in Vietnamese (for example, `K mười bốn` or `K muoi bon`; tone marks are optional).
 - Challenge tokens expire after two minutes and allow at most three attempts.
 - Challenge issuance is limited to ten per client address per minute.
@@ -14,5 +14,5 @@ The local Workspace includes a short arithmetic interaction check before GitHub 
 
 ## Security boundary
 
-This is a lightweight interaction gate for the local Workspace, not a CAPTCHA service or a security boundary against a determined script. The challenge response includes the displayed values so the browser can render them; an automated client can inspect the response and calculate the expected answer. It must not be used as authentication, authorization for remote users, or proof that a human is present. The Workspace remains bound to loopback, retains its origin checks and request limits, and rejects mutation requests without a declared bounded Content-Length.
+This is a lightweight interaction gate for the local Workspace, not a CAPTCHA service or a security boundary against automation. The expected result is not disclosed in the challenge JSON, but the arithmetic expression is; an automated client can parse and solve it. This change prevents direct answer disclosure but does not provide meaningful bot resistance. It must not be used as authentication, authorization for remote users, or proof that a human is present. The Workspace remains bound to loopback, retains its origin checks and request limits, and rejects mutation requests without a declared bounded Content-Length.
 The IP fingerprint is pseudonymization, not encryption or a durable identity. Its pepper changes when the Workspace process restarts, which is appropriate because rate-limit counters are also in-memory. Because the listener is loopback-only, clients connecting from the same local machine normally appear as loopback addresses; this does not identify their LAN or public IP.
